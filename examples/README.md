@@ -45,6 +45,15 @@ A task manager built with `HybridCLI`:
 - `cli.confirm()` shows a dialog in interactive mode and a `(y/n)` prompt otherwise
 - Without a terminal (piped output, CI), `-i` explains why and prints the regular help
 
+## Runtime core and extended modules
+
+```bash
+bun examples/runtime-demo.ts                 # RuntimeCore: scheduler, event bus, state store, diagnostics
+bun examples/rendering-layout-demo.ts        # RenderEngine, AdvancedContainer, virtualized views
+bun examples/component-library-demo.ts       # components from src/tui/components
+bun examples/theming-accessibility-demo.ts   # theming, accessibility and i18n
+```
+
 ## Controls
 
 - **Ctrl+C**: quit

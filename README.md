@@ -18,6 +18,7 @@ No runtime dependencies.
 - [Rendering](#rendering)
 - [Themes and terminal support](#themes-and-terminal-support)
 - [Hybrid CLI/TUI applications](#hybrid-clitui-applications)
+- [Runtime core and extended components](#runtime-core-and-extended-components)
 - [Examples](#examples)
 - [Development](#development)
 
@@ -329,6 +330,16 @@ await cli.parseAsync(process.argv.slice(2));
 
 Ready-made TUI commands: `MenuCommand`, `FormCommand`, `TableCommand`, `ProgressCommand`, `WizardCommand` (multi-step forms and menus), `ConfirmCommand` and `FileSelectorCommand`. Callbacks run after the TUI has closed, so they can print normally. To write your own, extend `TUICommand` and implement `execute(args, terminal, context)`. Create its TUI with `this.createTUI(context)` to get the CLI's theme and settings.
 
+## Runtime core and extended components
+
+Beyond the `TUI` class, the package also exports a lower-level runtime:
+
+- `RuntimeCore`, with `Scheduler` (tasks and animations), `EventBus`, `StateStore`, `RuntimeDiagnostics` and `EnhancedInputManager` (keymaps, macros, input modes). See [docs/RUNTIME_CORE.md](docs/RUNTIME_CORE.md).
+- `RuntimeFocusManager`: the container-based focus manager `RuntimeCore` uses. It is separate from `FocusManager`, which the `TUI` class uses.
+- `RenderEngine`, `RenderBuffer` and `FrameThrottler`; `AdvancedContainer`; `EnhancedWindowManager` (snapping and tiling); and virtualized lists, tables and logs.
+
+More components live in `src/tui/components/`: tab bars, accordions, breadcrumbs, sidebars, status bars, schema-driven forms, date and color pickers, a rich text editor, trees, a command palette, log viewer, toasts, extra charts (gauge, heatmap, scatter, stacked area, streaming), split panes, tabbed windows and dashboard grids. They are not re-exported from the package root yet; see [COMPONENT_LIBRARY.md](COMPONENT_LIBRARY.md). Guides and recipes are in [docs/](docs/README.md).
+
 ## Examples
 
 ```bash
@@ -337,13 +348,17 @@ bun examples/tui-basic.ts                   # custom component, capabilities, li
 bun examples/showcase.ts                    # most components in one app (mouse enabled)
 bun examples/hybrid-cli-example.ts --help   # hybrid task manager, CLI mode
 bun examples/hybrid-cli-example.ts -i       # same app, interactive
+bun examples/runtime-demo.ts                # runtime core
 ```
+
+More demos for the extended modules: `examples/component-library-demo.ts`, `examples/rendering-layout-demo.ts` and `examples/theming-accessibility-demo.ts`.
 
 ## Development
 
 ```bash
 bun install
 bun run test        # vitest (unit, integration and performance tests)
+bun run test:e2e    # end-to-end tests in a pseudo-terminal
 bun run typecheck   # library and examples
 bun run build       # dist/index.js + type declarations
 ```

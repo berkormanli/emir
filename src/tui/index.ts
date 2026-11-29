@@ -91,5 +91,69 @@ export { BarChart, type BarChartOptions, type BarOrientation, type BarStyle } fr
 export { LineChart, type LineChartOptions, type LineInterpolation, type LineStyle, type PointMarker } from './line-chart';
 export { Sparkline, type SparklineOptions, type SparklineStyle } from './sparkline';
 
+// Runtime core: scheduler, event bus, state store, diagnostics and the
+// container-based focus manager it uses (exported as RuntimeFocusManager so
+// it does not clash with the FocusManager the TUI class uses)
+export { RuntimeCore } from './runtime-core';
+export { EnhancedInputManager } from './enhanced-input-manager';
+export {
+    FocusManager as RuntimeFocusManager,
+    FocusDirection,
+    FocusEventType,
+    FocusPolicy,
+    type FocusContainer,
+    type FocusEvent
+} from './runtime-focus-manager';
+export { Scheduler, TaskPriority, EasingFunction } from './scheduler';
+export { EventBus, EventType, EventPriority } from './event-bus';
+export { StateStore, MutationType } from './state-store';
+export { RuntimeDiagnostics, DiagnosticSeverity, DiagnosticCategory } from './diagnostics';
+export type {
+    InputContext,
+    Keymap,
+    KeyBinding,
+    Macro,
+    InputMode,
+    NormalizedInputEvent
+} from './input-types';
+export type { Task, Animation } from './scheduler';
+export type { Event, EventListener } from './event-bus';
+export type { StateSubscription } from './state-store';
+export type { Diagnostic, PerformanceMetrics, MemorySnapshot } from './diagnostics';
+export type { RuntimeCoreConfig } from './runtime-core';
+
+// Rendering engine, advanced containers and virtualized views
+export {
+    RenderEngine,
+    RenderBuffer,
+    FrameThrottler,
+    type DirtyRegion
+} from './render-engine';
+export {
+    AdvancedContainer,
+    type LayoutConstraints as ContainerLayoutConstraints,
+    type ChildLayoutProps,
+    type LayoutDirection,
+    type AlignItems as ContainerAlignItems,
+    type JustifyContent as ContainerJustifyContent,
+    type WrapMode
+} from './advanced-container';
+export {
+    EnhancedWindowManager,
+    type SnapZones,
+    type TilingLayout,
+    type SnapRegion
+} from './enhanced-window-manager';
+export {
+    VirtualizedRenderer,
+    VirtualizedList,
+    VirtualizedTable,
+    VirtualizedLog,
+    type VirtualItem,
+    type ColumnDefinition,
+    type VirtualRendererOptions,
+    type LogEntry
+} from './virtualized-renderer';
+
 // Shared types
 export * from './types';
