@@ -72,6 +72,12 @@ export class Tree extends BaseComponent {
 
     setNodes(nodes: TreeNode[]): void {
         this.nodes = nodes;
+        // Honor `expanded: true` on the nodes passed in
+        const seed = (list: TreeNode[]) => list.forEach((node) => {
+            if (node.expanded) this.expandedIds.add(node.id);
+            if (node.children) seed(node.children);
+        });
+        seed(nodes);
         this.updateNodePaths();
         this.updateVisibleNodes();
         this.markDirty();

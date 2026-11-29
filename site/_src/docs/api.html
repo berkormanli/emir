@@ -1,8 +1,20 @@
-<!-- title: API overview | lede: Everything exported from the package root, grouped by what it is for. Types are exported alongside each class. -->
+<!-- title: API reference | lede: Every export, grouped by what it is for, with its stability. The tables at the end are generated from the sources, so they are always complete. -->
 
-<p>Import any of these from <code>'emir'</code>. For full signatures, read the type declarations in <code>dist/</code> or run <code>bun run docs:build</code> to generate TypeDoc output.</p>
+<h2>Stability levels</h2>
+<div class="table-wrap"><table>
+    <thead><tr><th>Level</th><th>Import from</th><th>Promise</th></tr></thead>
+    <tbody>
+        <tr><td><span class="badge badge--public">public</span></td><td><code>emir</code></td><td>Supported and documented. Pre-1.0, so a minor release can break it, with a note in the release notes.</td></tr>
+        <tr><td><span class="badge badge--experimental">experimental</span></td><td><code>emir/experimental</code></td><td>Works, but can change in any release.</td></tr>
+        <tr><td><span class="badge badge--internal">internal</span></td><td>nowhere</td><td>Not importable. Deep imports are blocked by the package <code>exports</code> map.</td></tr>
+    </tbody>
+</table></div>
+<p>The same information is available as data in <a href="../api.json"><code>api.json</code></a>, which also ships in the package. For full signatures, read the type declarations in <code>dist/</code> or run <code>bun run docs:build</code> to generate TypeDoc output.</p>
 
-<h2>CLI</h2>
+<h2>Public API by purpose</h2>
+<p>Import any of these from <code>'emir'</code>. Types are exported alongside each class.</p>
+
+<h3>CLI</h3>
 <div class="table-wrap"><table>
     <thead><tr><th>Export</th><th>Kind</th><th>Purpose</th></tr></thead>
     <tbody>
@@ -12,7 +24,7 @@
     </tbody>
 </table></div>
 
-<h2>TUI core</h2>
+<h3>TUI core</h3>
 <div class="table-wrap"><table>
     <thead><tr><th>Export</th><th>Kind</th><th>Purpose</th></tr></thead>
     <tbody>
@@ -28,7 +40,7 @@
     </tbody>
 </table></div>
 
-<h2>Components</h2>
+<h3>Components</h3>
 <div class="table-wrap"><table>
     <thead><tr><th>Export</th><th>Purpose</th></tr></thead>
     <tbody>
@@ -42,7 +54,7 @@
     </tbody>
 </table></div>
 
-<h2>Hybrid</h2>
+<h3>Hybrid</h3>
 <div class="table-wrap"><table>
     <thead><tr><th>Export</th><th>Purpose</th></tr></thead>
     <tbody>
@@ -53,7 +65,7 @@
     </tbody>
 </table></div>
 
-<h2>Runtime</h2>
+<h3>Runtime</h3>
 <div class="table-wrap"><table>
     <thead><tr><th>Export</th><th>Purpose</th></tr></thead>
     <tbody>
@@ -67,7 +79,7 @@
     </tbody>
 </table></div>
 
-<h2>Rendering engine</h2>
+<h3>Rendering engine</h3>
 <div class="table-wrap"><table>
     <thead><tr><th>Export</th><th>Purpose</th></tr></thead>
     <tbody>
@@ -77,3 +89,21 @@
         <tr><td><code>VirtualizedRenderer</code>, <code>VirtualizedList</code>, <code>VirtualizedTable</code>, <code>VirtualizedLog</code></td><td>Views that render only the visible rows</td></tr>
     </tbody>
 </table></div>
+
+<h2>Experimental API by purpose</h2>
+<p>Import these from <code>'emir/experimental'</code>. See <a href="extended.html">Experimental components</a>.</p>
+<div class="table-wrap"><table>
+    <thead><tr><th>Group</th><th>Exports</th></tr></thead>
+    <tbody>
+        <tr><td>Navigation</td><td><code>TabBar</code>, <code>Accordion</code>, <code>Breadcrumb</code>, <code>StatusBar</code>, <code>Sidebar</code></td></tr>
+        <tr><td>Forms</td><td><code>EnhancedForm</code>, <code>SchemaValidator</code>, <code>DatePicker</code>, <code>ColorPicker</code>, <code>RichTextEditor</code></td></tr>
+        <tr><td>Productivity</td><td><code>Tree</code>, <code>CommandPalette</code>, <code>LogViewer</code>, <code>LogLevel</code>, <code>Toast</code>, <code>ToastManager</code>, <code>ToastType</code></td></tr>
+        <tr><td>Charts</td><td><code>GaugeChart</code>, <code>Heatmap</code>, <code>ScatterChart</code>, <code>StackedAreaChart</code>, <code>StreamingChart</code></td></tr>
+        <tr><td>Composite</td><td><code>SplitPane</code>, <code>TabbedWindow</code>, <code>DashboardGrid</code>, <code>DraggableList</code></td></tr>
+        <tr><td>Theming and accessibility</td><td><code>ThemeManagerV2</code>, <code>AccessibilityManager</code>, <code>I18nSystem</code>, <code>AnimationSystem</code>, <code>AudioSystem</code>, <code>ThemingUtils</code></td></tr>
+    </tbody>
+</table></div>
+
+<h2 id="export-index">Export index</h2>
+<p>Generated from <code>api.json</code>. Hover a name to see its kind.</p>
+<!-- api:index -->

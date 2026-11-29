@@ -3,24 +3,27 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Extended components · emir docs</title>
-<meta name="description" content="A wider set of widgets lives in src/tui/components/. They work in the repository today and are not yet re-exported from the published package.">
+<title>Experimental components · emir docs</title>
+<meta name="description" content="A wider set of widgets, exported from emir/experimental. They work today, but their names and options may change in any release.">
 <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
+<link rel="alternate" type="text/plain" href="../llms.txt" title="Documentation index for language models">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;700&family=Schibsted+Grotesk:wght@400;500;600;700;800&display=swap">
 <link rel="stylesheet" href="../assets/site.css">
+<link rel="alternate" type="text/markdown" href="extended.md" title="This page as Markdown">
 </head>
 <body>
 <a class="skip-link" href="#main">Skip to content</a>
 <header class="topbar topbar--docs">
     <div class="topbar__inner">
         <a class="brand" href="../index.html" aria-label="emir home"><span class="brand__prompt">$</span>emir<span class="brand__cursor" aria-hidden="true"></span></a>
-        <span class="topbar__version">v0.0.1</span>
+        <a class="topbar__version" href="../docs/status.html" title="Early development: see Project status">v0.0.1 <span>early</span></a>
         <nav class="topnav" aria-label="Site">
             <a href="../docs/index.html" aria-current="page">Docs</a>
-            <a href="../docs/components.html">Components</a>
-            <a href="../docs/examples.html">Examples</a>
+            <a href="../playground.html">Playground</a>
+            <a href="../docs/components.html" class="topnav__extra">Components</a>
+            <a href="../docs/examples.html" class="topnav__extra">Examples</a>
             <a href="https://github.com/berkormanli/emir">GitHub</a>
         </nav>
         <button class="menu-toggle" type="button" aria-expanded="false" aria-controls="sidebar" data-menu-toggle>Contents</button>
@@ -29,18 +32,18 @@
 <div class="docs">
     <nav class="sidebar" id="sidebar" aria-label="Documentation">
         <h2>Start here</h2>
-        <ul><li><a href="index.html">Introduction</a></li><li><a href="getting-started.html">Getting started</a></li></ul>
+        <ul><li><a href="index.html">Introduction</a></li><li><a href="getting-started.html">Getting started</a></li><li><a href="status.html">Project status</a></li></ul>
         <h2>Guides</h2>
-        <ul><li><a href="cli.html">Commands and options</a></li><li><a href="tui.html">The TUI class</a></li><li><a href="components.html">Components</a></li><li><a href="input.html">Keys, mouse and focus</a></li><li><a href="rendering.html">Rendering</a></li><li><a href="themes.html">Themes and terminals</a></li><li><a href="hybrid.html">Hybrid CLI/TUI apps</a></li></ul>
+        <ul><li><a href="cli.html">Commands and options</a></li><li><a href="tui.html">The TUI class</a></li><li><a href="components.html">Components</a></li><li><a href="custom-components.html">Custom components</a></li><li><a href="input.html">Keys, mouse and focus</a></li><li><a href="rendering.html">Rendering</a></li><li><a href="themes.html">Themes and terminals</a></li><li><a href="hybrid.html">Hybrid CLI/TUI apps</a></li></ul>
         <h2>Going further</h2>
-        <ul><li><a href="runtime.html">Runtime core</a></li><li><a href="extended.html" aria-current="page">Extended components</a></li><li><a href="examples.html">Examples</a></li><li><a href="api.html">API overview</a></li><li><a href="development.html">Development</a></li></ul>
+        <ul><li><a href="runtime.html">Runtime core</a></li><li><a href="extended.html" aria-current="page">Experimental components</a></li><li><a href="examples.html">Examples</a></li><li><a href="troubleshooting.html">Troubleshooting</a></li><li><a href="api.html">API reference</a></li><li><a href="agents.html">For AI agents</a></li><li><a href="development.html">Development</a></li></ul>
     </nav>
     <main class="article" id="main">
-        <h1>Extended components</h1>
-        <p class="lede">A wider set of widgets lives in src/tui/components/. They work in the repository today and are not yet re-exported from the published package.</p>
-<div class="callout callout--warn"><p>These classes aren't part of the package root yet, and the published package only ships <code>dist/</code>. To try them, work from a clone of the repository and import from <code>src/tui/components</code>, or run <code>bun examples/component-library-demo.ts</code>.</p></div>
+        <h1>Experimental components</h1>
+        <p class="lede">A wider set of widgets, exported from emir/experimental. They work today, but their names and options may change in any release.</p>
+<div class="callout callout--warn"><p><span class="badge badge--experimental">experimental</span> Pin an exact version of emir if you depend on these, and check the release notes when you upgrade. Everything on this page builds on the public API: each component extends <code>BaseComponent</code> and works with <code>TUI</code> and the layout containers. See <a href="status.html#three-levels-of-api">Project status</a> for what the stability levels promise.</p></div>
 
-<div class="codeblock"><pre><code class="language-ts"><span class="tok-k">import</span> { <span class="tok-t">TabBar</span>, <span class="tok-t">StatusBar</span> } <span class="tok-k">from</span> <span class="tok-s">'./src/tui/components'</span>;
+<div class="codeblock"><pre><code class="language-ts"><span class="tok-k">import</span> { <span class="tok-t">TabBar</span>, <span class="tok-t">StatusBar</span> } <span class="tok-k">from</span> <span class="tok-s">'emir/experimental'</span>;
 
 <span class="tok-k">const</span> tabs = <span class="tok-k">new</span> <span class="tok-f">TabBar</span>(<span class="tok-s">'main-tabs'</span>, { x: <span class="tok-n">0</span>, y: <span class="tok-n">0</span> }, { width: <span class="tok-n">80</span>, height: <span class="tok-n">1</span> });
 tabs.<span class="tok-f">addTab</span>({ id: <span class="tok-s">'home'</span>, label: <span class="tok-s">'Home'</span> });
@@ -48,7 +51,8 @@ tabs.<span class="tok-f">addTab</span>({ id: <span class="tok-s">'logs'</span>, 
 
 <span class="tok-k">const</span> status = <span class="tok-k">new</span> <span class="tok-f">StatusBar</span>(<span class="tok-s">'status'</span>, { x: <span class="tok-n">0</span>, y: <span class="tok-n">23</span> }, { width: <span class="tok-n">80</span>, height: <span class="tok-n">1</span> });
 status.<span class="tok-f">addItem</span>({ id: <span class="tok-s">'state'</span>, text: <span class="tok-s">'Ready'</span>, position: <span class="tok-s">'left'</span> });</code></pre><button class="copy" type="button" data-copy>Copy</button></div>
-<p>Most of these components take <code>(id, position, size, options)</code>.</p>
+<p>Most of these components take <code>(id, position, size, options)</code>, unlike the core components. To see them all running, clone the repository and run <code>bun examples/component-library-demo.ts</code>.</p>
+<p>Some type names are aliased so they don't clash with root exports: <code>PaletteCommand</code> (the command palette's <code>Command</code>), <code>LogViewerEntry</code>, <code>EnhancedFormData</code>, <code>SchemaValidationRule</code>, <code>StackedAreaDataPoint</code>, <code>TabbedWindowTab</code>, <code>DashboardGridConfig</code>, <code>DraggableListItem</code> and <code>StatusBarProgressConfig</code>.</p>
 
 <h2 id="navigation">Navigation<a class="anchor" href="#navigation" aria-label="Link to this section">#</a></h2>
 <div class="table-wrap"><table>
@@ -112,16 +116,28 @@ status.<span class="tok-f">addItem</span>({ id: <span class="tok-s">'state'</spa
         <tr><td><code>DraggableList</code></td><td>Reorder items with the keyboard or mouse</td></tr>
     </tbody>
 </table></div>
-<p>More detail is in <a href="https://github.com/berkormanli/emir/blob/main/COMPONENT_LIBRARY.md"><code>COMPONENT_LIBRARY.md</code></a>.</p>
+<h2 id="theming-accessibility-and-i18n">Theming, accessibility and i18n<a class="anchor" href="#theming-accessibility-and-i18n" aria-label="Link to this section">#</a></h2>
+<div class="table-wrap"><table>
+    <thead><tr><th>Export</th><th>Highlights</th></tr></thead>
+    <tbody>
+        <tr><td><code>ThemeManagerV2</code></td><td>Design tokens per component, responsive typography and spacing, palette detection</td></tr>
+        <tr><td><code>AccessibilityManager</code></td><td>Focus outlines, a hint bar and audio cues</td></tr>
+        <tr><td><code>I18nSystem</code></td><td>Translations, plural rules and text direction</td></tr>
+        <tr><td><code>AnimationSystem</code>, <code>AudioSystem</code></td><td>Keyframe animations with easing, and terminal bell cues</td></tr>
+        <tr><td><code>ThemingUtils</code></td><td>Helpers that tie the three together</td></tr>
+    </tbody>
+</table></div>
+<p><code>examples/theming-accessibility-demo.ts</code> shows them working together.</p>
+<p>More detail is in <a href="https://github.com/berkormanli/emir/blob/main/COMPONENT_LIBRARY.md"><code>COMPONENT_LIBRARY.md</code></a>, and every export is listed in the <a href="api.html#export-index">export index</a>.</p>
         <nav class="pager" aria-label="Previous and next page">
             <a href="runtime.html"><small>Previous</small>Runtime core</a>
             <a class="pager__next" href="examples.html"><small>Next</small>Examples</a>
         </nav>
-        <p class="edit"><a href="https://github.com/berkormanli/emir/edit/main/site/_src/docs/extended.html">Edit this page on GitHub</a></p>
+        <p class="edit"><a href="https://github.com/berkormanli/emir/edit/main/site/_src/docs/extended.html">Edit this page on GitHub</a> · <a href="extended.md">View as Markdown</a></p>
     </main>
     <aside class="toc" aria-label="On this page">
         <h2>On this page</h2>
-        <ul><li><a href="#navigation">Navigation</a></li><li><a href="#forms">Forms</a></li><li><a href="#productivity">Productivity</a></li><li><a href="#charts">Charts</a></li><li><a href="#composite">Composite</a></li></ul>
+        <ul><li><a href="#navigation">Navigation</a></li><li><a href="#forms">Forms</a></li><li><a href="#productivity">Productivity</a></li><li><a href="#charts">Charts</a></li><li><a href="#composite">Composite</a></li><li><a href="#theming-accessibility-and-i18n">Theming, accessibility and i18n</a></li></ul>
     </aside>
 </div>
 <footer class="footer">
@@ -129,7 +145,9 @@ status.<span class="tok-f">addItem</span>({ id: <span class="tok-s">'state'</spa
         <span>emir is MIT licensed. Built for Bun, runs on Node 18+.</span>
         <nav aria-label="Footer">
             <a href="../docs/index.html">Docs</a>
-            <a href="../docs/getting-started.html">Getting started</a>
+            <a href="../docs/status.html">Status</a>
+            <a href="../docs/troubleshooting.html">Troubleshooting</a>
+            <a href="../llms.txt">llms.txt</a>
             <a href="https://github.com/berkormanli/emir">Source</a>
             <a href="https://github.com/berkormanli/emir/issues">Issues</a>
             <a href="https://github.com/berkormanli/emir/blob/main/LICENSE">License</a>

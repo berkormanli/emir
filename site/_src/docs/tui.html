@@ -58,6 +58,7 @@ tui.setRootComponent(dialog, { center: true });  // others are centered
 </table></div>
 
 <h2>Writing a component</h2>
+<p>This is the short version. <a href="custom-components.html">Custom components</a> walks through a complete, tested component with focus, resizing, cleanup and layouts.</p>
 <p>Extend <code>BaseComponent</code> and implement <code>render()</code>, which returns the component's text. Override <code>handleInput()</code> to react to input, and return <code>true</code> when you handled the event so it doesn't propagate.</p>
 <pre data-lang="ts">
 import { BaseComponent, type InputEvent } from 'emir';

@@ -1,0 +1,186 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Troubleshooting · emir docs</title>
+<meta name="description" content="Answers to the problems people and coding agents run into most, with what emir does, why, and how to fix it.">
+<link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
+<link rel="alternate" type="text/plain" href="../llms.txt" title="Documentation index for language models">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;700&family=Schibsted+Grotesk:wght@400;500;600;700;800&display=swap">
+<link rel="stylesheet" href="../assets/site.css">
+<link rel="alternate" type="text/markdown" href="troubleshooting.md" title="This page as Markdown">
+</head>
+<body>
+<a class="skip-link" href="#main">Skip to content</a>
+<header class="topbar topbar--docs">
+    <div class="topbar__inner">
+        <a class="brand" href="../index.html" aria-label="emir home"><span class="brand__prompt">$</span>emir<span class="brand__cursor" aria-hidden="true"></span></a>
+        <a class="topbar__version" href="../docs/status.html" title="Early development: see Project status">v0.0.1 <span>early</span></a>
+        <nav class="topnav" aria-label="Site">
+            <a href="../docs/index.html" aria-current="page">Docs</a>
+            <a href="../playground.html">Playground</a>
+            <a href="../docs/components.html" class="topnav__extra">Components</a>
+            <a href="../docs/examples.html" class="topnav__extra">Examples</a>
+            <a href="https://github.com/berkormanli/emir">GitHub</a>
+        </nav>
+        <button class="menu-toggle" type="button" aria-expanded="false" aria-controls="sidebar" data-menu-toggle>Contents</button>
+    </div>
+</header>
+<div class="docs">
+    <nav class="sidebar" id="sidebar" aria-label="Documentation">
+        <h2>Start here</h2>
+        <ul><li><a href="index.html">Introduction</a></li><li><a href="getting-started.html">Getting started</a></li><li><a href="status.html">Project status</a></li></ul>
+        <h2>Guides</h2>
+        <ul><li><a href="cli.html">Commands and options</a></li><li><a href="tui.html">The TUI class</a></li><li><a href="components.html">Components</a></li><li><a href="custom-components.html">Custom components</a></li><li><a href="input.html">Keys, mouse and focus</a></li><li><a href="rendering.html">Rendering</a></li><li><a href="themes.html">Themes and terminals</a></li><li><a href="hybrid.html">Hybrid CLI/TUI apps</a></li></ul>
+        <h2>Going further</h2>
+        <ul><li><a href="runtime.html">Runtime core</a></li><li><a href="extended.html">Experimental components</a></li><li><a href="examples.html">Examples</a></li><li><a href="troubleshooting.html" aria-current="page">Troubleshooting</a></li><li><a href="api.html">API reference</a></li><li><a href="agents.html">For AI agents</a></li><li><a href="development.html">Development</a></li></ul>
+    </nav>
+    <main class="article" id="main">
+        <h1>Troubleshooting</h1>
+        <p class="lede">Answers to the problems people and coding agents run into most, with what emir does, why, and how to fix it.</p>
+<h2 id="the-tui-fails-to-start-in-ci-or-a-script">The TUI fails to start in CI or a script<a class="anchor" href="#the-tui-fails-to-start-in-ci-or-a-script" aria-label="Link to this section">#</a></h2>
+<div class="codeblock"><pre><code class="language-text">Error: TUI is not supported in this terminal environment: standard output is not a terminal (output is redirected or piped)</code></pre><button class="copy" type="button" data-copy>Copy</button></div>
+<p><strong>Why:</strong> a TUI needs a terminal on both standard input and standard output, and a <code>TERM</code> other than <code>dumb</code> or <code>unknown</code>. CI runners, pipes (<code>app | less</code>), redirects, cron, and most agent and editor sandboxes don't provide one, so <code>tui.start()</code> rejects with the reason. The possible reasons are:</p>
+<ul>
+    <li><code>standard output is not a terminal (output is redirected or piped)</code></li>
+    <li><code>standard input is not a terminal (input is redirected or piped)</code></li>
+    <li><code>the TERM environment variable is not set</code> (not on Windows)</li>
+    <li><code>the terminal type "dumb" does not support interactive mode</code></li>
+</ul>
+<p><strong>Fix:</strong> check first, and do something useful instead of crashing:</p>
+<div class="codeblock"><pre><code class="language-ts"><span class="tok-k">import</span> { <span class="tok-t">TerminalController</span> } <span class="tok-k">from</span> <span class="tok-s">'emir'</span>;
+
+<span class="tok-k">const</span> terminal = <span class="tok-k">new</span> <span class="tok-f">TerminalController</span>();
+<span class="tok-k">if</span> (!terminal.<span class="tok-f">isTUISupported</span>()) {
+    console.<span class="tok-f">error</span>(<span class="tok-s">`Interactive mode is unavailable: ${terminal.getUnsupportedReason()}`</span>);
+    process.<span class="tok-f">exit</span>(<span class="tok-n">1</span>);
+}</code></pre><button class="copy" type="button" data-copy>Copy</button></div>
+<ul>
+    <li>Build the tool with <code>HybridCLI</code>. Its commands work without a terminal, <code>-i</code> explains why it can't open and prints the help, and <code>cli.confirm()</code> and <code>cli.prompt()</code> return their defaults when there is nobody to ask.</li>
+    <li>To exercise a TUI in CI, run it inside a pseudo-terminal: <code>script -q /dev/null bun app.ts</code> on macOS, <code>script -qec "bun app.ts" /dev/null</code> on Linux, or a pty library in your test runner. Set <code>TERM=xterm-256color</code>.</li>
+    <li>Most component logic doesn't need a terminal at all. Test components directly, as shown in <a href="custom-components.html#8-test-it">Custom components</a>.</li>
+</ul>
+
+<h2 id="the-terminal-stays-in-raw-mode-after-the-app-exits">The terminal stays in raw mode after the app exits<a class="anchor" href="#the-terminal-stays-in-raw-mode-after-the-app-exits" aria-label="Link to this section">#</a></h2>
+<p><strong>Symptoms:</strong> typed characters don't appear, Enter doesn't start a new line, or the cursor is gone.</p>
+<p><strong>Why:</strong> emir restores the terminal (raw mode, alternate screen, cursor, mouse reporting) on <code>tui.stop()</code>, on normal exit, and on <code>SIGINT</code>, <code>SIGTERM</code>, uncaught exceptions and unhandled rejections. It can't run anything when the process is killed with <code>SIGKILL</code> (<code>kill -9</code>, or the out-of-memory killer), and it doesn't handle <code>SIGHUP</code>.</p>
+<p><strong>Fix:</strong></p>
+<ul>
+    <li>Repair the current shell with <code>reset</code> (or <code>stty sane</code>, typed blind, then Enter).</li>
+    <li>Stop apps with <kbd>Ctrl</kbd>+<kbd>C</kbd>, <code>tui.stop()</code> or <code>SIGTERM</code> rather than <code>kill -9</code>.</li>
+    <li>Change terminal modes only through <code>TUI</code> and <code>TerminalController</code>. Raw mode set by other code, such as <code>process.stdin.setRawMode(true)</code>, is not tracked and not restored.</li>
+    <li>If your app handles <code>SIGHUP</code> (for example when the terminal window closes), call <code>tui.stop()</code> in that handler.</li>
+</ul>
+
+<h2 id="boxes-draw-as-or-wide-characters-break-alignment">Boxes draw as <code>+-|</code>, or wide characters break alignment<a class="anchor" href="#boxes-draw-as-or-wide-characters-break-alignment" aria-label="Link to this section">#</a></h2>
+<p><strong>Why:</strong> emir only draws Unicode box characters when the locale says UTF-8. It reads <code>LC_ALL</code>, then <code>LC_CTYPE</code>, then <code>LANG</code>. With no locale set it assumes UTF-8 only in iTerm and Apple Terminal. On Windows, Windows Terminal, VS Code, ConEmu and mintty get Unicode, and the legacy console gets ASCII. Minimal containers and SSH sessions often have no locale, so you see the ASCII fallback. That fallback is intended.</p>
+<p><strong>Fix:</strong> set a UTF-8 locale, for example <code>export LANG=en_US.UTF-8</code>. Check what was detected with <code>new TerminalController().detectCapabilities().unicode</code>.</p>
+<p><strong>Misaligned text:</strong> emir measures CJK characters, Hangul, full-width forms and the most common emoji as two columns. Some symbols and newer emoji (for example U+1F680 to U+1F6FF, transport and map symbols) are measured as one column while most terminals draw two, which pushes the rest of the line over. Keep such characters out of fixed-width columns and borders, and measure your own text with <code>AnsiUtils.visibleLength()</code>.</p>
+
+<h2 id="colors-are-missing-or-wrong">Colors are missing or wrong<a class="anchor" href="#colors-are-missing-or-wrong" aria-label="Link to this section">#</a></h2>
+<ul>
+    <li><code>NO_COLOR</code> is set to a non-empty value, so emir emits no colors and uses reverse video for selection. Unset it.</li>
+    <li><code>TERM</code> doesn't advertise colors. Use <code>TERM=xterm-256color</code>, and <code>COLORTERM=truecolor</code> where the terminal supports 24-bit color.</li>
+    <li>Force a level with <code>FORCE_COLOR=0</code> (none), <code>1</code> (16 colors), <code>2</code> (256) or <code>3</code> (true color).</li>
+    <li>Inside tmux or screen, the outer terminal's support doesn't pass through automatically. Set tmux's <code>default-terminal</code> to <code>tmux-256color</code>.</li>
+</ul>
+
+<h2 id="mouse-input-does-nothing">Mouse input does nothing<a class="anchor" href="#mouse-input-does-nothing" aria-label="Link to this section">#</a></h2>
+<ul>
+    <li>The mouse is off by default. Enable it with <code>new TUI(name, version, description, { mouse: true })</code>.</li>
+    <li>The terminal has to report mouse events. In tmux, run <code>set -g mouse on</code>. Some terminals need mouse reporting turned on in their settings.</li>
+    <li>A press goes to the topmost visible component under the pointer, using each component's <code>position</code> and <code>size</code>. If those don't match where the component is drawn, clicks land on the wrong one.</li>
+    <li>Mouse events arrive in <code>handleInput()</code> as <code>{ type: 'mouse' }</code>. Read them with <code>getMouseEvent(event)</code>, which also handles the shorthand form. Coordinates are 0-based cells.</li>
+    <li>Global mouse handling belongs in <code>tui.onMouse()</code>.</li>
+</ul>
+
+<h2 id="a-component-doesn-t-receive-keyboard-events">A component doesn't receive keyboard events<a class="anchor" href="#a-component-doesn-t-receive-keyboard-events" aria-label="Link to this section">#</a></h2>
+<p>Keys go to one component: the focused one. Work through these in order:</p>
+<ol>
+    <li><strong>Is it focused?</strong> Log <code>tui.getFocusedComponent()?.id</code>. Focus it with <code>tui.focus(id)</code>.</li>
+    <li><strong>Is it focusable?</strong> <code>focusable = false</code> and <code>visible = false</code> both take a component out of focus order.</li>
+    <li><strong>Is it inside a container?</strong> The TUI focuses top-level components only. A <code>Box</code>, <code>Flex</code> or <code>Grid</code> passes keys to the child whose <code>isFocused()</code> is true, so call <code>child.focus()</code> and <code>blur()</code> yourself. See <a href="custom-components.html#7-use-it-in-a-layout">Use it in a layout</a>.</li>
+    <li><strong>Does a shortcut take it first?</strong> <code>tui.onKey()</code> handlers run before the focused component. A shortcut on a plain letter fires even while someone types in a form. Return <code>false</code> from the handler to pass the key on.</li>
+    <li><strong>Is it the right key name?</strong> Arrows are <code>'up'</code>, <code>'down'</code>, <code>'left'</code> and <code>'right'</code>, and the space bar is <code>'space'</code>, not <code>' '</code>.</li>
+</ol>
+<p>The reverse problem, where <kbd>Tab</kbd>, <kbd>Esc</kbd> or shortcuts stop working, usually means a component's <code>handleInput()</code> returns <code>true</code> for every key. Return <code>false</code> for keys it doesn't use.</p>
+
+<h2 id="the-screen-flickers">The screen flickers<a class="anchor" href="#the-screen-flickers" aria-label="Link to this section">#</a></h2>
+<ul>
+    <li>The default <code>renderMode: 'full'</code> clears and redraws the whole screen every frame, which can flicker on frequent updates. Use <code>renderMode: 'diff'</code>, which writes only the cells that changed.</li>
+    <li>Don't call <code>console.log</code> or write to stdout while a TUI is running. It scrolls the screen and forces a full repaint. Print after <code>run()</code> resolves, or log to a file.</li>
+    <li>A very short <code>refreshInterval</code> renders more often than needed. 100 to 250 ms is plenty for clocks and progress.</li>
+</ul>
+
+<h2 id="updates-don-t-appear-until-a-key-is-pressed">Updates don't appear until a key is pressed<a class="anchor" href="#updates-don-t-appear-until-a-key-is-pressed" aria-label="Link to this section">#</a></h2>
+<p><strong>Why:</strong> the TUI draws a frame after each input event. A change made from a timer or a network reply has no event to follow.</p>
+<p><strong>Fix:</strong> after changing state, call <code>markDirty()</code> on the component, then <code>tui.requestRender()</code>. Or set <code>refreshInterval</code>, and the TUI redraws dirty components on that timer.</p>
+
+<h2 id="lines-wrap-and-the-layout-falls-apart">Lines wrap and the layout falls apart<a class="anchor" href="#lines-wrap-and-the-layout-falls-apart" aria-label="Link to this section">#</a></h2>
+<p>A component returned lines wider than its <code>size.width</code>, or more lines than its <code>size.height</code>. The terminal wraps long lines, which shifts everything below. Truncate and pad with <code>AnsiUtils.truncate()</code> and <code>AnsiUtils.padEnd()</code>, which ignore ANSI codes when they measure.</p>
+
+<h2 id="an-import-fails">An import fails<a class="anchor" href="#an-import-fails" aria-label="Link to this section">#</a></h2>
+<div class="table-wrap"><table>
+    <thead><tr><th>Error</th><th>Cause</th><th>Fix</th></tr></thead>
+    <tbody>
+        <tr><td><code>ERR_PACKAGE_PATH_NOT_EXPORTED</code></td><td>A deep import such as <code>emir/dist/tui/tree.js</code>, or <code>require('emir')</code></td><td>Import from <code>emir</code> or <code>emir/experimental</code> with <code>import</code></td></tr>
+        <tr><td><code>does not provide an export named 'X'</code></td><td><code>X</code> is experimental, aliased or internal</td><td>Look it up in <a href="../api.json"><code>api.json</code></a> or the <a href="api.html#export-index">export index</a></td></tr>
+        <tr><td>TypeScript: <code>Cannot find module 'emir/experimental'</code></td><td><code>moduleResolution</code> is <code>node</code> (node10), which ignores the <code>exports</code> map</td><td>Use <code>"moduleResolution": "bundler"</code>, <code>"node16"</code> or <code>"nodenext"</code></td></tr>
+        <tr><td><code>Cannot use import statement outside a module</code></td><td>Node treats your file as CommonJS</td><td>Add <code>"type": "module"</code> to <code>package.json</code>, or use <code>.mjs</code>/<code>.mts</code></td></tr>
+        <tr><td>A class from GitHub isn't exported</td><td>It's internal. Not everything in <code>src/</code> is API.</td><td>Use an exported alternative, or open an issue asking for it to be exported</td></tr>
+    </tbody>
+</table></div>
+
+<h2 id="the-process-exits-when-the-tui-closes">The process exits when the TUI closes<a class="anchor" href="#the-process-exits-when-the-tui-closes" aria-label="Link to this section">#</a></h2>
+<p>With the default <code>exitProcess: true</code>, <kbd>Ctrl</kbd>+<kbd>C</kbd> and an unhandled <kbd>Esc</kbd> call <code>process.exit(0)</code>, so code after <code>await tui.run()</code> never runs. Pass <code>{ exitProcess: false }</code> and <code>run()</code> resolves instead.</p>
+
+<h2 id="output-printed-during-the-tui-disappears">Output printed during the TUI disappears<a class="anchor" href="#output-printed-during-the-tui-disappears" aria-label="Link to this section">#</a></h2>
+<p>The TUI draws on the alternate screen, which is thrown away on exit so your scrollback comes back intact. Anything printed while it runs goes with it. Collect results and print them after <code>run()</code> resolves. With <code>HybridCLI</code>, TUI command callbacks already run after the TUI closes. To keep the final frame on screen instead, pass <code>alternateScreen: false</code>.</p>
+
+<h2 id="ctrl-z-does-nothing">Ctrl+Z does nothing<a class="anchor" href="#ctrl-z-does-nothing" aria-label="Link to this section">#</a></h2>
+<p>Suspending to the shell is not available on Windows. Elsewhere, check that <code>suspendOnCtrlZ</code> is not <code>false</code> and that no <code>onKey('ctrl+z')</code> shortcut takes the key.</p>
+
+<h2 id="reporting-a-problem">Reporting a problem<a class="anchor" href="#reporting-a-problem" aria-label="Link to this section">#</a></h2>
+<p>When a terminal behaves unexpectedly, include what emir detected in the <a href="https://github.com/berkormanli/emir/issues">issue</a>:</p>
+<div class="codeblock"><pre><code class="language-ts"><span class="tok-k">import</span> { <span class="tok-t">TerminalController</span> } <span class="tok-k">from</span> <span class="tok-s">'emir'</span>;
+
+<span class="tok-k">const</span> terminal = <span class="tok-k">new</span> <span class="tok-f">TerminalController</span>();
+console.<span class="tok-f">log</span>(<span class="tok-t">JSON</span>.<span class="tok-f">stringify</span>({
+    platform: terminal.<span class="tok-f">getPlatformInfo</span>(),
+    support: terminal.<span class="tok-f">getSupportLevel</span>(),
+    reason: terminal.<span class="tok-f">getUnsupportedReason</span>(),
+    capabilities: terminal.<span class="tok-f">detectCapabilities</span>(),
+    env: { <span class="tok-t">TERM</span>: process.env.<span class="tok-t">TERM</span>, <span class="tok-t">COLORTERM</span>: process.env.<span class="tok-t">COLORTERM</span>, <span class="tok-t">LANG</span>: process.env.<span class="tok-t">LANG</span>, <span class="tok-t">TERM_PROGRAM</span>: process.env.<span class="tok-t">TERM_PROGRAM</span> }
+}, <span class="tok-k">null</span>, <span class="tok-n">2</span>));</code></pre><button class="copy" type="button" data-copy>Copy</button></div>
+<p>Add the emir, Bun or Node version and the terminal you use.</p>
+        <nav class="pager" aria-label="Previous and next page">
+            <a href="examples.html"><small>Previous</small>Examples</a>
+            <a class="pager__next" href="api.html"><small>Next</small>API reference</a>
+        </nav>
+        <p class="edit"><a href="https://github.com/berkormanli/emir/edit/main/site/_src/docs/troubleshooting.html">Edit this page on GitHub</a> · <a href="troubleshooting.md">View as Markdown</a></p>
+    </main>
+    <aside class="toc" aria-label="On this page">
+        <h2>On this page</h2>
+        <ul><li><a href="#the-tui-fails-to-start-in-ci-or-a-script">The TUI fails to start in CI or a script</a></li><li><a href="#the-terminal-stays-in-raw-mode-after-the-app-exits">The terminal stays in raw mode after the app exits</a></li><li><a href="#boxes-draw-as-or-wide-characters-break-alignment">Boxes draw as +-|, or wide characters break alignment</a></li><li><a href="#colors-are-missing-or-wrong">Colors are missing or wrong</a></li><li><a href="#mouse-input-does-nothing">Mouse input does nothing</a></li><li><a href="#a-component-doesn-t-receive-keyboard-events">A component doesn't receive keyboard events</a></li><li><a href="#the-screen-flickers">The screen flickers</a></li><li><a href="#updates-don-t-appear-until-a-key-is-pressed">Updates don't appear until a key is pressed</a></li><li><a href="#lines-wrap-and-the-layout-falls-apart">Lines wrap and the layout falls apart</a></li><li><a href="#an-import-fails">An import fails</a></li><li><a href="#the-process-exits-when-the-tui-closes">The process exits when the TUI closes</a></li><li><a href="#output-printed-during-the-tui-disappears">Output printed during the TUI disappears</a></li><li><a href="#ctrl-z-does-nothing">Ctrl+Z does nothing</a></li><li><a href="#reporting-a-problem">Reporting a problem</a></li></ul>
+    </aside>
+</div>
+<footer class="footer">
+    <div class="wrap">
+        <span>emir is MIT licensed. Built for Bun, runs on Node 18+.</span>
+        <nav aria-label="Footer">
+            <a href="../docs/index.html">Docs</a>
+            <a href="../docs/status.html">Status</a>
+            <a href="../docs/troubleshooting.html">Troubleshooting</a>
+            <a href="../llms.txt">llms.txt</a>
+            <a href="https://github.com/berkormanli/emir">Source</a>
+            <a href="https://github.com/berkormanli/emir/issues">Issues</a>
+            <a href="https://github.com/berkormanli/emir/blob/main/LICENSE">License</a>
+        </nav>
+    </div>
+</footer>
+<script src="../assets/site.js" defer></script>
+</body>
+</html>

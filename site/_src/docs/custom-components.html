@@ -1,0 +1,94 @@
+<!-- title: Custom components | lede: Build a component from scratch: draw it, handle keys, show focus, follow resizes, clean up, and place it in a layout. The code on this page is examples/custom-component.ts, which is type-checked and tested. -->
+
+<p>The example is a <code>Checklist</code>: a titled list where <kbd>↑</kbd>/<kbd>↓</kbd> move, <kbd>Space</kbd> toggles an item, and a status line briefly confirms each change. Two of them sit side by side in a <code>Flex</code>, and <kbd>Tab</kbd> switches between them. Run it from a clone of the repository:</p>
+<pre data-lang="bash">
+bun examples/custom-component.ts
+</pre>
+
+<h2>The contract</h2>
+<p>Extend <code>BaseComponent</code>. It stores <code>id</code>, <code>position</code>, <code>size</code>, <code>visible</code> and a <code>state</code> object with <code>focused</code> and <code>dirty</code> flags. You implement one method and override the rest as needed.</p>
+<div class="table-wrap"><table>
+    <thead><tr><th>Member</th><th>You</th><th>What it is for</th></tr></thead>
+    <tbody>
+        <tr><td><code>render(): string</code></td><td>implement</td><td>Return exactly <code>size.height</code> lines of <code>size.width</code> cells. ANSI styling is allowed.</td></tr>
+        <tr><td><code>handleInput(event): boolean</code></td><td>override</td><td>React to keys and mouse events. Return <code>true</code> only for events you used.</td></tr>
+        <tr><td><code>markDirty()</code> / <code>markClean()</code></td><td>call</td><td>Ask for a redraw after a change, and clear the flag when you render.</td></tr>
+        <tr><td><code>isFocused()</code></td><td>call</td><td>Draw differently while you have the keyboard.</td></tr>
+        <tr><td><code>onFocus()</code> / <code>onBlur()</code></td><td>override</td><td>Run code when focus arrives or leaves. The redraw is already requested.</td></tr>
+        <tr><td><code>setSize(size)</code></td><td>call or override</td><td>Containers and the TUI call it on layout and resize.</td></tr>
+        <tr><td><code>onDestroy()</code></td><td>override</td><td>Release timers, listeners and other resources. Runs when someone calls <code>destroy()</code>.</td></tr>
+        <tr><td><code>focusable</code></td><td>set</td><td><code>false</code> for components that never take focus, such as labels.</td></tr>
+    </tbody>
+</table></div>
+
+<h2>1. State and constructor</h2>
+<p>Pass the id, a position and a size to <code>super()</code>. Position and size are in terminal cells. Inside a layout container the position is set for you, so <code>{ x: 0, y: 0 }</code> is fine.</p>
+<pre data-lang="ts" data-include="examples/custom-component.ts#component"></pre>
+
+<h2>2. Render to your exact size</h2>
+<pre data-lang="ts" data-include="examples/custom-component.ts#render"></pre>
+<ul>
+    <li><strong>Fill the whole rectangle.</strong> Pad short lines and add blank rows, so every cell you own is drawn on every frame and layouts line up.</li>
+    <li><strong>Never draw wider than <code>size.width</code>.</strong> A long line wraps in the terminal and pushes everything below it down. <code>AnsiUtils.truncate()</code> and <code>AnsiUtils.padEnd()</code> measure visible width and skip ANSI codes, so styled text keeps its alignment.</li>
+    <li><strong>Read <code>this.size</code> on every render.</strong> Then resizing needs no extra code.</li>
+    <li><strong>Call <code>markClean()</code></strong> so the renderer knows this frame is current.</li>
+</ul>
+
+<h2>3. Handle keys</h2>
+<pre data-lang="ts" data-include="examples/custom-component.ts#input"></pre>
+<p>Keys arrive as <code>{ type: 'key', key, ctrl, alt, shift }</code>, with names like <code>'up'</code>, <code>'enter'</code>, <code>'space'</code>, <code>'tab'</code> and single characters. The full list is in <a href="input.html">Keys, mouse and focus</a>.</p>
+<ul>
+    <li>Return <code>true</code> for keys you use, even when nothing changes (pressing <kbd>↑</kbd> on the first row). Otherwise the key moves on to the TUI.</li>
+    <li>Return <code>false</code> for everything else. The TUI uses <kbd>Tab</kbd> to move focus and an unhandled <kbd>Esc</kbd> to quit, and an app may bind shortcuts. A component that swallows every key breaks all of them.</li>
+    <li>Leave Ctrl and Alt combinations alone unless the component owns them.</li>
+</ul>
+
+<h2>4. Show focus</h2>
+<p>Only the focused component receives keys, so make it obvious which one that is. The checklist draws a marker in its title and only highlights the cursor row while <code>isFocused()</code> is true. <code>focus()</code> and <code>blur()</code> already mark the component dirty, so nothing else is needed. Override <code>onFocus()</code> or <code>onBlur()</code> when focus should trigger work, such as starting a cursor blink.</p>
+
+<h2>5. Follow resizes</h2>
+<p>You rarely handle resizing yourself:</p>
+<ul>
+    <li><code>tui.setRootComponent(layout)</code> stretches a <code>Box</code>, <code>Flex</code> or <code>Grid</code> to the terminal and resizes it when the terminal changes.</li>
+    <li>Containers call <code>setSize()</code> on each child when they lay out.</li>
+    <li>Because <code>render()</code> reads <code>this.size</code>, the next frame fits.</li>
+</ul>
+<p>If a size change needs work up front, such as re-wrapping text, override <code>setSize()</code> and call <code>super.setSize(size)</code> first. For a component placed with <code>addComponent()</code>, listen with <code>tui.onResize((size) => ...)</code> and reposition it.</p>
+
+<h2>6. Clean up</h2>
+<pre data-lang="ts" data-include="examples/custom-component.ts#cleanup"></pre>
+<ul>
+    <li>Changes that happen outside input handling (timers, network replies, file watchers) need a frame. Mark the component dirty, then call <code>tui.requestRender()</code> or set the TUI's <code>refreshInterval</code> option so dirty components redraw on a timer. The example uses <code>refreshInterval</code>, so it needs no reference to the TUI.</li>
+    <li><code>tui.stop()</code> restores the terminal but does not destroy your components. Call <code>destroy()</code> yourself, for example from <code>tui.onStop()</code>, or pending timers keep the process alive.</li>
+</ul>
+
+<h2>7. Use it in a layout</h2>
+<pre data-lang="ts" data-include="examples/custom-component.ts#app"></pre>
+<div class="callout"><p>The TUI moves focus between <em>top-level</em> components. A container passes keys to whichever child has <code>isFocused()</code> set, but it does not move focus between its children. That is why the example binds <kbd>Tab</kbd> itself. If your components don't share a container, add them with <code>tui.addComponent()</code> and the TUI's own <kbd>Tab</kbd> handling works.</p></div>
+
+<h2>8. Test it</h2>
+<p>A component is a plain object, so you can test it without a terminal. Feed it the same byte sequences a terminal sends with <code>parseInputSequence</code>, and compare the rendered text with the ANSI codes stripped:</p>
+<pre data-lang="ts">
+import { parseInputSequence, AnsiUtils } from 'emir';
+import { Checklist } from './checklist';
+
+const press = (list: Checklist, raw: string) =>
+    parseInputSequence(raw).events.map((event) => list.handleInput(event));
+
+const list = new Checklist('c', 'Todo', [{ label: 'one', done: false }], { width: 20, height: 4 });
+list.focus();
+
+expect(press(list, ' ')).toEqual([true]);           // Space toggles
+expect(press(list, '\t')).toEqual([false]);          // Tab is left for the TUI
+const lines = AnsiUtils.stripAnsi(list.render()).split('\n');
+expect(lines).toHaveLength(4);                       // exactly its height
+expect(lines.every((l) => AnsiUtils.visibleLength(l) === 20)).toBe(true);
+</pre>
+<p>The repository's own tests for this example are in <a href="https://github.com/berkormanli/emir/blob/main/tests/examples/custom-component.test.ts"><code>tests/examples/custom-component.test.ts</code></a>.</p>
+
+<h2>Other starting points</h2>
+<ul>
+    <li><strong>A custom form field:</strong> extend <code>BaseFormField</code> so <code>Form</code> handles labels, validation and Tab order.</li>
+    <li><strong>A container:</strong> extend <code>Box</code>, add children with <code>addChild()</code>, and override <code>updateLayout()</code> to place them.</li>
+    <li><strong>A command's interactive version:</strong> extend <code>TUICommand</code> and build its TUI with <code>this.createTUI(context)</code>. See <a href="hybrid.html">Hybrid apps</a>.</li>
+</ul>

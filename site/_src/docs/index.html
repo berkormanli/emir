@@ -6,13 +6,24 @@
     <li><strong>A TUI framework.</strong> Full-screen terminal apps built from components: menus with nested submenus, forms with validation, tables, progress bars, flex and grid layouts, windows, dialogs and charts. emir handles raw mode, the alternate screen, the cursor, mouse reporting and cleanup.</li>
     <li><strong>Hybrid programs.</strong> One program that works as a normal CLI and, with <code>-i</code>, as an interactive TUI, with state shared between the two.</li>
 </ul>
-<p>Everything is exported from the package root:</p>
+<p>The supported API is exported from the package root. Newer components live in a separate, experimental entry point:</p>
 <pre data-lang="ts">
 import { CLI, Command, TUI, Menu, Form, HybridCLI } from 'emir';
+import { TabBar, Tree, CommandPalette } from 'emir/experimental';
 </pre>
 
 <h2>Who it is for</h2>
 <p>emir suits internal tools, developer utilities and anything that starts life as a script and grows a UI. Build the commands your automation needs first. When people run the same tool by hand, give the commands an interactive version without starting a second project.</p>
+<div class="table-wrap"><table>
+    <thead><tr><th>Who</th><th>A tool they might build</th><th>CLI mode</th><th>Interactive mode</th></tr></thead>
+    <tbody>
+        <tr><td>DevOps engineers</td><td>A deployment utility</td><td><code>deploy run --env prod --yes</code> in a pipeline</td><td>Pick services from a menu, confirm, watch progress bars</td></tr>
+        <tr><td>Backend developers</td><td>A database admin tool</td><td><code>db migrate</code>, <code>db seed</code> in scripts</td><td>Browse tables, edit a row in a form</td></tr>
+        <tr><td>Library and app authors</td><td>A project scaffolder</td><td><code>create app --template api</code></td><td>A wizard that asks for each option</td></tr>
+        <tr><td>System administrators</td><td>A server management console</td><td><code>servers list --json</code> for other tools</td><td>A dashboard with live sparklines and a log view</td></tr>
+        <tr><td>AI agents and their users</td><td>Automation an agent runs and a person checks</td><td>The agent calls commands with flags and reads plain output</td><td>A person opens the same tool with <code>-i</code> to review and adjust. See <a href="agents.html">For AI agents</a>.</td></tr>
+    </tbody>
+</table></div>
 
 <h2>How the pieces fit</h2>
 <div class="table-wrap"><table>
@@ -33,7 +44,11 @@ import { CLI, Command, TUI, Menu, Form, HybridCLI } from 'emir';
     <li><a href="hybrid.html"><strong>Hybrid apps</strong><span>One program, two interfaces and shared state.</span></a></li>
     <li><a href="themes.html"><strong>Themes and terminals</strong><span>Built-in themes and how emir handles limited terminals.</span></a></li>
     <li><a href="examples.html"><strong>Examples</strong><span>Runnable demos in the repository.</span></a></li>
+    <li><a href="../playground.html"><strong>Playground</strong><span>Try the real components in your browser.</span></a></li>
+    <li><a href="custom-components.html"><strong>Custom components</strong><span>Write your own, from rendering to tests.</span></a></li>
+    <li><a href="troubleshooting.html"><strong>Troubleshooting</strong><span>CI, raw mode, Unicode, mouse, focus and imports.</span></a></li>
 </ul>
 
 <h2>Status</h2>
-<p>emir is at version {{version}}. The API may still change between minor versions. The extended component library in <code>src/tui/components/</code> is not re-exported from the package root yet. See <a href="extended.html">Extended components</a>.</p>
+<p>emir is at version {{version}} and in early development. Exports from <code>emir</code> are public and documented, but before 1.0 a minor release can break them. Exports from <code>emir/experimental</code> can change in any release. <a href="status.html">Project status</a> has the details, and <a href="../api.json"><code>api.json</code></a> lists every export with its stability.</p>
+<p>Coding agents can start from <a href="../llms.txt"><code>llms.txt</code></a>. See <a href="agents.html">For AI agents</a>.</p>

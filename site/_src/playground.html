@@ -1,0 +1,96 @@
+{{head}}
+<body>
+<a class="skip-link" href="#main">Skip to content</a>
+{{topbar}}
+<main id="main" class="pg" data-playground>
+    <div class="wrap">
+        <header class="pg__head">
+            <h1>Playground</h1>
+            <p class="section__lede">Real emir components, running in your browser. The library is bundled unchanged, your keystrokes go through the same input parser a terminal&rsquo;s do, and each frame is the component&rsquo;s own <code>render()</code> output. The code under the terminal is the code that draws it.</p>
+        </header>
+
+        <div class="pg__grid">
+            <nav class="pg__list" aria-label="Demos">
+                <h2>Components</h2>
+                <ul><li><button type="button" data-demo="menu" aria-pressed="false">Menu</button></li><li><button type="button" data-demo="form" aria-pressed="false">Form</button></li><li><button type="button" data-demo="table" aria-pressed="false">Table</button></li><li><button type="button" data-demo="dialog" aria-pressed="false">Dialog</button></li><li><button type="button" data-demo="prompt" aria-pressed="false">Prompt</button></li><li><button type="button" data-demo="progress" aria-pressed="false">ProgressBar</button></li><li><button type="button" data-demo="charts" aria-pressed="false">Charts</button></li></ul>
+                <h2>Layout</h2>
+                <ul><li><button type="button" data-demo="layout" aria-pressed="false">Flex and Box</button></li><li><button type="button" data-demo="custom" aria-pressed="false">Custom component</button></li></ul>
+                <h2>Experimental</h2>
+                <ul><li><button type="button" data-demo="palette" aria-pressed="false">CommandPalette</button></li><li><button type="button" data-demo="tree" aria-pressed="false">Tree</button></li></ul>
+            </nav>
+
+            <section class="pg__stage" aria-labelledby="pg-title">
+                <div class="term">
+                    <div class="term__bar">
+                        <span class="term__lights" aria-hidden="true"><i></i><i></i><i></i></span>
+                        <span class="term__title"><span id="pg-title" data-pg-title>Menu</span> <span class="badge badge--public" data-pg-badge>public</span></span>
+                        <button class="term__restart" type="button" data-pg-reset>Reset</button>
+                    </div>
+                    <pre class="term__screen pg__screen" tabindex="0" role="application" aria-roledescription="terminal" aria-describedby="pg-help" data-pg-screen>Loading the playground&hellip;</pre>
+                    <div class="term__hint" id="pg-help">Click the terminal, then use the keys listed. <kbd>Tab</kbd> leaves when the demo doesn&rsquo;t use it.</div>
+                </div>
+                <noscript><p class="callout callout--warn">The playground needs JavaScript. The <a href="docs/components.html">component docs</a> have the same examples as code.</p></noscript>
+                <p class="pg__blurb" data-pg-blurb></p>
+
+                <div class="pg__panels">
+                    <div>
+                        <h2>Keys</h2>
+                        <table class="pg__keys"><tbody data-pg-keys></tbody></table>
+                        <p class="pg__docs"><a data-pg-docs href="docs/components.html">Documentation</a> · <a href="docs/api.html#export-index">All exports</a></p>
+                    </div>
+                    <div>
+                        <div class="pg__loghead">
+                            <h2>Events</h2>
+                            <label><input type="checkbox" data-pg-keylog checked> Show keys</label>
+                        </div>
+                        <ol class="pg-log" data-pg-log aria-label="Event log, newest first"></ol>
+                        <div class="visually-hidden" aria-live="polite" data-pg-live></div>
+                    </div>
+                </div>
+            </section>
+        </div>
+
+        <section class="pg__source" aria-labelledby="pg-source">
+            <h2 id="pg-source">Source</h2>
+            <p class="pg__note"><code>log()</code> writes to the event panel. <code>onKey()</code> and <code>every()</code> stand in for <code>tui.onKey()</code> and a timer. In a real app you pass the returned component to <code>tui.setRootComponent()</code>.</p>
+            <div data-source="menu">
+<pre data-lang="ts" data-include="site/_src/playground/demos.ts#menu"></pre>
+            </div>
+            <div data-source="form" hidden>
+<pre data-lang="ts" data-include="site/_src/playground/demos.ts#form"></pre>
+            </div>
+            <div data-source="table" hidden>
+<pre data-lang="ts" data-include="site/_src/playground/demos.ts#table"></pre>
+            </div>
+            <div data-source="dialog" hidden>
+<pre data-lang="ts" data-include="site/_src/playground/demos.ts#dialog"></pre>
+            </div>
+            <div data-source="prompt" hidden>
+<pre data-lang="ts" data-include="site/_src/playground/demos.ts#prompt"></pre>
+            </div>
+            <div data-source="progress" hidden>
+<pre data-lang="ts" data-include="site/_src/playground/demos.ts#progress"></pre>
+            </div>
+            <div data-source="charts" hidden>
+<pre data-lang="ts" data-include="site/_src/playground/demos.ts#charts"></pre>
+            </div>
+            <div data-source="layout" hidden>
+<pre data-lang="ts" data-include="site/_src/playground/demos.ts#layout"></pre>
+            </div>
+            <div data-source="custom" hidden>
+<pre data-lang="ts" data-include="site/_src/playground/demos.ts#custom"></pre>
+            </div>
+            <div data-source="palette" hidden>
+<pre data-lang="ts" data-include="site/_src/playground/demos.ts#palette"></pre>
+            </div>
+            <div data-source="tree" hidden>
+<pre data-lang="ts" data-include="site/_src/playground/demos.ts#tree"></pre>
+            </div>
+        </section>
+    </div>
+</main>
+{{footer}}
+<script src="assets/site.js" defer></script>
+<script src="assets/playground.js" defer></script>
+</body>
+</html>

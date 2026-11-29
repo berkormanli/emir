@@ -1,0 +1,67 @@
+<!-- title: For AI agents | lede: emir publishes its documentation and API in forms a coding agent can read without crawling the site, and it is a good fit for tools that both agents and people run. -->
+
+<h2>Start here</h2>
+<div class="table-wrap"><table>
+    <thead><tr><th>File</th><th>What it contains</th></tr></thead>
+    <tbody>
+        <tr><td><a href="../llms.txt"><code>/llms.txt</code></a></td><td>Key facts, public and experimental boundaries, and one link per docs page, in the <a href="https://llmstxt.org">llms.txt</a> format</td></tr>
+        <tr><td><a href="../llms-full.txt"><code>/llms-full.txt</code></a></td><td>Every docs page in one Markdown file, in reading order</td></tr>
+        <tr><td><code>/docs/&lt;page&gt;.md</code></td><td>Each page on its own, as Markdown (for example <a href="getting-started.md"><code>getting-started.md</code></a>)</td></tr>
+        <tr><td><a href="../api.json"><code>/api.json</code></a></td><td>Every export of <code>emir</code> and <code>emir/experimental</code>: name, kind and source module, plus internal modules. Generated from the TypeScript sources and checked by the tests.</td></tr>
+        <tr><td><a href="../capabilities.json"><code>/capabilities.json</code></a></td><td>What emir can do, which exports provide each capability, supported runtimes and known limitations</td></tr>
+        <tr><td><a href="https://github.com/berkormanli/emir/blob/main/AGENTS.md"><code>AGENTS.md</code></a></td><td>How to use emir correctly and how to work on its repository</td></tr>
+    </tbody>
+</table></div>
+<p><code>api.json</code>, <code>capabilities.json</code> and <code>AGENTS.md</code> also ship inside the package, so an agent working in a project that depends on emir finds them in <code>node_modules/emir/</code> at the installed version.</p>
+
+<h2>Rules that prevent most mistakes</h2>
+<ol>
+    <li><strong>Check an import before writing it.</strong> If a name isn't in <code>api.json</code>, it isn't importable, even if you saw the class on GitHub. Don't deep-import from <code>emir/dist</code>: the package blocks it.</li>
+    <li><strong>Prefer <code>emir</code> over <code>emir/experimental</code></strong> when both could do the job, and say so to the user when you use an experimental export.</li>
+    <li><strong>Assume there is no TTY.</strong> Agent sandboxes and CI rarely have one, so <code>tui.start()</code> rejects there. Check <code>TerminalController.isTUISupported()</code>, use <code>HybridCLI</code> so the tool still works as a CLI, and test components directly instead of launching the TUI.</li>
+    <li><strong>Pass <code>exitProcess: false</code></strong> when code must run after <code>await tui.run()</code>.</li>
+    <li><strong>Match the constructor of each component.</strong> They differ (<code>new Table(id, columns, rows, options)</code>, <code>new Sparkline(id, values, options, width)</code>, <code>new TabBar(id, position, size, config)</code>). Read the <a href="components.html">component docs</a> or the <code>.d.ts</code> files rather than guessing.</li>
+    <li><strong>In custom components</strong>, render exactly your size and return <code>false</code> from <code>handleInput()</code> for keys you don't use. Copy the structure of <a href="custom-components.html">the tested example</a>.</li>
+</ol>
+
+<h2>Checking an export from code</h2>
+<pre data-lang="ts">
+import api from 'emir/api.json' with { type: 'json' };
+
+function importPathFor(name: string): string | null {
+    for (const entry of api.entryPoints) {
+        if (entry.exports.some((e) => e.name === name)) return entry.specifier;
+    }
+    return null; // not exported: internal or does not exist
+}
+</pre>
+<pre data-lang="bash">
+# Or from a shell, against the installed version
+jq -r '.entryPoints[] | select(.exports[].name == "TabBar") | .specifier' node_modules/emir/api.json
+</pre>
+
+<h2>Building tools that agents and people share</h2>
+<p>An agent drives a tool through arguments and printed output. A person often wants menus, forms and tables. A <code>HybridCLI</code> app gives both from one codebase:</p>
+<ul>
+    <li><strong>Agents run the CLI.</strong> <code>deploy run --env staging --yes</code> parses like any CLI, prints plain output and exits with a status code. Without a TTY, <code>cli.confirm()</code> and <code>cli.prompt()</code> return their default values instead of waiting for input. <code>confirm()</code> defaults to <code>true</code>, so pass <code>false</code> for anything destructive and let automation opt in with a flag.</li>
+    <li><strong>People run <code>-i</code>.</strong> The same commands open as forms, menus, tables and confirmations.</li>
+    <li><strong>Both see the same state.</strong> Commands read and write one shared state map, so a person can pick up where an automated run left off.</li>
+</ul>
+<pre data-lang="ts">
+import { HybridCLI, Command } from 'emir';
+
+const cli = new HybridCLI('deploy', '1.0.0', 'Deploy services');
+
+const run = new Command('run', 'Deploy to an environment', async (args, options) => {
+    // Without a terminal, confirm() returns its default: false here, so automation must pass --yes
+    if (!options.yes &amp;&amp; !(await cli.confirm(`Deploy to ${options.env}?`, 'Deploy', false))) return;
+    await deploy(options.env);
+    console.log(`Deployed to ${options.env}`);
+});
+run.addOption({ long: 'env', description: 'Target environment', hasValue: true, defaultValue: 'staging' });
+run.addOption({ short: 'y', long: 'yes', description: 'Skip the confirmation' });
+
+cli.addCommand(run);
+await cli.parseAsync(process.argv.slice(2));
+</pre>
+<p>See <a href="hybrid.html">Hybrid CLI/TUI apps</a> for modes, shared state and the ready-made interactive commands.</p>

@@ -3,9 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>emir: CLIs and terminal apps for Bun</title>
-<meta name="description" content="emir is a dependency-free TypeScript library for building command-line tools and full-screen terminal apps with Bun or Node.">
+<title>emir: CLIs and terminal apps for Bun and Node</title>
+<meta name="description" content="emir is a dependency-free TypeScript library for building command-line tools and full-screen terminal apps with Bun or Node. One program can be both.">
 <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+<link rel="alternate" type="text/plain" href="llms.txt" title="Documentation index for language models">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;700&family=Schibsted+Grotesk:wght@400;500;600;700;800&display=swap">
@@ -16,11 +17,12 @@
 <header class="topbar">
     <div class="topbar__inner">
         <a class="brand" href="index.html" aria-label="emir home"><span class="brand__prompt">$</span>emir<span class="brand__cursor" aria-hidden="true"></span></a>
-        <span class="topbar__version">v0.0.1</span>
+        <a class="topbar__version" href="docs/status.html" title="Early development: see Project status">v0.0.1 <span>early</span></a>
         <nav class="topnav" aria-label="Site">
             <a href="docs/index.html">Docs</a>
-            <a href="docs/components.html">Components</a>
-            <a href="docs/examples.html">Examples</a>
+            <a href="playground.html">Playground</a>
+            <a href="docs/components.html" class="topnav__extra">Components</a>
+            <a href="docs/examples.html" class="topnav__extra">Examples</a>
             <a href="https://github.com/berkormanli/emir">GitHub</a>
         </nav>
     </div>
@@ -36,6 +38,13 @@
                     <a class="button button--primary" href="docs/getting-started.html">Get started</a>
                     <a class="button button--plain" href="https://github.com/berkormanli/emir">Source on GitHub</a>
                 </div>
+                <ul class="facts" aria-label="Project status">
+                    <li><a href="docs/status.html"><strong>v0.0.1</strong> early development</a></li>
+                    <li>Bun 1.0+ and Node&nbsp;18+</li>
+                    <li>ES modules</li>
+                    <li>0 dependencies</li>
+                    <li>MIT</li>
+                </ul>
                 <p class="hero__note"><dfn>emir</dfn> is Turkish for &ldquo;command&rdquo;.</p>
             </div>
 
@@ -106,6 +115,25 @@ cli.<span class="tok-f">addHybridCommand</span>(add, addForm);
         </div>
     </section>
 
+    <section class="section" aria-labelledby="compare">
+        <div class="wrap">
+            <h2 id="compare">Why not a CLI parser plus a TUI library?</h2>
+            <p class="section__lede">You can wire the two together yourself. emir starts from the assumption that the same command will be run by scripts and by people, so the parts that join them are built in.</p>
+            <div class="table-wrap"><table class="compare">
+                <thead><tr><th scope="col"></th><th scope="col">A CLI parser</th><th scope="col">A TUI framework</th><th scope="col">emir</th></tr></thead>
+                <tbody>
+                    <tr><th scope="row">Commands, options and generated help</th><td>Yes</td><td>No</td><td class="yes">Yes</td></tr>
+                    <tr><th scope="row">Full-screen interface with components</th><td>No</td><td>Yes</td><td class="yes">Yes</td></tr>
+                    <tr><th scope="row">The same command from a script and from a menu</th><td>No</td><td>No</td><td class="yes">Yes, <code>-i</code></td></tr>
+                    <tr><th scope="row">State shared between CLI and interactive runs</th><td>By hand</td><td>By hand</td><td class="yes">Built in</td></tr>
+                    <tr><th scope="row">Confirmations that also work without a terminal</th><td>By hand</td><td>No</td><td class="yes"><code>cli.confirm()</code></td></tr>
+                    <tr><th scope="row">Runs in CI and pipes</th><td>Yes</td><td>Usually fails</td><td class="yes">Falls back to CLI output</td></tr>
+                </tbody>
+            </table></div>
+            <p class="compare__note">Typical libraries in each category. Some offer more of this, with extra code.</p>
+        </div>
+    </section>
+
     <section class="section" aria-labelledby="components">
         <div class="wrap">
             <h2 id="components">Components that already handle the keyboard</h2>
@@ -167,7 +195,11 @@ cli.<span class="tok-f">addHybridCommand</span>(add, addForm);
 │       ││               ││   │
 ╰───────╯╰───────────────╯╰───╯</pre><figcaption><h3>Flex and Grid</h3><p>Rows and columns with grow, shrink, gaps and alignment; grid tracks in fr, % and cells.</p></figcaption></figure>
             </div>
-            <p class="gallery__more">Also in the box: <code>Box</code>, movable and resizable <code>Window</code>s, a <code>WindowManager</code> with Alt+Tab and modals, and line charts. A wider set (tab bars, trees, a command palette, date and color pickers, split panes and more) lives in <a href="docs/extended.html">the extended component library</a>.</p>
+            <div class="next next--tight">
+                <a class="button button--primary" href="playground.html">Try them in the playground</a>
+                <span class="next__note">The real components, running in your browser.</span>
+            </div>
+            <p class="gallery__more">Also in the box: <code>Box</code>, movable and resizable <code>Window</code>s, a <code>WindowManager</code> with Alt+Tab and modals, and line charts. A wider set (tab bars, trees, a command palette, date and color pickers, split panes and more) is available from <a href="docs/extended.html"><code>emir/experimental</code></a>.</p>
         </div>
     </section>
 
@@ -218,13 +250,70 @@ cli.<span class="tok-f">addHybridCommand</span>(add, addForm);
         </div>
     </section>
 
+    <section class="section" aria-labelledby="audience">
+        <div class="wrap">
+            <h2 id="audience">Tools that scripts call and people open</h2>
+            <p class="section__lede">The same program serves both. Automation passes flags and reads plain output. A person adds <code>-i</code> and gets menus, forms and tables.</p>
+            <ul class="audience">
+                <li>
+                    <h3>DevOps engineers</h3>
+                    <p>A deployment utility</p>
+                    <dl><dt>CLI</dt><dd><code>deploy run --env prod --yes</code> in the pipeline</dd><dt>-i</dt><dd>Pick services, confirm, watch progress</dd></dl>
+                </li>
+                <li>
+                    <h3>Backend developers</h3>
+                    <p>A database admin tool</p>
+                    <dl><dt>CLI</dt><dd><code>db migrate</code> and <code>db seed</code> in scripts</dd><dt>-i</dt><dd>Browse tables, edit a row in a form</dd></dl>
+                </li>
+                <li>
+                    <h3>Library and app authors</h3>
+                    <p>A project scaffolder</p>
+                    <dl><dt>CLI</dt><dd><code>create app --template api</code></dd><dt>-i</dt><dd>A wizard that asks for each option</dd></dl>
+                </li>
+                <li>
+                    <h3>System administrators</h3>
+                    <p>A server console</p>
+                    <dl><dt>CLI</dt><dd><code>servers list</code> piped into other tools</dd><dt>-i</dt><dd>A dashboard with sparklines and logs</dd></dl>
+                </li>
+                <li>
+                    <h3>AI agents and their users</h3>
+                    <p>Automation a person can check</p>
+                    <dl><dt>CLI</dt><dd>The agent runs commands with flags</dd><dt>-i</dt><dd>A person reviews and adjusts in the same tool</dd></dl>
+                </li>
+            </ul>
+        </div>
+    </section>
+
+    <section class="section" aria-labelledby="agents">
+        <div class="wrap agents">
+            <div>
+                <h2 id="agents">Documented for coding agents, too</h2>
+                <p class="section__lede">An agent shouldn&rsquo;t have to crawl a site or guess an import. emir publishes its docs and its API surface as files an agent can read in one request, and checks them in its tests.</p>
+                <ul class="agents__list">
+                    <li><a href="llms.txt"><code>llms.txt</code></a><span>Key facts and an index of every page</span></li>
+                    <li><a href="llms-full.txt"><code>llms-full.txt</code></a><span>All the docs in one Markdown file</span></li>
+                    <li><a href="api.json"><code>api.json</code></a><span>Every export: public, experimental or internal</span></li>
+                    <li><a href="capabilities.json"><code>capabilities.json</code></a><span>Capabilities, runtimes and limitations</span></li>
+                    <li><a href="https://github.com/berkormanli/emir/blob/main/AGENTS.md"><code>AGENTS.md</code></a><span>Rules for using emir correctly. Ships in the package.</span></li>
+                </ul>
+                <p><a href="docs/agents.html">More for AI agents</a></p>
+            </div>
+<div class="codeblock"><pre><code class="language-bash"><span class="tok-c"># Is TabBar public? Ask the installed package.</span>
+<span class="tok-f">jq</span> <span class="tok-p">-r</span> '.entryPoints[]
+  <span class="tok-f">|</span> select(.exports[].name == <span class="tok-s">"TabBar"</span>)
+  <span class="tok-f">|</span> <span class="tok-s">"\(.specifier) (\(.stability))"</span>' \
+  <span class="tok-f">node_modules/emir/api.json</span>
+<span class="tok-c"># emir/experimental (experimental)</span></code></pre><button class="copy" type="button" data-copy>Copy</button></div>
+        </div>
+    </section>
+
     <section class="section" aria-labelledby="start">
         <div class="wrap">
             <h2 id="start">From install to a running app</h2>
             <ol class="steps">
                 <li>
                     <h3>Install</h3>
-                    <p>Add the package. Everything is exported from the root.</p>
+                    <p>Add the package. The supported API is exported from the root.</p>
 <div class="codeblock"><pre><code class="language-bash"><span class="tok-f">bun</span> add emir</code></pre><button class="copy" type="button" data-copy>Copy</button></div>
                 </li>
                 <li>
@@ -246,6 +335,7 @@ cli.<span class="tok-f">addCommand</span>(<span class="tok-k">new</span> <span c
             </ol>
             <div class="next">
                 <a class="button button--primary" href="docs/getting-started.html">Read the getting started guide</a>
+                <a class="button button--plain" href="playground.html">Open the playground</a>
                 <a class="button button--plain" href="docs/components.html">Browse components</a>
                 <a class="button button--plain" href="docs/examples.html">Run the examples</a>
             </div>
@@ -257,7 +347,9 @@ cli.<span class="tok-f">addCommand</span>(<span class="tok-k">new</span> <span c
         <span>emir is MIT licensed. Built for Bun, runs on Node 18+.</span>
         <nav aria-label="Footer">
             <a href="docs/index.html">Docs</a>
-            <a href="docs/getting-started.html">Getting started</a>
+            <a href="docs/status.html">Status</a>
+            <a href="docs/troubleshooting.html">Troubleshooting</a>
+            <a href="llms.txt">llms.txt</a>
             <a href="https://github.com/berkormanli/emir">Source</a>
             <a href="https://github.com/berkormanli/emir/issues">Issues</a>
             <a href="https://github.com/berkormanli/emir/blob/main/LICENSE">License</a>

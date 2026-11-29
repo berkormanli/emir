@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>For AI agents · emir docs</title>
+<meta name="description" content="emir publishes its documentation and API in forms a coding agent can read without crawling the site, and it is a good fit for tools that both agents and people run.">
+<link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
+<link rel="alternate" type="text/plain" href="../llms.txt" title="Documentation index for language models">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;700&family=Schibsted+Grotesk:wght@400;500;600;700;800&display=swap">
+<link rel="stylesheet" href="../assets/site.css">
+<link rel="alternate" type="text/markdown" href="agents.md" title="This page as Markdown">
+</head>
+<body>
+<a class="skip-link" href="#main">Skip to content</a>
+<header class="topbar topbar--docs">
+    <div class="topbar__inner">
+        <a class="brand" href="../index.html" aria-label="emir home"><span class="brand__prompt">$</span>emir<span class="brand__cursor" aria-hidden="true"></span></a>
+        <a class="topbar__version" href="../docs/status.html" title="Early development: see Project status">v0.0.1 <span>early</span></a>
+        <nav class="topnav" aria-label="Site">
+            <a href="../docs/index.html" aria-current="page">Docs</a>
+            <a href="../playground.html">Playground</a>
+            <a href="../docs/components.html" class="topnav__extra">Components</a>
+            <a href="../docs/examples.html" class="topnav__extra">Examples</a>
+            <a href="https://github.com/berkormanli/emir">GitHub</a>
+        </nav>
+        <button class="menu-toggle" type="button" aria-expanded="false" aria-controls="sidebar" data-menu-toggle>Contents</button>
+    </div>
+</header>
+<div class="docs">
+    <nav class="sidebar" id="sidebar" aria-label="Documentation">
+        <h2>Start here</h2>
+        <ul><li><a href="index.html">Introduction</a></li><li><a href="getting-started.html">Getting started</a></li><li><a href="status.html">Project status</a></li></ul>
+        <h2>Guides</h2>
+        <ul><li><a href="cli.html">Commands and options</a></li><li><a href="tui.html">The TUI class</a></li><li><a href="components.html">Components</a></li><li><a href="custom-components.html">Custom components</a></li><li><a href="input.html">Keys, mouse and focus</a></li><li><a href="rendering.html">Rendering</a></li><li><a href="themes.html">Themes and terminals</a></li><li><a href="hybrid.html">Hybrid CLI/TUI apps</a></li></ul>
+        <h2>Going further</h2>
+        <ul><li><a href="runtime.html">Runtime core</a></li><li><a href="extended.html">Experimental components</a></li><li><a href="examples.html">Examples</a></li><li><a href="troubleshooting.html">Troubleshooting</a></li><li><a href="api.html">API reference</a></li><li><a href="agents.html" aria-current="page">For AI agents</a></li><li><a href="development.html">Development</a></li></ul>
+    </nav>
+    <main class="article" id="main">
+        <h1>For AI agents</h1>
+        <p class="lede">emir publishes its documentation and API in forms a coding agent can read without crawling the site, and it is a good fit for tools that both agents and people run.</p>
+<h2 id="start-here">Start here<a class="anchor" href="#start-here" aria-label="Link to this section">#</a></h2>
+<div class="table-wrap"><table>
+    <thead><tr><th>File</th><th>What it contains</th></tr></thead>
+    <tbody>
+        <tr><td><a href="../llms.txt"><code>/llms.txt</code></a></td><td>Key facts, public and experimental boundaries, and one link per docs page, in the <a href="https://llmstxt.org">llms.txt</a> format</td></tr>
+        <tr><td><a href="../llms-full.txt"><code>/llms-full.txt</code></a></td><td>Every docs page in one Markdown file, in reading order</td></tr>
+        <tr><td><code>/docs/&lt;page&gt;.md</code></td><td>Each page on its own, as Markdown (for example <a href="getting-started.md"><code>getting-started.md</code></a>)</td></tr>
+        <tr><td><a href="../api.json"><code>/api.json</code></a></td><td>Every export of <code>emir</code> and <code>emir/experimental</code>: name, kind and source module, plus internal modules. Generated from the TypeScript sources and checked by the tests.</td></tr>
+        <tr><td><a href="../capabilities.json"><code>/capabilities.json</code></a></td><td>What emir can do, which exports provide each capability, supported runtimes and known limitations</td></tr>
+        <tr><td><a href="https://github.com/berkormanli/emir/blob/main/AGENTS.md"><code>AGENTS.md</code></a></td><td>How to use emir correctly and how to work on its repository</td></tr>
+    </tbody>
+</table></div>
+<p><code>api.json</code>, <code>capabilities.json</code> and <code>AGENTS.md</code> also ship inside the package, so an agent working in a project that depends on emir finds them in <code>node_modules/emir/</code> at the installed version.</p>
+
+<h2 id="rules-that-prevent-most-mistakes">Rules that prevent most mistakes<a class="anchor" href="#rules-that-prevent-most-mistakes" aria-label="Link to this section">#</a></h2>
+<ol>
+    <li><strong>Check an import before writing it.</strong> If a name isn't in <code>api.json</code>, it isn't importable, even if you saw the class on GitHub. Don't deep-import from <code>emir/dist</code>: the package blocks it.</li>
+    <li><strong>Prefer <code>emir</code> over <code>emir/experimental</code></strong> when both could do the job, and say so to the user when you use an experimental export.</li>
+    <li><strong>Assume there is no TTY.</strong> Agent sandboxes and CI rarely have one, so <code>tui.start()</code> rejects there. Check <code>TerminalController.isTUISupported()</code>, use <code>HybridCLI</code> so the tool still works as a CLI, and test components directly instead of launching the TUI.</li>
+    <li><strong>Pass <code>exitProcess: false</code></strong> when code must run after <code>await tui.run()</code>.</li>
+    <li><strong>Match the constructor of each component.</strong> They differ (<code>new Table(id, columns, rows, options)</code>, <code>new Sparkline(id, values, options, width)</code>, <code>new TabBar(id, position, size, config)</code>). Read the <a href="components.html">component docs</a> or the <code>.d.ts</code> files rather than guessing.</li>
+    <li><strong>In custom components</strong>, render exactly your size and return <code>false</code> from <code>handleInput()</code> for keys you don't use. Copy the structure of <a href="custom-components.html">the tested example</a>.</li>
+</ol>
+
+<h2 id="checking-an-export-from-code">Checking an export from code<a class="anchor" href="#checking-an-export-from-code" aria-label="Link to this section">#</a></h2>
+<div class="codeblock"><pre><code class="language-ts"><span class="tok-k">import</span> api <span class="tok-k">from</span> <span class="tok-s">'emir/api.json'</span> with { <span class="tok-k">type</span>: <span class="tok-s">'json'</span> };
+
+<span class="tok-k">function</span> <span class="tok-f">importPathFor</span>(name: string): string | <span class="tok-k">null</span> {
+    <span class="tok-k">for</span> (<span class="tok-k">const</span> entry <span class="tok-k">of</span> api.entryPoints) {
+        <span class="tok-k">if</span> (entry.exports.<span class="tok-f">some</span>((e) =&gt; e.name === name)) <span class="tok-k">return</span> entry.specifier;
+    }
+    <span class="tok-k">return</span> <span class="tok-k">null</span>; <span class="tok-c">// not exported: internal or does not exist</span>
+}</code></pre><button class="copy" type="button" data-copy>Copy</button></div>
+<div class="codeblock"><pre><code class="language-bash"><span class="tok-c"># Or from a shell, against the installed version</span>
+<span class="tok-f">jq</span> <span class="tok-p">-r</span> <span class="tok-s">'.entryPoints[] | select(.exports[].name == "TabBar") | .specifier'</span> node_modules/emir/api.json</code></pre><button class="copy" type="button" data-copy>Copy</button></div>
+
+<h2 id="building-tools-that-agents-and-people-share">Building tools that agents and people share<a class="anchor" href="#building-tools-that-agents-and-people-share" aria-label="Link to this section">#</a></h2>
+<p>An agent drives a tool through arguments and printed output. A person often wants menus, forms and tables. A <code>HybridCLI</code> app gives both from one codebase:</p>
+<ul>
+    <li><strong>Agents run the CLI.</strong> <code>deploy run --env staging --yes</code> parses like any CLI, prints plain output and exits with a status code. Without a TTY, <code>cli.confirm()</code> and <code>cli.prompt()</code> return their default values instead of waiting for input. <code>confirm()</code> defaults to <code>true</code>, so pass <code>false</code> for anything destructive and let automation opt in with a flag.</li>
+    <li><strong>People run <code>-i</code>.</strong> The same commands open as forms, menus, tables and confirmations.</li>
+    <li><strong>Both see the same state.</strong> Commands read and write one shared state map, so a person can pick up where an automated run left off.</li>
+</ul>
+<div class="codeblock"><pre><code class="language-ts"><span class="tok-k">import</span> { <span class="tok-t">HybridCLI</span>, <span class="tok-t">Command</span> } <span class="tok-k">from</span> <span class="tok-s">'emir'</span>;
+
+<span class="tok-k">const</span> cli = <span class="tok-k">new</span> <span class="tok-f">HybridCLI</span>(<span class="tok-s">'deploy'</span>, <span class="tok-s">'1.0.0'</span>, <span class="tok-s">'Deploy services'</span>);
+
+<span class="tok-k">const</span> run = <span class="tok-k">new</span> <span class="tok-f">Command</span>(<span class="tok-s">'run'</span>, <span class="tok-s">'Deploy to an environment'</span>, <span class="tok-k">async</span> (args, options) =&gt; {
+    <span class="tok-c">// Without a terminal, confirm() returns its default: false here, so automation must pass --yes</span>
+    <span class="tok-k">if</span> (!options.yes &amp;&amp; !(<span class="tok-k">await</span> cli.<span class="tok-f">confirm</span>(<span class="tok-s">`Deploy to ${options.env}?`</span>, <span class="tok-s">'Deploy'</span>, <span class="tok-k">false</span>))) <span class="tok-k">return</span>;
+    <span class="tok-k">await</span> <span class="tok-f">deploy</span>(options.env);
+    console.<span class="tok-f">log</span>(<span class="tok-s">`Deployed to ${options.env}`</span>);
+});
+run.<span class="tok-f">addOption</span>({ long: <span class="tok-s">'env'</span>, description: <span class="tok-s">'Target environment'</span>, hasValue: <span class="tok-k">true</span>, defaultValue: <span class="tok-s">'staging'</span> });
+run.<span class="tok-f">addOption</span>({ short: <span class="tok-s">'y'</span>, long: <span class="tok-s">'yes'</span>, description: <span class="tok-s">'Skip the confirmation'</span> });
+
+cli.<span class="tok-f">addCommand</span>(run);
+<span class="tok-k">await</span> cli.<span class="tok-f">parseAsync</span>(process.argv.<span class="tok-f">slice</span>(<span class="tok-n">2</span>));</code></pre><button class="copy" type="button" data-copy>Copy</button></div>
+<p>See <a href="hybrid.html">Hybrid CLI/TUI apps</a> for modes, shared state and the ready-made interactive commands.</p>
+        <nav class="pager" aria-label="Previous and next page">
+            <a href="api.html"><small>Previous</small>API reference</a>
+            <a class="pager__next" href="development.html"><small>Next</small>Development</a>
+        </nav>
+        <p class="edit"><a href="https://github.com/berkormanli/emir/edit/main/site/_src/docs/agents.html">Edit this page on GitHub</a> · <a href="agents.md">View as Markdown</a></p>
+    </main>
+    <aside class="toc" aria-label="On this page">
+        <h2>On this page</h2>
+        <ul><li><a href="#start-here">Start here</a></li><li><a href="#rules-that-prevent-most-mistakes">Rules that prevent most mistakes</a></li><li><a href="#checking-an-export-from-code">Checking an export from code</a></li><li><a href="#building-tools-that-agents-and-people-share">Building tools that agents and people share</a></li></ul>
+    </aside>
+</div>
+<footer class="footer">
+    <div class="wrap">
+        <span>emir is MIT licensed. Built for Bun, runs on Node 18+.</span>
+        <nav aria-label="Footer">
+            <a href="../docs/index.html">Docs</a>
+            <a href="../docs/status.html">Status</a>
+            <a href="../docs/troubleshooting.html">Troubleshooting</a>
+            <a href="../llms.txt">llms.txt</a>
+            <a href="https://github.com/berkormanli/emir">Source</a>
+            <a href="https://github.com/berkormanli/emir/issues">Issues</a>
+            <a href="https://github.com/berkormanli/emir/blob/main/LICENSE">License</a>
+        </nav>
+    </div>
+</footer>
+<script src="../assets/site.js" defer></script>
+</body>
+</html>

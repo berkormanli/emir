@@ -13,6 +13,13 @@
                     <a class="button button--primary" href="docs/getting-started.html">Get started</a>
                     <a class="button button--plain" href="https://github.com/berkormanli/emir">Source on GitHub</a>
                 </div>
+                <ul class="facts" aria-label="Project status">
+                    <li><a href="docs/status.html"><strong>v{{version}}</strong> early development</a></li>
+                    <li>Bun 1.0+ and Node&nbsp;18+</li>
+                    <li>ES modules</li>
+                    <li>0 dependencies</li>
+                    <li>MIT</li>
+                </ul>
                 <p class="hero__note"><dfn>emir</dfn> is Turkish for &ldquo;command&rdquo;.</p>
             </div>
 
@@ -89,6 +96,25 @@ await cli.parseAsync(process.argv.slice(2));
         </div>
     </section>
 
+    <section class="section" aria-labelledby="compare">
+        <div class="wrap">
+            <h2 id="compare">Why not a CLI parser plus a TUI library?</h2>
+            <p class="section__lede">You can wire the two together yourself. emir starts from the assumption that the same command will be run by scripts and by people, so the parts that join them are built in.</p>
+            <div class="table-wrap"><table class="compare">
+                <thead><tr><th scope="col"></th><th scope="col">A CLI parser</th><th scope="col">A TUI framework</th><th scope="col">emir</th></tr></thead>
+                <tbody>
+                    <tr><th scope="row">Commands, options and generated help</th><td>Yes</td><td>No</td><td class="yes">Yes</td></tr>
+                    <tr><th scope="row">Full-screen interface with components</th><td>No</td><td>Yes</td><td class="yes">Yes</td></tr>
+                    <tr><th scope="row">The same command from a script and from a menu</th><td>No</td><td>No</td><td class="yes">Yes, <code>-i</code></td></tr>
+                    <tr><th scope="row">State shared between CLI and interactive runs</th><td>By hand</td><td>By hand</td><td class="yes">Built in</td></tr>
+                    <tr><th scope="row">Confirmations that also work without a terminal</th><td>By hand</td><td>No</td><td class="yes"><code>cli.confirm()</code></td></tr>
+                    <tr><th scope="row">Runs in CI and pipes</th><td>Yes</td><td>Usually fails</td><td class="yes">Falls back to CLI output</td></tr>
+                </tbody>
+            </table></div>
+            <p class="compare__note">Typical libraries in each category. Some offer more of this, with extra code.</p>
+        </div>
+    </section>
+
     <section class="section" aria-labelledby="components">
         <div class="wrap">
             <h2 id="components">Components that already handle the keyboard</h2>
@@ -150,7 +176,11 @@ await cli.parseAsync(process.argv.slice(2));
 │       ││               ││   │
 ╰───────╯╰───────────────╯╰───╯</pre><figcaption><h3>Flex and Grid</h3><p>Rows and columns with grow, shrink, gaps and alignment; grid tracks in fr, % and cells.</p></figcaption></figure>
             </div>
-            <p class="gallery__more">Also in the box: <code>Box</code>, movable and resizable <code>Window</code>s, a <code>WindowManager</code> with Alt+Tab and modals, and line charts. A wider set (tab bars, trees, a command palette, date and color pickers, split panes and more) lives in <a href="docs/extended.html">the extended component library</a>.</p>
+            <div class="next next--tight">
+                <a class="button button--primary" href="playground.html">Try them in the playground</a>
+                <span class="next__note">The real components, running in your browser.</span>
+            </div>
+            <p class="gallery__more">Also in the box: <code>Box</code>, movable and resizable <code>Window</code>s, a <code>WindowManager</code> with Alt+Tab and modals, and line charts. A wider set (tab bars, trees, a command palette, date and color pickers, split panes and more) is available from <a href="docs/extended.html"><code>emir/experimental</code></a>.</p>
         </div>
     </section>
 
@@ -201,13 +231,72 @@ await cli.parseAsync(process.argv.slice(2));
         </div>
     </section>
 
+    <section class="section" aria-labelledby="audience">
+        <div class="wrap">
+            <h2 id="audience">Tools that scripts call and people open</h2>
+            <p class="section__lede">The same program serves both. Automation passes flags and reads plain output. A person adds <code>-i</code> and gets menus, forms and tables.</p>
+            <ul class="audience">
+                <li>
+                    <h3>DevOps engineers</h3>
+                    <p>A deployment utility</p>
+                    <dl><dt>CLI</dt><dd><code>deploy run --env prod --yes</code> in the pipeline</dd><dt>-i</dt><dd>Pick services, confirm, watch progress</dd></dl>
+                </li>
+                <li>
+                    <h3>Backend developers</h3>
+                    <p>A database admin tool</p>
+                    <dl><dt>CLI</dt><dd><code>db migrate</code> and <code>db seed</code> in scripts</dd><dt>-i</dt><dd>Browse tables, edit a row in a form</dd></dl>
+                </li>
+                <li>
+                    <h3>Library and app authors</h3>
+                    <p>A project scaffolder</p>
+                    <dl><dt>CLI</dt><dd><code>create app --template api</code></dd><dt>-i</dt><dd>A wizard that asks for each option</dd></dl>
+                </li>
+                <li>
+                    <h3>System administrators</h3>
+                    <p>A server console</p>
+                    <dl><dt>CLI</dt><dd><code>servers list</code> piped into other tools</dd><dt>-i</dt><dd>A dashboard with sparklines and logs</dd></dl>
+                </li>
+                <li>
+                    <h3>AI agents and their users</h3>
+                    <p>Automation a person can check</p>
+                    <dl><dt>CLI</dt><dd>The agent runs commands with flags</dd><dt>-i</dt><dd>A person reviews and adjusts in the same tool</dd></dl>
+                </li>
+            </ul>
+        </div>
+    </section>
+
+    <section class="section" aria-labelledby="agents">
+        <div class="wrap agents">
+            <div>
+                <h2 id="agents">Documented for coding agents, too</h2>
+                <p class="section__lede">An agent shouldn&rsquo;t have to crawl a site or guess an import. emir publishes its docs and its API surface as files an agent can read in one request, and checks them in its tests.</p>
+                <ul class="agents__list">
+                    <li><a href="llms.txt"><code>llms.txt</code></a><span>Key facts and an index of every page</span></li>
+                    <li><a href="llms-full.txt"><code>llms-full.txt</code></a><span>All the docs in one Markdown file</span></li>
+                    <li><a href="api.json"><code>api.json</code></a><span>Every export: public, experimental or internal</span></li>
+                    <li><a href="capabilities.json"><code>capabilities.json</code></a><span>Capabilities, runtimes and limitations</span></li>
+                    <li><a href="https://github.com/berkormanli/emir/blob/main/AGENTS.md"><code>AGENTS.md</code></a><span>Rules for using emir correctly. Ships in the package.</span></li>
+                </ul>
+                <p><a href="docs/agents.html">More for AI agents</a></p>
+            </div>
+<pre data-lang="bash">
+# Is TabBar public? Ask the installed package.
+jq -r '.entryPoints[]
+  | select(.exports[].name == "TabBar")
+  | "\(.specifier) (\(.stability))"' \
+  node_modules/emir/api.json
+# emir/experimental (experimental)
+</pre>
+        </div>
+    </section>
+
     <section class="section" aria-labelledby="start">
         <div class="wrap">
             <h2 id="start">From install to a running app</h2>
             <ol class="steps">
                 <li>
                     <h3>Install</h3>
-                    <p>Add the package. Everything is exported from the root.</p>
+                    <p>Add the package. The supported API is exported from the root.</p>
 <pre data-lang="bash">
 bun add emir
 </pre>
@@ -235,6 +324,7 @@ bun hello.ts -i
             </ol>
             <div class="next">
                 <a class="button button--primary" href="docs/getting-started.html">Read the getting started guide</a>
+                <a class="button button--plain" href="playground.html">Open the playground</a>
                 <a class="button button--plain" href="docs/components.html">Browse components</a>
                 <a class="button button--plain" href="docs/examples.html">Run the examples</a>
             </div>

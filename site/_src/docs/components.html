@@ -1,5 +1,7 @@
 <!-- title: Components | lede: The built-in components exported from the package root. Each one handles its own keys, focus and redraws. -->
 
+<div class="callout"><p>Most of these run in the <a href="../playground.html">playground</a>, using the library's own code, so you can try the keys before you write any.</p></div>
+
 <h2>Menu</h2>
 <p>A list of items with optional nested submenus, separators, shortcuts and descriptions.</p>
 <pre data-lang="ts">
@@ -147,4 +149,4 @@ new Sparkline('cpu', [3, 5, 2, 8, 6], { showMin: true, showMax: true }, 30);
 </ul>
 
 <h2>More components</h2>
-<p>Tab bars, trees, a command palette, date and color pickers, extra chart types and composite layouts live in <code>src/tui/components/</code>. See <a href="extended.html">Extended components</a>.</p>
+<p>Tab bars, trees, a command palette, date and color pickers, extra chart types and composite layouts are exported from <code>emir/experimental</code>. See <a href="extended.html">Experimental components</a>. To write your own, see <a href="custom-components.html">Custom components</a>.</p>

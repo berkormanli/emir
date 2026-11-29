@@ -1,0 +1,296 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Custom components · emir docs</title>
+<meta name="description" content="Build a component from scratch: draw it, handle keys, show focus, follow resizes, clean up, and place it in a layout. The code on this page is examples/custom-component.ts, which is type-checked and tested.">
+<link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
+<link rel="alternate" type="text/plain" href="../llms.txt" title="Documentation index for language models">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;700&family=Schibsted+Grotesk:wght@400;500;600;700;800&display=swap">
+<link rel="stylesheet" href="../assets/site.css">
+<link rel="alternate" type="text/markdown" href="custom-components.md" title="This page as Markdown">
+</head>
+<body>
+<a class="skip-link" href="#main">Skip to content</a>
+<header class="topbar topbar--docs">
+    <div class="topbar__inner">
+        <a class="brand" href="../index.html" aria-label="emir home"><span class="brand__prompt">$</span>emir<span class="brand__cursor" aria-hidden="true"></span></a>
+        <a class="topbar__version" href="../docs/status.html" title="Early development: see Project status">v0.0.1 <span>early</span></a>
+        <nav class="topnav" aria-label="Site">
+            <a href="../docs/index.html" aria-current="page">Docs</a>
+            <a href="../playground.html">Playground</a>
+            <a href="../docs/components.html" class="topnav__extra">Components</a>
+            <a href="../docs/examples.html" class="topnav__extra">Examples</a>
+            <a href="https://github.com/berkormanli/emir">GitHub</a>
+        </nav>
+        <button class="menu-toggle" type="button" aria-expanded="false" aria-controls="sidebar" data-menu-toggle>Contents</button>
+    </div>
+</header>
+<div class="docs">
+    <nav class="sidebar" id="sidebar" aria-label="Documentation">
+        <h2>Start here</h2>
+        <ul><li><a href="index.html">Introduction</a></li><li><a href="getting-started.html">Getting started</a></li><li><a href="status.html">Project status</a></li></ul>
+        <h2>Guides</h2>
+        <ul><li><a href="cli.html">Commands and options</a></li><li><a href="tui.html">The TUI class</a></li><li><a href="components.html">Components</a></li><li><a href="custom-components.html" aria-current="page">Custom components</a></li><li><a href="input.html">Keys, mouse and focus</a></li><li><a href="rendering.html">Rendering</a></li><li><a href="themes.html">Themes and terminals</a></li><li><a href="hybrid.html">Hybrid CLI/TUI apps</a></li></ul>
+        <h2>Going further</h2>
+        <ul><li><a href="runtime.html">Runtime core</a></li><li><a href="extended.html">Experimental components</a></li><li><a href="examples.html">Examples</a></li><li><a href="troubleshooting.html">Troubleshooting</a></li><li><a href="api.html">API reference</a></li><li><a href="agents.html">For AI agents</a></li><li><a href="development.html">Development</a></li></ul>
+    </nav>
+    <main class="article" id="main">
+        <h1>Custom components</h1>
+        <p class="lede">Build a component from scratch: draw it, handle keys, show focus, follow resizes, clean up, and place it in a layout. The code on this page is examples/custom-component.ts, which is type-checked and tested.</p>
+<p>The example is a <code>Checklist</code>: a titled list where <kbd>↑</kbd>/<kbd>↓</kbd> move, <kbd>Space</kbd> toggles an item, and a status line briefly confirms each change. Two of them sit side by side in a <code>Flex</code>, and <kbd>Tab</kbd> switches between them. Run it from a clone of the repository:</p>
+<div class="codeblock"><pre><code class="language-bash"><span class="tok-f">bun</span> examples/custom-component.ts</code></pre><button class="copy" type="button" data-copy>Copy</button></div>
+
+<h2 id="the-contract">The contract<a class="anchor" href="#the-contract" aria-label="Link to this section">#</a></h2>
+<p>Extend <code>BaseComponent</code>. It stores <code>id</code>, <code>position</code>, <code>size</code>, <code>visible</code> and a <code>state</code> object with <code>focused</code> and <code>dirty</code> flags. You implement one method and override the rest as needed.</p>
+<div class="table-wrap"><table>
+    <thead><tr><th>Member</th><th>You</th><th>What it is for</th></tr></thead>
+    <tbody>
+        <tr><td><code>render(): string</code></td><td>implement</td><td>Return exactly <code>size.height</code> lines of <code>size.width</code> cells. ANSI styling is allowed.</td></tr>
+        <tr><td><code>handleInput(event): boolean</code></td><td>override</td><td>React to keys and mouse events. Return <code>true</code> only for events you used.</td></tr>
+        <tr><td><code>markDirty()</code> / <code>markClean()</code></td><td>call</td><td>Ask for a redraw after a change, and clear the flag when you render.</td></tr>
+        <tr><td><code>isFocused()</code></td><td>call</td><td>Draw differently while you have the keyboard.</td></tr>
+        <tr><td><code>onFocus()</code> / <code>onBlur()</code></td><td>override</td><td>Run code when focus arrives or leaves. The redraw is already requested.</td></tr>
+        <tr><td><code>setSize(size)</code></td><td>call or override</td><td>Containers and the TUI call it on layout and resize.</td></tr>
+        <tr><td><code>onDestroy()</code></td><td>override</td><td>Release timers, listeners and other resources. Runs when someone calls <code>destroy()</code>.</td></tr>
+        <tr><td><code>focusable</code></td><td>set</td><td><code>false</code> for components that never take focus, such as labels.</td></tr>
+    </tbody>
+</table></div>
+
+<h2 id="1-state-and-constructor">1. State and constructor<a class="anchor" href="#1-state-and-constructor" aria-label="Link to this section">#</a></h2>
+<p>Pass the id, a position and a size to <code>super()</code>. Position and size are in terminal cells. Inside a layout container the position is set for you, so <code>{ x: 0, y: 0 }</code> is fine.</p>
+<div class="codeblock"><pre><code class="language-ts"><span class="tok-k">import</span> { <span class="tok-t">TUI</span>, <span class="tok-t">BaseComponent</span>, <span class="tok-t">Flex</span>, <span class="tok-t">AnsiUtils</span>, <span class="tok-k">type</span> <span class="tok-t">InputEvent</span>, <span class="tok-k">type</span> <span class="tok-t">Size</span> } <span class="tok-k">from</span> <span class="tok-s">'emir'</span>;
+
+<span class="tok-k">export</span> <span class="tok-k">interface</span> <span class="tok-t">ChecklistItem</span> {
+    label: string;
+    done: boolean;
+}
+
+<span class="tok-k">export</span> <span class="tok-k">class</span> <span class="tok-t">Checklist</span> <span class="tok-k">extends</span> <span class="tok-t">BaseComponent</span> {
+    <span class="tok-k">private</span> items: <span class="tok-t">ChecklistItem</span>[];
+    <span class="tok-k">private</span> cursor = <span class="tok-n">0</span>;
+    <span class="tok-k">private</span> scroll = <span class="tok-n">0</span>;
+    <span class="tok-k">private</span> status: string | <span class="tok-k">null</span> = <span class="tok-k">null</span>;
+    <span class="tok-k">private</span> statusTimer?: <span class="tok-t">ReturnType</span>&lt;<span class="tok-k">typeof</span> setTimeout&gt;;
+    <span class="tok-k">private</span> onChange?: (items: <span class="tok-t">ChecklistItem</span>[]) =&gt; <span class="tok-k">void</span>;
+
+    <span class="tok-f">constructor</span>(id: string, <span class="tok-k">private</span> title: string, items: <span class="tok-t">ChecklistItem</span>[], size: <span class="tok-t">Size</span> = { width: <span class="tok-n">30</span>, height: <span class="tok-n">8</span> }) {
+        <span class="tok-k">super</span>(id, { x: <span class="tok-n">0</span>, y: <span class="tok-n">0</span> }, size);
+        <span class="tok-k">this</span>.items = items.<span class="tok-f">map</span>((item) =&gt; ({ ...item }));
+    }
+
+    <span class="tok-f">setOnChange</span>(callback: (items: <span class="tok-t">ChecklistItem</span>[]) =&gt; <span class="tok-k">void</span>): <span class="tok-k">void</span> {
+        <span class="tok-k">this</span>.onChange = callback;
+    }
+
+    <span class="tok-f">getItems</span>(): <span class="tok-t">ChecklistItem</span>[] {
+        <span class="tok-k">return</span> <span class="tok-k">this</span>.items.<span class="tok-f">map</span>((item) =&gt; ({ ...item }));
+    }</code></pre><button class="copy" type="button" data-copy>Copy</button></div>
+
+<h2 id="2-render-to-your-exact-size">2. Render to your exact size<a class="anchor" href="#2-render-to-your-exact-size" aria-label="Link to this section">#</a></h2>
+<div class="codeblock"><pre><code class="language-ts">    <span class="tok-f">render</span>(): string {
+        <span class="tok-k">const</span> { width, height } = <span class="tok-k">this</span>.size;
+        <span class="tok-k">const</span> focused = <span class="tok-k">this</span>.<span class="tok-f">isFocused</span>();
+        <span class="tok-k">const</span> listHeight = <span class="tok-t">Math</span>.<span class="tok-f">max</span>(<span class="tok-n">0</span>, height - <span class="tok-n">2</span>); <span class="tok-c">// title row and status row</span>
+
+        <span class="tok-c">// Keep the cursor in view when the list is taller than the component</span>
+        <span class="tok-k">if</span> (<span class="tok-k">this</span>.cursor &lt; <span class="tok-k">this</span>.scroll) <span class="tok-k">this</span>.scroll = <span class="tok-k">this</span>.cursor;
+        <span class="tok-k">if</span> (<span class="tok-k">this</span>.cursor &gt;= <span class="tok-k">this</span>.scroll + listHeight) <span class="tok-k">this</span>.scroll = <span class="tok-k">this</span>.cursor - listHeight + <span class="tok-n">1</span>;
+
+        <span class="tok-k">const</span> fit = (text: string) =&gt; <span class="tok-t">AnsiUtils</span>.<span class="tok-f">padEnd</span>(<span class="tok-t">AnsiUtils</span>.<span class="tok-f">truncate</span>(text, width, <span class="tok-s">'…'</span>), width);
+        <span class="tok-k">const</span> title = <span class="tok-t">AnsiUtils</span>.<span class="tok-f">bold</span>() + <span class="tok-f">fit</span>(<span class="tok-s">`${focused ? '▸' : ' '} ${this.title}`</span>) + <span class="tok-t">AnsiUtils</span>.<span class="tok-f">reset</span>();
+
+        <span class="tok-k">const</span> rows: string[] = [];
+        <span class="tok-k">for</span> (<span class="tok-k">let</span> i = <span class="tok-k">this</span>.scroll; i &lt; <span class="tok-k">this</span>.scroll + listHeight; i++) {
+            <span class="tok-k">const</span> item = <span class="tok-k">this</span>.items[i];
+            <span class="tok-k">if</span> (!item) { rows.<span class="tok-f">push</span>(<span class="tok-s">' '</span>.<span class="tok-f">repeat</span>(width)); <span class="tok-k">continue</span>; }
+            <span class="tok-k">const</span> line = <span class="tok-f">fit</span>(<span class="tok-s">` ${item.done ? '[x]' : '[ ]'} ${item.label}`</span>);
+            <span class="tok-c">// Only show the cursor while focused, so the user can tell which list has the keys</span>
+            rows.<span class="tok-f">push</span>(i === <span class="tok-k">this</span>.cursor &amp;&amp; focused ? <span class="tok-t">AnsiUtils</span>.<span class="tok-f">reverse</span>() + line + <span class="tok-t">AnsiUtils</span>.<span class="tok-f">reset</span>() : line);
+        }
+
+        <span class="tok-k">const</span> done = <span class="tok-k">this</span>.items.<span class="tok-f">filter</span>((item) =&gt; item.done).length;
+        <span class="tok-k">const</span> status = <span class="tok-t">AnsiUtils</span>.<span class="tok-f">dim</span>() + <span class="tok-f">fit</span>(<span class="tok-s">` ${this.status ?? `</span>${done}/${<span class="tok-k">this</span>.items.length} done<span class="tok-s">`}`</span>) + <span class="tok-t">AnsiUtils</span>.<span class="tok-f">reset</span>();
+
+        <span class="tok-k">this</span>.<span class="tok-f">markClean</span>();
+        <span class="tok-k">return</span> [title, ...rows, status].<span class="tok-f">slice</span>(<span class="tok-n">0</span>, height).<span class="tok-f">join</span>(<span class="tok-s">'\n'</span>);
+    }
+}</code></pre><button class="copy" type="button" data-copy>Copy</button></div>
+<ul>
+    <li><strong>Fill the whole rectangle.</strong> Pad short lines and add blank rows, so every cell you own is drawn on every frame and layouts line up.</li>
+    <li><strong>Never draw wider than <code>size.width</code>.</strong> A long line wraps in the terminal and pushes everything below it down. <code>AnsiUtils.truncate()</code> and <code>AnsiUtils.padEnd()</code> measure visible width and skip ANSI codes, so styled text keeps its alignment.</li>
+    <li><strong>Read <code>this.size</code> on every render.</strong> Then resizing needs no extra code.</li>
+    <li><strong>Call <code>markClean()</code></strong> so the renderer knows this frame is current.</li>
+</ul>
+
+<h2 id="3-handle-keys">3. Handle keys<a class="anchor" href="#3-handle-keys" aria-label="Link to this section">#</a></h2>
+<div class="codeblock"><pre><code class="language-ts"><span class="tok-f">handleInput</span>(event: <span class="tok-t">InputEvent</span>): boolean {
+    <span class="tok-k">if</span> (event.<span class="tok-k">type</span> !== <span class="tok-s">'key'</span> || event.ctrl || event.alt) <span class="tok-k">return</span> <span class="tok-k">false</span>;
+    <span class="tok-k">switch</span> (event.key) {
+        <span class="tok-k">case</span> <span class="tok-s">'up'</span>:    <span class="tok-k">return</span> <span class="tok-k">this</span>.<span class="tok-f">moveTo</span>(<span class="tok-k">this</span>.cursor - <span class="tok-n">1</span>);
+        <span class="tok-k">case</span> <span class="tok-s">'down'</span>:  <span class="tok-k">return</span> <span class="tok-k">this</span>.<span class="tok-f">moveTo</span>(<span class="tok-k">this</span>.cursor + <span class="tok-n">1</span>);
+        <span class="tok-k">case</span> <span class="tok-s">'home'</span>:  <span class="tok-k">return</span> <span class="tok-k">this</span>.<span class="tok-f">moveTo</span>(<span class="tok-n">0</span>);
+        <span class="tok-k">case</span> <span class="tok-s">'end'</span>:   <span class="tok-k">return</span> <span class="tok-k">this</span>.<span class="tok-f">moveTo</span>(<span class="tok-k">this</span>.items.length - <span class="tok-n">1</span>);
+        <span class="tok-k">case</span> <span class="tok-s">'space'</span>: <span class="tok-k">return</span> <span class="tok-k">this</span>.<span class="tok-f">toggle</span>();
+        <span class="tok-k">default</span>:      <span class="tok-k">return</span> <span class="tok-k">false</span>; <span class="tok-c">// Tab, Escape and shortcuts keep working</span>
+    }
+}
+
+<span class="tok-k">private</span> <span class="tok-f">moveTo</span>(index: number): boolean {
+    <span class="tok-k">const</span> next = <span class="tok-t">Math</span>.<span class="tok-f">max</span>(<span class="tok-n">0</span>, <span class="tok-t">Math</span>.<span class="tok-f">min</span>(<span class="tok-k">this</span>.items.length - <span class="tok-n">1</span>, index));
+    <span class="tok-k">if</span> (next !== <span class="tok-k">this</span>.cursor) {
+        <span class="tok-k">this</span>.cursor = next;
+        <span class="tok-k">this</span>.<span class="tok-f">markDirty</span>();
+    }
+    <span class="tok-k">return</span> <span class="tok-k">true</span>; <span class="tok-c">// handled, even at the edges, so the key does not propagate</span>
+}
+
+<span class="tok-k">private</span> <span class="tok-f">toggle</span>(): boolean {
+    <span class="tok-k">const</span> item = <span class="tok-k">this</span>.items[<span class="tok-k">this</span>.cursor];
+    <span class="tok-k">if</span> (!item) <span class="tok-k">return</span> <span class="tok-k">false</span>;
+    item.done = !item.done;
+    <span class="tok-k">this</span>.onChange?.(<span class="tok-k">this</span>.<span class="tok-f">getItems</span>());
+    <span class="tok-k">this</span>.<span class="tok-f">flashStatus</span>(item.done ? <span class="tok-s">'Done!'</span> : <span class="tok-s">'Reopened'</span>);
+    <span class="tok-k">this</span>.<span class="tok-f">markDirty</span>();
+    <span class="tok-k">return</span> <span class="tok-k">true</span>;
+}</code></pre><button class="copy" type="button" data-copy>Copy</button></div>
+<p>Keys arrive as <code>{ type: 'key', key, ctrl, alt, shift }</code>, with names like <code>'up'</code>, <code>'enter'</code>, <code>'space'</code>, <code>'tab'</code> and single characters. The full list is in <a href="input.html">Keys, mouse and focus</a>.</p>
+<ul>
+    <li>Return <code>true</code> for keys you use, even when nothing changes (pressing <kbd>↑</kbd> on the first row). Otherwise the key moves on to the TUI.</li>
+    <li>Return <code>false</code> for everything else. The TUI uses <kbd>Tab</kbd> to move focus and an unhandled <kbd>Esc</kbd> to quit, and an app may bind shortcuts. A component that swallows every key breaks all of them.</li>
+    <li>Leave Ctrl and Alt combinations alone unless the component owns them.</li>
+</ul>
+
+<h2 id="4-show-focus">4. Show focus<a class="anchor" href="#4-show-focus" aria-label="Link to this section">#</a></h2>
+<p>Only the focused component receives keys, so make it obvious which one that is. The checklist draws a marker in its title and only highlights the cursor row while <code>isFocused()</code> is true. <code>focus()</code> and <code>blur()</code> already mark the component dirty, so nothing else is needed. Override <code>onFocus()</code> or <code>onBlur()</code> when focus should trigger work, such as starting a cursor blink.</p>
+
+<h2 id="5-follow-resizes">5. Follow resizes<a class="anchor" href="#5-follow-resizes" aria-label="Link to this section">#</a></h2>
+<p>You rarely handle resizing yourself:</p>
+<ul>
+    <li><code>tui.setRootComponent(layout)</code> stretches a <code>Box</code>, <code>Flex</code> or <code>Grid</code> to the terminal and resizes it when the terminal changes.</li>
+    <li>Containers call <code>setSize()</code> on each child when they lay out.</li>
+    <li>Because <code>render()</code> reads <code>this.size</code>, the next frame fits.</li>
+</ul>
+<p>If a size change needs work up front, such as re-wrapping text, override <code>setSize()</code> and call <code>super.setSize(size)</code> first. For a component placed with <code>addComponent()</code>, listen with <code>tui.onResize((size) => ...)</code> and reposition it.</p>
+
+<h2 id="6-clean-up">6. Clean up<a class="anchor" href="#6-clean-up" aria-label="Link to this section">#</a></h2>
+<div class="codeblock"><pre><code class="language-ts"><span class="tok-c">// A timer clears the status message. The component marks itself dirty</span>
+<span class="tok-c">// when it fires; the TUI redraws dirty components on its refreshInterval.</span>
+<span class="tok-k">private</span> <span class="tok-f">flashStatus</span>(text: string): <span class="tok-k">void</span> {
+    <span class="tok-k">this</span>.status = text;
+    <span class="tok-f">clearTimeout</span>(<span class="tok-k">this</span>.statusTimer);
+    <span class="tok-k">this</span>.statusTimer = <span class="tok-f">setTimeout</span>(() =&gt; {
+        <span class="tok-k">this</span>.status = <span class="tok-k">null</span>;
+        <span class="tok-k">this</span>.<span class="tok-f">markDirty</span>();
+    }, <span class="tok-n">1500</span>);
+}
+
+<span class="tok-k">protected</span> <span class="tok-f">onDestroy</span>(): <span class="tok-k">void</span> {
+    <span class="tok-f">clearTimeout</span>(<span class="tok-k">this</span>.statusTimer);
+    <span class="tok-k">this</span>.onChange = <span class="tok-k">undefined</span>;
+}</code></pre><button class="copy" type="button" data-copy>Copy</button></div>
+<ul>
+    <li>Changes that happen outside input handling (timers, network replies, file watchers) need a frame. Mark the component dirty, then call <code>tui.requestRender()</code> or set the TUI's <code>refreshInterval</code> option so dirty components redraw on a timer. The example uses <code>refreshInterval</code>, so it needs no reference to the TUI.</li>
+    <li><code>tui.stop()</code> restores the terminal but does not destroy your components. Call <code>destroy()</code> yourself, for example from <code>tui.onStop()</code>, or pending timers keep the process alive.</li>
+</ul>
+
+<h2 id="7-use-it-in-a-layout">7. Use it in a layout<a class="anchor" href="#7-use-it-in-a-layout" aria-label="Link to this section">#</a></h2>
+<div class="codeblock"><pre><code class="language-ts"><span class="tok-k">async</span> <span class="tok-k">function</span> <span class="tok-f">main</span>() {
+    <span class="tok-k">const</span> tui = <span class="tok-k">new</span> <span class="tok-f">TUI</span>(<span class="tok-s">'checklists'</span>, <span class="tok-s">'1.0.0'</span>, <span class="tok-s">'Custom component demo'</span>, {
+        renderMode: <span class="tok-s">'diff'</span>,
+        refreshInterval: <span class="tok-n">100</span>, <span class="tok-c">// picks up the status timer's markDirty()</span>
+        exitProcess: <span class="tok-k">false</span>
+    });
+
+    <span class="tok-k">const</span> today = <span class="tok-k">new</span> <span class="tok-f">Checklist</span>(<span class="tok-s">'today'</span>, <span class="tok-s">'Today'</span>, [
+        { label: <span class="tok-s">'Write the release notes'</span>, done: <span class="tok-k">false</span> },
+        { label: <span class="tok-s">'Review the open pull request'</span>, done: <span class="tok-k">true</span> },
+        { label: <span class="tok-s">'Reply to issue reports'</span>, done: <span class="tok-k">false</span> }
+    ]);
+    <span class="tok-k">const</span> later = <span class="tok-k">new</span> <span class="tok-f">Checklist</span>(<span class="tok-s">'later'</span>, <span class="tok-s">'Later'</span>, [
+        { label: <span class="tok-s">'Profile the diff renderer'</span>, done: <span class="tok-k">false</span> },
+        { label: <span class="tok-s">'Add a Windows CI job'</span>, done: <span class="tok-k">false</span> }
+    ]);
+
+    <span class="tok-c">// Flex sets each child's size and position, and calls setSize() again</span>
+    <span class="tok-c">// when the terminal is resized; render() reads this.size every frame.</span>
+    <span class="tok-k">const</span> layout = <span class="tok-k">new</span> <span class="tok-f">Flex</span>(<span class="tok-s">'layout'</span>, { direction: <span class="tok-s">'row'</span>, gap: <span class="tok-n">2</span> });
+    layout.<span class="tok-f">addFlexItem</span>({ component: today, flexGrow: <span class="tok-n">1</span> });
+    layout.<span class="tok-f">addFlexItem</span>({ component: later, flexGrow: <span class="tok-n">1</span> });
+
+    <span class="tok-c">// A container passes keys to the child whose isFocused() is true. Moving</span>
+    <span class="tok-c">// focus between children is up to the app.</span>
+    <span class="tok-k">const</span> lists = [today, later];
+    <span class="tok-k">let</span> active = <span class="tok-n">0</span>;
+    today.<span class="tok-f">focus</span>();
+    <span class="tok-k">const</span> cycle = (step: number) =&gt; {
+        lists[active].<span class="tok-f">blur</span>();
+        active = (active + step + lists.length) % lists.length;
+        lists[active].<span class="tok-f">focus</span>();
+    };
+    tui.<span class="tok-f">onKey</span>(<span class="tok-s">'tab'</span>, () =&gt; <span class="tok-f">cycle</span>(<span class="tok-n">1</span>));
+    tui.<span class="tok-f">onKey</span>(<span class="tok-s">'shift+tab'</span>, () =&gt; <span class="tok-f">cycle</span>(-<span class="tok-n">1</span>));
+
+    tui.<span class="tok-f">setRootComponent</span>(layout); <span class="tok-c">// layouts fill the terminal and follow resizes</span>
+    tui.<span class="tok-f">onStop</span>(() =&gt; lists.<span class="tok-f">forEach</span>((list) =&gt; list.<span class="tok-f">destroy</span>()));
+    <span class="tok-k">await</span> tui.<span class="tok-f">run</span>();
+
+    console.<span class="tok-f">log</span>(<span class="tok-s">'Today:'</span>, today.<span class="tok-f">getItems</span>().<span class="tok-f">filter</span>((i) =&gt; i.done).<span class="tok-f">map</span>((i) =&gt; i.label).<span class="tok-f">join</span>(<span class="tok-s">', '</span>) || <span class="tok-s">'nothing done'</span>);
+}</code></pre><button class="copy" type="button" data-copy>Copy</button></div>
+<div class="callout"><p>The TUI moves focus between <em>top-level</em> components. A container passes keys to whichever child has <code>isFocused()</code> set, but it does not move focus between its children. That is why the example binds <kbd>Tab</kbd> itself. If your components don't share a container, add them with <code>tui.addComponent()</code> and the TUI's own <kbd>Tab</kbd> handling works.</p></div>
+
+<h2 id="8-test-it">8. Test it<a class="anchor" href="#8-test-it" aria-label="Link to this section">#</a></h2>
+<p>A component is a plain object, so you can test it without a terminal. Feed it the same byte sequences a terminal sends with <code>parseInputSequence</code>, and compare the rendered text with the ANSI codes stripped:</p>
+<div class="codeblock"><pre><code class="language-ts"><span class="tok-k">import</span> { parseInputSequence, <span class="tok-t">AnsiUtils</span> } <span class="tok-k">from</span> <span class="tok-s">'emir'</span>;
+<span class="tok-k">import</span> { <span class="tok-t">Checklist</span> } <span class="tok-k">from</span> <span class="tok-s">'./checklist'</span>;
+
+<span class="tok-k">const</span> press = (list: <span class="tok-t">Checklist</span>, raw: string) =&gt;
+    <span class="tok-f">parseInputSequence</span>(raw).events.<span class="tok-f">map</span>((event) =&gt; list.<span class="tok-f">handleInput</span>(event));
+
+<span class="tok-k">const</span> list = <span class="tok-k">new</span> <span class="tok-f">Checklist</span>(<span class="tok-s">'c'</span>, <span class="tok-s">'Todo'</span>, [{ label: <span class="tok-s">'one'</span>, done: <span class="tok-k">false</span> }], { width: <span class="tok-n">20</span>, height: <span class="tok-n">4</span> });
+list.<span class="tok-f">focus</span>();
+
+<span class="tok-f">expect</span>(<span class="tok-f">press</span>(list, <span class="tok-s">' '</span>)).<span class="tok-f">toEqual</span>([<span class="tok-k">true</span>]);           <span class="tok-c">// Space toggles</span>
+<span class="tok-f">expect</span>(<span class="tok-f">press</span>(list, <span class="tok-s">'\t'</span>)).<span class="tok-f">toEqual</span>([<span class="tok-k">false</span>]);          <span class="tok-c">// Tab is left for the TUI</span>
+<span class="tok-k">const</span> lines = <span class="tok-t">AnsiUtils</span>.<span class="tok-f">stripAnsi</span>(list.<span class="tok-f">render</span>()).<span class="tok-f">split</span>(<span class="tok-s">'\n'</span>);
+<span class="tok-f">expect</span>(lines).<span class="tok-f">toHaveLength</span>(<span class="tok-n">4</span>);                       <span class="tok-c">// exactly its height</span>
+<span class="tok-f">expect</span>(lines.<span class="tok-f">every</span>((l) =&gt; <span class="tok-t">AnsiUtils</span>.<span class="tok-f">visibleLength</span>(l) === <span class="tok-n">20</span>)).<span class="tok-f">toBe</span>(<span class="tok-k">true</span>);</code></pre><button class="copy" type="button" data-copy>Copy</button></div>
+<p>The repository's own tests for this example are in <a href="https://github.com/berkormanli/emir/blob/main/tests/examples/custom-component.test.ts"><code>tests/examples/custom-component.test.ts</code></a>.</p>
+
+<h2 id="other-starting-points">Other starting points<a class="anchor" href="#other-starting-points" aria-label="Link to this section">#</a></h2>
+<ul>
+    <li><strong>A custom form field:</strong> extend <code>BaseFormField</code> so <code>Form</code> handles labels, validation and Tab order.</li>
+    <li><strong>A container:</strong> extend <code>Box</code>, add children with <code>addChild()</code>, and override <code>updateLayout()</code> to place them.</li>
+    <li><strong>A command's interactive version:</strong> extend <code>TUICommand</code> and build its TUI with <code>this.createTUI(context)</code>. See <a href="hybrid.html">Hybrid apps</a>.</li>
+</ul>
+        <nav class="pager" aria-label="Previous and next page">
+            <a href="components.html"><small>Previous</small>Components</a>
+            <a class="pager__next" href="input.html"><small>Next</small>Keys, mouse and focus</a>
+        </nav>
+        <p class="edit"><a href="https://github.com/berkormanli/emir/edit/main/site/_src/docs/custom-components.html">Edit this page on GitHub</a> · <a href="custom-components.md">View as Markdown</a></p>
+    </main>
+    <aside class="toc" aria-label="On this page">
+        <h2>On this page</h2>
+        <ul><li><a href="#the-contract">The contract</a></li><li><a href="#1-state-and-constructor">1. State and constructor</a></li><li><a href="#2-render-to-your-exact-size">2. Render to your exact size</a></li><li><a href="#3-handle-keys">3. Handle keys</a></li><li><a href="#4-show-focus">4. Show focus</a></li><li><a href="#5-follow-resizes">5. Follow resizes</a></li><li><a href="#6-clean-up">6. Clean up</a></li><li><a href="#7-use-it-in-a-layout">7. Use it in a layout</a></li><li><a href="#8-test-it">8. Test it</a></li><li><a href="#other-starting-points">Other starting points</a></li></ul>
+    </aside>
+</div>
+<footer class="footer">
+    <div class="wrap">
+        <span>emir is MIT licensed. Built for Bun, runs on Node 18+.</span>
+        <nav aria-label="Footer">
+            <a href="../docs/index.html">Docs</a>
+            <a href="../docs/status.html">Status</a>
+            <a href="../docs/troubleshooting.html">Troubleshooting</a>
+            <a href="../llms.txt">llms.txt</a>
+            <a href="https://github.com/berkormanli/emir">Source</a>
+            <a href="https://github.com/berkormanli/emir/issues">Issues</a>
+            <a href="https://github.com/berkormanli/emir/blob/main/LICENSE">License</a>
+        </nav>
+    </div>
+</footer>
+<script src="../assets/site.js" defer></script>
+</body>
+</html>

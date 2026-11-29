@@ -1,0 +1,187 @@
+/**
+ * `emir/experimental`: components and systems that work today but whose API
+ * may still change in any release, including patch releases.
+ *
+ * ```ts
+ * import { TabBar, Tree, CommandPalette } from 'emir/experimental';
+ * ```
+ *
+ * Everything here builds on the public API in `emir` (for example, every
+ * component extends `BaseComponent` and can be passed to `TUI`). When an
+ * export is stable enough it moves to the package root and the name stays
+ * available here for at least one minor release.
+ *
+ * Names that would be ambiguous next to the package root are re-exported
+ * under a more specific alias (for example `PaletteCommand` instead of
+ * `Command`, which in `emir` is the CLI command class).
+ *
+ * The full list of exports and their stability is in `api.json`, which ships
+ * with the package.
+ *
+ * @packageDocumentation
+ * @experimental
+ */
+
+// ---------------------------------------------------------------------------
+// Navigation
+// ---------------------------------------------------------------------------
+export {
+    TabBar,
+    Accordion,
+    Breadcrumb,
+    StatusBar,
+    Sidebar,
+    type Tab,
+    type TabBarConfig,
+    type AccordionItem,
+    type AccordionConfig,
+    type BreadcrumbItem,
+    type BreadcrumbConfig,
+    type StatusItem,
+    type ProgressBarConfig as StatusBarProgressConfig,
+    type StatusBarConfig,
+    type SidebarItem,
+    type SidebarConfig
+} from './tui/components/navigation/index.js';
+
+// ---------------------------------------------------------------------------
+// Forms
+// ---------------------------------------------------------------------------
+export {
+    EnhancedForm,
+    SchemaValidator,
+    DatePicker,
+    ColorPicker,
+    RichTextEditor,
+    type FormData as EnhancedFormData,
+    type ValidationRule as SchemaValidationRule,
+    type FieldSchema,
+    type FormSchema,
+    type ValidationResult,
+    type DatePickerConfig,
+    type ColorPickerConfig,
+    type ColorValue,
+    type TextFormat,
+    type RichTextConfig
+} from './tui/components/forms/index.js';
+
+// ---------------------------------------------------------------------------
+// Productivity
+// ---------------------------------------------------------------------------
+export {
+    Tree,
+    CommandPalette,
+    LogViewer,
+    LogLevel,
+    Toast,
+    ToastManager,
+    ToastType,
+    type TreeNode,
+    type TreeConfig,
+    type Command as PaletteCommand,
+    type CommandPaletteConfig,
+    type LogEntry as LogViewerEntry,
+    type LogViewerConfig,
+    type ToastMessage,
+    type ToastConfig
+} from './tui/components/productivity/index.js';
+
+// ---------------------------------------------------------------------------
+// Charts
+// ---------------------------------------------------------------------------
+export {
+    GaugeChart,
+    Heatmap,
+    ScatterChart,
+    StackedAreaChart,
+    StreamingChart,
+    type GaugeZone,
+    type GaugeChartConfig,
+    type HeatmapDataPoint,
+    type ColorScale,
+    type HeatmapConfig,
+    type ScatterPoint,
+    type ScatterSeries,
+    type RegressionLine,
+    type ScatterChartConfig,
+    type DataPoint as StackedAreaDataPoint,
+    type Series,
+    type StackedAreaChartConfig,
+    type StreamDataPoint,
+    type StreamConfig,
+    type StreamStats
+} from './tui/components/charts/index.js';
+
+// ---------------------------------------------------------------------------
+// Composite layouts
+// ---------------------------------------------------------------------------
+export {
+    SplitPane,
+    TabbedWindow,
+    DashboardGrid,
+    DraggableList,
+    type SplitPaneConfig,
+    type Tab as TabbedWindowTab,
+    type TabbedWindowConfig,
+    type DashboardWidget,
+    type GridConfig as DashboardGridConfig,
+    type ListItem as DraggableListItem,
+    type DraggableListConfig
+} from './tui/components/composite/index.js';
+
+// ---------------------------------------------------------------------------
+// Theming v2, accessibility, i18n, animation and audio cues
+// ---------------------------------------------------------------------------
+export {
+    ThemeManagerV2,
+    type EnhancedTheme,
+    type ThemeChangeEvent,
+    type PaletteDetection,
+    type ComponentTokens,
+    type ResponsiveTypography,
+    type ResponsiveSpacing,
+    type ColorScheme as ThemeV2ColorScheme,
+    type BorderStyle as ThemeV2BorderStyle,
+    type BorderChars as ThemeV2BorderChars,
+    type AnimationConfig as ThemeAnimationConfig
+} from './tui/theme-v2.js';
+
+export {
+    AccessibilityManager,
+    type AccessibilityConfig,
+    type AudioCue,
+    type AudioCueType,
+    type HintContent,
+    type FocusState,
+    type FocusOutlineStyle,
+    type HintBarPosition
+} from './tui/accessibility.js';
+
+export {
+    I18nSystem,
+    type Locale,
+    type TextDirection,
+    type PluralCategory,
+    type TranslationMap,
+    type LocaleConfig
+} from './tui/i18n.js';
+
+export {
+    AnimationSystem,
+    type AnimationType,
+    type EasingFunction as AnimationEasing,
+    type AnimationConfig,
+    type AnimationKeyframe,
+    type TransformProperties,
+    type AnimationState,
+    type AnimationSystemConfig
+} from './tui/animation-system.js';
+
+export {
+    AudioSystem,
+    type SoundConfig,
+    type AudioSystemConfig,
+    type AudioChannel
+} from './tui/audio-system.js';
+
+export { ThemingUtils } from './tui/theming-accessibility.js';

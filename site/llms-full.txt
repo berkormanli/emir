@@ -1,0 +1,2039 @@
+# emir
+
+> Build command-line tools and full-screen terminal apps in TypeScript. One program can be both: run it with arguments for CLI output, or with -i for an interactive TUI that shares the same state. TypeScript, ES modules only, no runtime dependencies. Runs on Bun >=1.0 and Node >=18. Version 0.0.1, early development.
+
+Key facts:
+
+- Install with `bun add emir` or `npm install emir`. ES modules only: `require('emir')` fails.
+- Public API: `import { ... } from 'emir'` (198 exports). Pre-1.0, so minor releases may break it.
+- Experimental API: `import { ... } from 'emir/experimental'` (115 exports: TabBar, Tree, CommandPalette, DatePicker, LogViewer, Toast, SplitPane, extra charts, ThemeManagerV2, AccessibilityManager, I18nSystem). May change in any release.
+- Internal: everything else. Deep imports such as `emir/dist/...` are blocked by the package exports map. A class that exists in the GitHub source but is missing from api.json is internal; do not import it.
+- Check whether a name is exported in api.json (https://emir.pulsarsoftwares.com/api.json, also `node_modules/emir/api.json`).
+- The TUI needs a TTY on stdin and stdout. `tui.start()` rejects in CI, pipes and most sandboxes; `HybridCLI` falls back to CLI output there.
+- `new TUI(name, version, description, { exitProcess: false })` is needed if code must run after `await tui.run()`; the default exits the process on Ctrl+C or Escape.
+- Components extend `BaseComponent`: `render()` returns exactly `size.height` lines of `size.width` cells; `handleInput(event)` returns true only for events it used.
+
+Limitations:
+
+- ES modules only. require('emir') does not work; use import, "type": "module", or .mjs/.mts files.
+- The TUI needs a TTY on both stdin and stdout and a TERM other than dumb or unknown. tui.start() rejects otherwise; HybridCLI falls back to CLI output.
+- Not a browser library. Component render() methods are pure string functions, but TUI and TerminalController need Node or Bun.
+- Mouse input is off by default (new TUI(..., { mouse: true })) and needs a terminal that reports SGR mouse events.
+- TUI focus moves between top-level components. Inside a Box, Flex or Grid, input goes to the child whose isFocused() is true; the container does not move focus between its children for you.
+- Ctrl+Z suspend is not available on Windows.
+- Deep imports such as 'emir/dist/tui/tree.js' are blocked by the package exports map.
+
+This file contains every page of the documentation at https://emir.pulsarsoftwares.com/docs/, in reading order. An index with one link per page is at https://emir.pulsarsoftwares.com/llms.txt.
+
+## Introduction
+
+emir is a small TypeScript library for building command-line tools and full-screen terminal apps with Bun. It also runs on Node 18+ and has no runtime dependencies.
+
+### What emir gives you
+
+- **A CLI parser.** Commands, short and long options, values, defaults, `--` passthrough, and generated help and version output.
+- **A TUI framework.** Full-screen terminal apps built from components: menus with nested submenus, forms with validation, tables, progress bars, flex and grid layouts, windows, dialogs and charts. emir handles raw mode, the alternate screen, the cursor, mouse reporting and cleanup.
+- **Hybrid programs.** One program that works as a normal CLI and, with `-i`, as an interactive TUI, with state shared between the two.
+
+The supported API is exported from the package root. Newer components live in a separate, experimental entry point:
+
+```ts
+import { CLI, Command, TUI, Menu, Form, HybridCLI } from 'emir';
+import { TabBar, Tree, CommandPalette } from 'emir/experimental';
+```
+
+### Who it is for
+
+emir suits internal tools, developer utilities and anything that starts life as a script and grows a UI. Build the commands your automation needs first. When people run the same tool by hand, give the commands an interactive version without starting a second project.
+
+| Who | A tool they might build | CLI mode | Interactive mode |
+| --- | --- | --- | --- |
+| DevOps engineers | A deployment utility | `deploy run --env prod --yes` in a pipeline | Pick services from a menu, confirm, watch progress bars |
+| Backend developers | A database admin tool | `db migrate`, `db seed` in scripts | Browse tables, edit a row in a form |
+| Library and app authors | A project scaffolder | `create app --template api` | A wizard that asks for each option |
+| System administrators | A server management console | `servers list --json` for other tools | A dashboard with live sparklines and a log view |
+| AI agents and their users | Automation an agent runs and a person checks | The agent calls commands with flags and reads plain output | A person opens the same tool with `-i` to review and adjust. See [For AI agents](https://emir.pulsarsoftwares.com/docs/agents.html). |
+
+### How the pieces fit
+
+| Layer | Main exports | Use it for |
+| --- | --- | --- |
+| CLI | `CLI`, `Command` | Parsing arguments and dispatching commands |
+| TUI | `TUI`, `BaseComponent`, components | Full-screen apps, one root component or many |
+| Hybrid | `HybridCLI`, `TUICommand` and the ready-made commands | Commands with an optional interactive version |
+| Runtime | `RuntimeCore`, `Scheduler`, `EventBus`, `StateStore` | Larger apps that need scheduling, events, reactive state and diagnostics |
+
+### Where to go next
+
+- [Getting started](https://emir.pulsarsoftwares.com/docs/getting-started.html): Install emir and build a CLI, a TUI and a hybrid app.
+- [Commands and options](https://emir.pulsarsoftwares.com/docs/cli.html): How the parser reads flags, values and defaults.
+- [Components](https://emir.pulsarsoftwares.com/docs/components.html): Menu, Form, Table, ProgressBar, layouts, dialogs and charts.
+- [Hybrid apps](https://emir.pulsarsoftwares.com/docs/hybrid.html): One program, two interfaces and shared state.
+- [Themes and terminals](https://emir.pulsarsoftwares.com/docs/themes.html): Built-in themes and how emir handles limited terminals.
+- [Examples](https://emir.pulsarsoftwares.com/docs/examples.html): Runnable demos in the repository.
+- [Playground](https://emir.pulsarsoftwares.com/playground.html): Try the real components in your browser.
+- [Custom components](https://emir.pulsarsoftwares.com/docs/custom-components.html): Write your own, from rendering to tests.
+- [Troubleshooting](https://emir.pulsarsoftwares.com/docs/troubleshooting.html): CI, raw mode, Unicode, mouse, focus and imports.
+
+### Status
+
+emir is at version 0.0.1 and in early development. Exports from `emir` are public and documented, but before 1.0 a minor release can break them. Exports from `emir/experimental` can change in any release. [Project status](https://emir.pulsarsoftwares.com/docs/status.html) has the details, and [`api.json`](https://emir.pulsarsoftwares.com/api.json) lists every export with its stability.
+
+Coding agents can start from [`llms.txt`](https://emir.pulsarsoftwares.com/llms.txt). See [For AI agents](https://emir.pulsarsoftwares.com/docs/agents.html).
+
+---
+Source: https://emir.pulsarsoftwares.com/docs/index.html
+
+
+## Getting started
+
+Install emir, then build the same small tool three ways: as a command-line program, as a full-screen app and as a hybrid of both.
+
+### Requirements
+
+- [Bun](https://bun.sh), or Node.js 18 or later
+- TypeScript 5 (a peer dependency, for the type declarations)
+- A terminal for the TUI parts. Without one, the CLI still works and the TUI explains why it can't start.
+
+### Install
+
+```bash
+bun add emir
+```
+
+With npm, run `npm install emir`. emir is an ES module, so with Node your project needs `"type": "module"` or `.mjs`/`.mts` files.
+
+### Your first CLI
+
+Create `greet.ts`:
+
+```ts
+import { CLI, Command } from 'emir';
+
+const cli = new CLI('greet', '1.0.0', 'Say hello from the terminal');
+
+const hello = new Command('hello', 'Greet someone', (args, options) => {
+    const name = args[0] ?? 'world';
+    const text = `Hello, ${name}!`;
+    console.log(options.shout ? text.toUpperCase() : text);
+});
+hello.addOption({ short: 's', long: 'shout', description: 'Print in capitals' });
+
+cli.addCommand(hello);
+await cli.parse(process.argv.slice(2));
+```
+
+```bash
+bun greet.ts hello Ada           # Hello, Ada!
+bun greet.ts hello Ada --shout   # HELLO, ADA!
+bun greet.ts --help              # lists commands and global options
+bun greet.ts hello --help        # options for one command
+```
+
+The full parsing rules are in [Commands and options](https://emir.pulsarsoftwares.com/docs/cli.html).
+
+### Your first TUI
+
+A TUI owns the whole terminal until it stops. Give it a root component and call `run()`:
+
+```ts
+import { TUI, Menu } from 'emir';
+
+const tui = new TUI('demo', '1.0.0', 'Demo app', { exitProcess: false });
+
+const menu = new Menu('main', [
+    { id: 'new', label: 'New file', shortcut: 'N' },
+    { id: 'open', label: 'Open…', shortcut: 'O' },
+    { id: 'quit', label: 'Quit', shortcut: 'Q' }
+], { title: 'File' });
+
+menu.setOnSelect((item) => {
+    if (item.id === 'quit') tui.stop();
+});
+
+tui.setRootComponent(menu); // centered and focused
+await tui.run();            // resolves when the TUI stops
+console.log('Back in the shell');
+```
+
+Use the arrow keys to move and Enter to select, or press a shortcut letter. Ctrl+C or Escape also stops it. Because the TUI uses the alternate screen, your shell scrollback reappears untouched when it exits.
+
+> **Note:** `exitProcess: false` makes `run()` return instead of ending the process when the user presses Ctrl+C or Escape, so code after it still runs.
+
+### Your first hybrid app
+
+`HybridCLI` is a `CLI` that also knows how to run commands interactively. Pair each command with an optional TUI version:
+
+```ts
+import { HybridCLI, Command, FormCommand, TextInput, CheckboxField } from 'emir';
+
+const cli = new HybridCLI('greet', '1.0.0', 'Say hello');
+
+const hello = new Command('hello', 'Greet someone', (args, options) => {
+    console.log(`Hello, ${args[0] ?? 'world'}${options.shout ? '!!!' : '.'}`);
+});
+hello.addOption({ short: 's', long: 'shout', description: 'Add emphasis' });
+
+const helloForm = new FormCommand('hello', 'Greet someone', [
+    new TextInput('name', 'Name', '', { required: true }),
+    new CheckboxField('shout', 'Shout', false, { text: 'Add emphasis' })
+], (data) => {
+    console.log(`Hello, ${data.name}${data.shout ? '!!!' : '.'}`);
+});
+
+cli.addHybridCommand(hello, helloForm);
+await cli.parseAsync(process.argv.slice(2));
+```
+
+```bash
+bun greet.ts hello Ada -s   # the CLI action
+bun greet.ts -i             # a menu of every command
+bun greet.ts -i hello       # straight to the form
+```
+
+### Next steps
+
+- [The TUI class](https://emir.pulsarsoftwares.com/docs/tui.html) covers options, lifecycle and writing your own components.
+- [Components](https://emir.pulsarsoftwares.com/docs/components.html) documents every built-in component.
+- [Hybrid apps](https://emir.pulsarsoftwares.com/docs/hybrid.html) explains modes, shared state and dialogs that fall back to text prompts.
+
+---
+Source: https://emir.pulsarsoftwares.com/docs/getting-started.html
+
+
+## Project status
+
+emir is in early development. This page says what that means before you depend on it: which APIs are stable, what may change, and where it runs.
+
+### At a glance
+
+|   |   |
+| --- | --- |
+| Version | `0.0.1` |
+| Development stage | Early development. The API is still settling. |
+| API stability | `emir` is public and documented. `emir/experimental` may change in any release. See [below](#three-levels-of-api). |
+| Runtimes | Bun 1.0 or later, Node.js 18 or later |
+| Module format | ES modules only. There is no CommonJS build. |
+| Runtime dependencies | None |
+| Browser | No. The TUI and terminal control need Node or Bun. |
+| Continuous integration | Builds on Linux, macOS and Windows. Runs the test suite on Bun 1.0, 1.1 and the latest release. |
+| License | MIT |
+
+### Three levels of API
+
+Every export has exactly one stability level. The import path tells you which.
+
+| Level | Import from | What you can rely on |
+| --- | --- | --- |
+| public | `emir` | Documented and supported. Before 1.0, a minor release (0.1 to 0.2) can contain breaking changes, and they are listed in the release notes. Patch releases don't break it. |
+| experimental | `emir/experimental` | Works and is tested, but names, options and behavior can change in any release, including a patch. Pin an exact version if you use it. |
+| internal | nowhere | Implementation details. The package `exports` map blocks deep imports such as `emir/dist/tui/tree.js`, so internal code can't be imported by accident. |
+
+```ts
+import { TUI, Menu, Form } from 'emir';                     // public
+import { TabBar, CommandPalette } from 'emir/experimental';   // experimental
+```
+
+When an experimental export becomes public, it moves to `emir` and stays available from `emir/experimental` for at least one more minor release, so you have time to change the import.
+
+A few experimental names are aliased so they can't be confused with root exports. For example the command palette's command type is `PaletteCommand`, because `Command` in `emir` is the CLI command class.
+
+### Checking an export
+
+`api.json` lists every export of both entry points, with its kind (`class`, `function`, `interface` and so on) and the module it comes from, plus the modules that are internal. It is generated from the TypeScript sources, and the test suite fails when it is out of date. It ships in the package and is published at [`/api.json`](https://emir.pulsarsoftwares.com/api.json).
+
+```ts
+import api from 'emir/api.json' with { type: 'json' };
+
+const where = (name: string) =>
+    api.entryPoints.find((entry) => entry.exports.some((e) => e.name === name))?.specifier ?? 'not exported';
+
+where('Menu');      // 'emir'
+where('TabBar');    // 'emir/experimental'
+where('TextUtils'); // 'not exported'
+```
+
+A shorter summary of what emir can do, which exports provide each capability, and its limitations is in [`capabilities.json`](https://emir.pulsarsoftwares.com/capabilities.json).
+
+### Terminals
+
+emir detects the terminal it runs in and adapts colors, Unicode and features. It recognizes Windows Terminal, ConEmu, VS Code, Windows 10+ consoles, iTerm, Apple Terminal, tmux, screen, mintty, the Linux console and xterm-compatible terminals such as kitty and Alacritty.
+
+Detection is covered by unit tests that simulate each environment, and the end-to-end tests drive real programs in a pseudo-terminal. There is no automated run inside each terminal emulator yet. If something looks wrong in yours, please [open an issue](https://github.com/berkormanli/emir/issues) with the diagnostics from [Troubleshooting](https://emir.pulsarsoftwares.com/docs/troubleshooting.html#reporting-a-problem).
+
+### Known limitations
+
+- ES modules only. require('emir') does not work; use import, "type": "module", or .mjs/.mts files.
+- The TUI needs a TTY on both stdin and stdout and a TERM other than dumb or unknown. tui.start() rejects otherwise; HybridCLI falls back to CLI output.
+- Not a browser library. Component render() methods are pure string functions, but TUI and TerminalController need Node or Bun.
+- Mouse input is off by default (new TUI(..., { mouse: true })) and needs a terminal that reports SGR mouse events.
+- TUI focus moves between top-level components. Inside a Box, Flex or Grid, input goes to the child whose isFocused() is true; the container does not move focus between its children for you.
+- Ctrl+Z suspend is not available on Windows.
+- Deep imports such as 'emir/dist/tui/tree.js' are blocked by the package exports map.
+
+---
+Source: https://emir.pulsarsoftwares.com/docs/status.html
+
+
+## Commands and options
+
+The CLI class dispatches to commands. Each command declares its options and receives the parsed arguments and option values.
+
+### A complete example
+
+```ts
+import { CLI, Command } from 'emir';
+
+const cli = new CLI('myapp', '1.0.0', 'A sample CLI application');
+
+cli.addGlobalOption({
+    short: 'c',
+    long: 'config',
+    description: 'Specify config file path',
+    hasValue: true,
+    defaultValue: './config.json'
+});
+
+const build = new Command('build', 'Build the project', (args, options) => {
+    console.log('Building', args, options);
+});
+build.addOption({ short: 'w', long: 'watch', description: 'Enable watch mode' });
+build.addOption({ short: 'o', long: 'output', description: 'Output directory', hasValue: true, defaultValue: './dist' });
+
+cli.addCommand(build);
+await cli.parse(process.argv.slice(2)); // returns the action's promise for async actions
+```
+
+```bash
+myapp build src --watch -o out
+# Building [ "src" ] { watch: true, output: "out", ... }
+```
+
+### Options
+
+An option is a plain object:
+
+```ts
+interface Option {
+    short?: string;        // single letter, used as -x
+    long: string;          // used as --name, and as the key in `options`
+    description: string;   // shown in help
+    hasValue?: boolean;    // takes a value instead of being a flag
+    defaultValue?: any;    // used when the option is omitted
+}
+```
+
+Add options to one command with `command.addOption()`, or to every command with `cli.addGlobalOption()`.
+
+### Parsing rules
+
+| Input | Result |
+| --- | --- |
+| `--watch`, `-w` | Boolean flag, parsed as `true` |
+| `--output dist` | Value in the next argument |
+| `--output=dist` | Value after `=` |
+| `-o dist` | Short option with a value |
+| Option omitted | `defaultValue`, if set |
+| `-- anything --here` | Everything after `--` is passed through as positional arguments |
+
+Positional arguments arrive in the action's `args` array in order. Option values arrive in `options`, keyed by the long name.
+
+### Actions
+
+```ts
+type CommandAction = (args: string[], options: Record<string, any>) => void | Promise<void>;
+```
+
+Actions can be async. `cli.parse()` returns the action's promise, so `await` it when the action does I/O and you want errors to surface where you called it.
+
+### Help and version
+
+These are generated from the names, descriptions and options you declared:
+
+```bash
+myapp --help          # program description, commands and global options
+myapp build --help    # one command's options and defaults
+myapp --version       # 1.0.0
+```
+
+You can also call `cli.showHelp()`, `cli.showCommandHelp(name)`, `cli.showVersion()` and `command.showHelp()` yourself, and look a command up with `cli.getCommand(name)`.
+
+### Upgrading to a hybrid app
+
+`HybridCLI` extends `CLI`, so swapping the class keeps every command working and adds `-i`. See [Hybrid CLI/TUI apps](https://emir.pulsarsoftwares.com/docs/hybrid.html).
+
+---
+Source: https://emir.pulsarsoftwares.com/docs/cli.html
+
+
+## The TUI class
+
+TUI owns the terminal while your app runs. It sets up raw mode and the alternate screen, routes input to components, renders frames and puts everything back when it stops.
+
+### Lifecycle
+
+```ts
+import { TUI } from 'emir';
+
+const tui = new TUI('demo', '1.0.0', 'Demo app', { exitProcess: false });
+tui.setRootComponent(myComponent);
+await tui.run();        // start() and wait until the TUI stops
+```
+
+- `start()` takes over the terminal and resolves once the first frame is drawn. It rejects with an explanation when there is no usable terminal.
+- `run()` starts and then resolves when the TUI stops. `waitUntilExit()` waits for an already-started TUI.
+- `stop()` restores the terminal. emir also restores it on process exit, SIGINT, SIGTERM and uncaught errors, so a crash never leaves the shell in raw mode.
+- `suspend()` drops back to the shell. Ctrl+Z does this by default and `fg` resumes and redraws (not on Windows).
+
+### Options
+
+| Option | Default | Meaning |
+| --- | --- | --- |
+| `renderMode` | `'full'` | `'diff'` redraws only changed cells. See [Rendering](https://emir.pulsarsoftwares.com/docs/rendering.html). |
+| `mouse` | `false` | Enable mouse clicks, drags and wheel |
+| `exitOnCtrlC` | `true` | Stop on Ctrl+C |
+| `exitOnEscape` | `true` | Stop on an Escape no component handled |
+| `exitProcess` | `true` | Call `process.exit(0)` after stopping on Ctrl+C or Escape. Set `false` to return from `run()` instead. |
+| `alternateScreen` | `true` | Restore the previous terminal content on exit |
+| `autoFocus` | `true` | Focus the first focusable component on start |
+| `suspendOnCtrlZ` | `true` | Ctrl+Z suspends to the shell |
+| `refreshInterval` | `0` | Re-render dirty components every N ms, for animations and background updates |
+| `theme` |   | Theme name or object applied on start |
+
+### Adding components
+
+Most apps have one root component, usually a layout container:
+
+```ts
+tui.setRootComponent(layout);                    // layouts fill the terminal
+tui.setRootComponent(dialog, { center: true });  // others are centered
+```
+
+`setRootComponent()` stretches layout containers (`Box`, `Flex`, `Grid`) to fill the terminal and keeps them sized as it resizes. Other components are centered. Pass `{ fill, center }` to choose.
+
+For several independently positioned components, use `addComponent()`, `removeComponent(id)` and `getComponent(id)`.
+
+### Useful methods
+
+| Method | What it does |
+| --- | --- |
+| `focus(id)`, `focusNext()`, `focusPrevious()` | Move keyboard focus |
+| `onKey(combo, handler)`, `offKey(combo)` | Global shortcuts such as `'ctrl+s'` |
+| `onMouse(handler)` | Receive every mouse event |
+| `onResize(cb)`, `onStop(cb)` | React to terminal resizes and shutdown |
+| `requestRender()` | Schedule a frame. Several calls coalesce into one. |
+| `setRenderMode(mode)` | Switch between `'full'` and `'diff'` at runtime |
+| `sendInput(data)` | Feed raw input, which is handy in tests |
+| `getTerminalSize()`, `getCapabilities()` | Inspect the terminal |
+| `isRunning()` | Whether the TUI currently owns the terminal |
+
+### Writing a component
+
+This is the short version. [Custom components](https://emir.pulsarsoftwares.com/docs/custom-components.html) walks through a complete, tested component with focus, resizing, cleanup and layouts.
+
+Extend `BaseComponent` and implement `render()`, which returns the component's text. Override `handleInput()` to react to input, and return `true` when you handled the event so it doesn't propagate.
+
+```ts
+import { BaseComponent, type InputEvent } from 'emir';
+
+class Counter extends BaseComponent {
+    private count = 0;
+
+    constructor(id: string) {
+        super(id, { x: 2, y: 1 }, { width: 20, height: 1 });
+    }
+
+    handleInput(event: InputEvent): boolean {
+        if (event.type === 'key' && event.key === 'space') {
+            this.count++;
+            this.markDirty();   // ask for a redraw
+            return true;
+        }
+        return false;
+    }
+
+    render(): string {
+        this.markClean();
+        return `Count: ${this.count} (space)`;
+    }
+}
+```
+
+- The constructor takes an id, a position and a size, all in terminal cells.
+- Call `markDirty()` whenever what you draw changes. The renderer skips clean components in diff mode.
+- Set `focusable = false` on components that should never take focus, such as labels.
+
+### Live updates
+
+For a clock, a log tail or a progress bar fed by background work, change the component's state, call `markDirty()`, then either call `tui.requestRender()` or set `refreshInterval` so dirty components redraw on a timer. Pair this with `renderMode: 'diff'` so each update writes only the changed cells.
+
+---
+Source: https://emir.pulsarsoftwares.com/docs/tui.html
+
+
+## Components
+
+The built-in components exported from the package root. Each one handles its own keys, focus and redraws.
+
+> **Note:** Most of these run in the [playground](https://emir.pulsarsoftwares.com/playground.html), using the library's own code, so you can try the keys before you write any.
+
+### Menu
+
+A list of items with optional nested submenus, separators, shortcuts and descriptions.
+
+```ts
+import { Menu } from 'emir';
+
+const menu = new Menu('nav', [
+    { id: 'file', label: 'File', subItems: [
+        { id: 'new', label: 'New' },
+        { id: 'recent', label: 'Recent', subItems: [{ id: 'a', label: 'a.txt' }] }
+    ] },
+    { id: 'sep', label: '', separator: true },
+    { id: 'quit', label: 'Quit', shortcut: 'Q', description: 'Leave the app' }
+], { title: 'Main', showDescriptions: true, maxVisibleItems: 10 });
+
+menu.setOnSelect((item) => console.log(item.id));
+```
+
+| Keys | Action |
+| --- | --- |
+| ↑ ↓ Home End PgUp PgDn | Move |
+| Enter / Space | Select, or open a submenu |
+| → | Open a submenu |
+| ← / Backspace / Esc | Back one level. Esc at the top level cancels. |
+| Shortcut letter | Select that item |
+
+The title row shows a breadcrumb (`Main › File › Recent`). The menu keeps the same size at every level, and long lists scroll.
+
+**Items** take `id`, `label`, and optionally `value`, `description`, `disabled`, `separator`, `shortcut`, `icon` and `subItems`.
+
+**Options:** `title`, `showBorder`, `borderStyle`, `showShortcuts`, `showIcons`, `showDescriptions`, `cycleSelection`, `autoFocus`, `showBreadcrumb`, `breadcrumbSeparator` and `maxVisibleItems`.
+
+**Navigating from code:** `openSubmenu(id)`, `navigateBack()`, `navigateToRoot()`, `navigateTo(['file', 'recent'])`, `getBreadcrumb()`, `getDepth()`, `addItem()` and `removeItem()`.
+
+### Form and fields
+
+```ts
+import { Form, TextInput, PasswordInput, NumberInput, SelectField, CheckboxField } from 'emir';
+
+const form = new Form('signup', [
+    new TextInput('name', 'Name', '', { required: true, placeholder: 'Your name' }),
+    new PasswordInput('password', 'Password', '', { minLength: 8 }),
+    new NumberInput('age', 'Age', 30, { min: 0, max: 150 }),
+    new SelectField('editor', 'Editor', ['Vim', 'Emacs', 'Helix'], 'Helix', { required: true }),
+    new CheckboxField('tos', 'Terms', false, { text: 'I accept the terms', required: true })
+], { title: 'Sign up', submitText: 'Save' });
+
+form.setOnSubmit((data) => console.log(data)); // { name, password, age, editor, tos }
+```
+
+- Tab and Shift+Tab move between fields. Enter moves on, and submits from the last field. Esc cancels.
+- Validation runs as you leave a field and on submit. Errors appear under the field, and the form won't submit until it is valid.
+- Custom rules go in `validation: [{ validate: (v) => ..., message: '...' }]`.
+
+#### Field types
+
+| Field | Notes |
+| --- | --- |
+| `TextInput` | `required`, `placeholder`, length rules and custom validation |
+| `PasswordInput` | Masked text input with the same rules, such as `minLength` |
+| `NumberInput` | `min` and `max` |
+| `SelectField` | ↑/↓ change the value directly. Enter or Space opens the list, where arrows and page keys move, typing a letter jumps to it, Enter picks and Esc closes. Options are strings or `{ label, value, disabled }`. |
+| `CheckboxField` | Space or x toggles it. With `required: true` it must be checked. |
+
+**Form options:** `title`, `showBorder`, `borderStyle`, `showLabels`, `labelPosition` (`'left'` or `'top'`), `submitText` and `cancelText`. To build your own field, extend `BaseFormField`.
+
+### Table
+
+```ts
+import { Table } from 'emir';
+
+const table = new Table('people', [
+    { key: 'name', header: 'Name', width: 20 },
+    { key: 'commits', header: 'Commits', align: 'right', color: (v) => v > 300 ? 2 : 7 }
+], rows, { selectable: true, sortable: true, alternateRowColor: true });
+
+table.setOnSelect((row) => console.log(row)); // Enter on a row
+```
+
+**Columns** take `key` and `header`, plus `width`, `align`, `format(value, row)`, `sortable`, `color` (a number or a function), `truncate` and `wrap`.
+
+**Options** include `borderStyle`, `showHeader`, `showRowNumbers`, `highlightHeader`, `alternateRowColor`, `pageSize`, `selectable`, `multiSelect`, `sortable`, `defaultSort`, `padding`, `minColumnWidth`, `maxColumnWidth` and `ellipsis`. The sorted column shows ▲ or ▼.
+
+### ProgressBar
+
+```ts
+import { ProgressBar } from 'emir';
+
+const bar = new ProgressBar('download', { width: 40, showPercentage: true, label: 'Downloading' });
+bar.setProgress(42);
+
+const spinner = new ProgressBar('wait', { indeterminate: true, style: 'spinner', label: 'Waiting' });
+```
+
+Styles are `bar`, `blocks`, `line`, `dots` and `spinner`. Other options: `total`, `showValue`, `showLabel`, `fillChar`, `emptyChar`, `barStart`, `barEnd`, `color` and `animationSpeed`.
+
+> **Warning:** Call `destroy()` on indeterminate bars you no longer show. It stops their animation timer.
+
+### Box, Flex and Grid
+
+```ts
+import { Box, Flex, Grid } from 'emir';
+
+const box = new Box('panel', { border: true, borderStyle: 'rounded', title: 'Panel', padding: [1, 2] });
+box.setContent('Plain text content');
+
+const row = new Flex('row', { direction: 'row', gap: 2, justifyContent: 'space-between', alignItems: 'center' });
+row.addFlexItem({ component: left, flexGrow: 1 });
+row.addFlexItem({ component: right, flexGrow: 2 });
+
+const grid = new Grid('grid', { columns: '1fr 2fr 20px', rows: 2, gap: 1 });
+grid.addGridItem({ component: header, column: 0, row: 0, columnSpan: 3 });
+```
+
+#### Box
+
+`padding`, `margin`, `border`, `borderStyle` (`single`, `double`, `rounded`, `thick`, `none`), `title`, `titleAlign`, `horizontalAlign`, `verticalAlign`, `backgroundColor`, `content` and `overflow`. With `overflow: 'scroll'` a box scrolls with PgUp/PgDn, the arrow keys and the mouse wheel.
+
+#### Flex
+
+Supports `direction` (including the `-reverse` variants), `flexWrap`, `gap`, `rowGap`, `columnGap`, `justifyContent` and `alignItems`. Items take `flexGrow`, `flexShrink`, `flexBasis`, `alignSelf`, `minSize` and `maxSize`.
+
+#### Grid
+
+Tracks accept numbers, `fr`, `%` and fixed sizes. Items take `column`, `row`, `columnSpan`, `rowSpan`, `alignSelf` and `justifySelf`, and are auto-placed when you leave the position out.
+
+### Windows, modals and dialogs
+
+```ts
+import { Dialog } from 'emir';
+
+const dialog = new Dialog('confirm', {
+    type: 'confirm',
+    title: 'Delete file',
+    message: 'This cannot be undone.',
+    buttons: 'yes-no'  // 'ok' | 'ok-cancel' | 'yes-no' | 'yes-no-cancel' | 'retry-cancel' | custom
+});
+dialog.setOnResult((result) => console.log(result.buttonId)); // 'yes' | 'no'
+tui.setRootComponent(dialog);
+dialog.show();
+```
+
+- **Dialog** sizes itself to fit its message, input and buttons. `type: 'prompt'` adds a text input. Read it from `result.inputValue` and check it with `inputValidation`, which returns `true` or an error message. Other options: `defaultButton`, `cancelButton`, `inputPlaceholder`, `inputDefaultValue`, `icon` and `iconStyle`.
+- **Window** is a bordered box that can be `movable`, `resizable`, `closable`, `minimizable` and `maximizable`, with `minWidth`/`maxWidth` limits and `onClose`, `onMove`, `onResize` and focus callbacks.
+- **WindowManager** handles stacking, focus, Alt+Tab, modals and an optional taskbar, with `maxWindows`, `cascadeOffset`, `snapToGrid` and `gridSize`.
+- **Modal** draws a shaded overlay and takes all input while it is shown. It supports `escapeToClose` and `clickOutsideToClose`.
+
+### Charts
+
+```ts
+import { BarChart, LineChart, Sparkline } from 'emir';
+
+new BarChart('sales', [{ label: 'Q1', value: 12 }, { label: 'Q2', value: 18 }],
+    { title: 'Sales', showBarValues: true }, { width: 50, height: 15 });
+new LineChart('temp', points, { title: 'Temperature' }, { width: 60, height: 15 });
+new Sparkline('cpu', [3, 5, 2, 8, 6], { showMin: true, showMax: true }, 30);
+```
+
+- **BarChart** is vertical or horizontal (`orientation`), grouped or stacked (`groupedBars`, `stackedBars`, with series from `DataPoint.series`), and supports negative values around `baseValue`. Bars use eighth-block characters for smooth heights.
+- **LineChart** draws one or more series with axes, interpolation and point markers.
+- **Sparkline** fits a trend into one line, with `showMin`, `showMax`, `showFirst`, `showLast`, a `baseline`, a `prefix` and `suffix`, and `formatValue`.
+
+### More components
+
+Tab bars, trees, a command palette, date and color pickers, extra chart types and composite layouts are exported from `emir/experimental`. See [Experimental components](https://emir.pulsarsoftwares.com/docs/extended.html). To write your own, see [Custom components](https://emir.pulsarsoftwares.com/docs/custom-components.html).
+
+---
+Source: https://emir.pulsarsoftwares.com/docs/components.html
+
+
+## Custom components
+
+Build a component from scratch: draw it, handle keys, show focus, follow resizes, clean up, and place it in a layout. The code on this page is examples/custom-component.ts, which is type-checked and tested.
+
+The example is a `Checklist`: a titled list where ↑/↓ move, Space toggles an item, and a status line briefly confirms each change. Two of them sit side by side in a `Flex`, and Tab switches between them. Run it from a clone of the repository:
+
+```bash
+bun examples/custom-component.ts
+```
+
+### The contract
+
+Extend `BaseComponent`. It stores `id`, `position`, `size`, `visible` and a `state` object with `focused` and `dirty` flags. You implement one method and override the rest as needed.
+
+| Member | You | What it is for |
+| --- | --- | --- |
+| `render(): string` | implement | Return exactly `size.height` lines of `size.width` cells. ANSI styling is allowed. |
+| `handleInput(event): boolean` | override | React to keys and mouse events. Return `true` only for events you used. |
+| `markDirty()` / `markClean()` | call | Ask for a redraw after a change, and clear the flag when you render. |
+| `isFocused()` | call | Draw differently while you have the keyboard. |
+| `onFocus()` / `onBlur()` | override | Run code when focus arrives or leaves. The redraw is already requested. |
+| `setSize(size)` | call or override | Containers and the TUI call it on layout and resize. |
+| `onDestroy()` | override | Release timers, listeners and other resources. Runs when someone calls `destroy()`. |
+| `focusable` | set | `false` for components that never take focus, such as labels. |
+
+### 1. State and constructor
+
+Pass the id, a position and a size to `super()`. Position and size are in terminal cells. Inside a layout container the position is set for you, so `{ x: 0, y: 0 }` is fine.
+
+```ts
+import { TUI, BaseComponent, Flex, AnsiUtils, type InputEvent, type Size } from 'emir';
+
+export interface ChecklistItem {
+    label: string;
+    done: boolean;
+}
+
+export class Checklist extends BaseComponent {
+    private items: ChecklistItem[];
+    private cursor = 0;
+    private scroll = 0;
+    private status: string | null = null;
+    private statusTimer?: ReturnType<typeof setTimeout>;
+    private onChange?: (items: ChecklistItem[]) => void;
+
+    constructor(id: string, private title: string, items: ChecklistItem[], size: Size = { width: 30, height: 8 }) {
+        super(id, { x: 0, y: 0 }, size);
+        this.items = items.map((item) => ({ ...item }));
+    }
+
+    setOnChange(callback: (items: ChecklistItem[]) => void): void {
+        this.onChange = callback;
+    }
+
+    getItems(): ChecklistItem[] {
+        return this.items.map((item) => ({ ...item }));
+    }
+```
+
+### 2. Render to your exact size
+
+```ts
+    render(): string {
+        const { width, height } = this.size;
+        const focused = this.isFocused();
+        const listHeight = Math.max(0, height - 2); // title row and status row
+
+        // Keep the cursor in view when the list is taller than the component
+        if (this.cursor < this.scroll) this.scroll = this.cursor;
+        if (this.cursor >= this.scroll + listHeight) this.scroll = this.cursor - listHeight + 1;
+
+        const fit = (text: string) => AnsiUtils.padEnd(AnsiUtils.truncate(text, width, '…'), width);
+        const title = AnsiUtils.bold() + fit(`${focused ? '▸' : ' '} ${this.title}`) + AnsiUtils.reset();
+
+        const rows: string[] = [];
+        for (let i = this.scroll; i < this.scroll + listHeight; i++) {
+            const item = this.items[i];
+            if (!item) { rows.push(' '.repeat(width)); continue; }
+            const line = fit(` ${item.done ? '[x]' : '[ ]'} ${item.label}`);
+            // Only show the cursor while focused, so the user can tell which list has the keys
+            rows.push(i === this.cursor && focused ? AnsiUtils.reverse() + line + AnsiUtils.reset() : line);
+        }
+
+        const done = this.items.filter((item) => item.done).length;
+        const status = AnsiUtils.dim() + fit(` ${this.status ?? `${done}/${this.items.length} done`}`) + AnsiUtils.reset();
+
+        this.markClean();
+        return [title, ...rows, status].slice(0, height).join('\n');
+    }
+}
+```
+
+- **Fill the whole rectangle.** Pad short lines and add blank rows, so every cell you own is drawn on every frame and layouts line up.
+- **Never draw wider than `size.width`.** A long line wraps in the terminal and pushes everything below it down. `AnsiUtils.truncate()` and `AnsiUtils.padEnd()` measure visible width and skip ANSI codes, so styled text keeps its alignment.
+- **Read `this.size` on every render.** Then resizing needs no extra code.
+- **Call `markClean()`** so the renderer knows this frame is current.
+
+### 3. Handle keys
+
+```ts
+handleInput(event: InputEvent): boolean {
+    if (event.type !== 'key' || event.ctrl || event.alt) return false;
+    switch (event.key) {
+        case 'up':    return this.moveTo(this.cursor - 1);
+        case 'down':  return this.moveTo(this.cursor + 1);
+        case 'home':  return this.moveTo(0);
+        case 'end':   return this.moveTo(this.items.length - 1);
+        case 'space': return this.toggle();
+        default:      return false; // Tab, Escape and shortcuts keep working
+    }
+}
+
+private moveTo(index: number): boolean {
+    const next = Math.max(0, Math.min(this.items.length - 1, index));
+    if (next !== this.cursor) {
+        this.cursor = next;
+        this.markDirty();
+    }
+    return true; // handled, even at the edges, so the key does not propagate
+}
+
+private toggle(): boolean {
+    const item = this.items[this.cursor];
+    if (!item) return false;
+    item.done = !item.done;
+    this.onChange?.(this.getItems());
+    this.flashStatus(item.done ? 'Done!' : 'Reopened');
+    this.markDirty();
+    return true;
+}
+```
+
+Keys arrive as `{ type: 'key', key, ctrl, alt, shift }`, with names like `'up'`, `'enter'`, `'space'`, `'tab'` and single characters. The full list is in [Keys, mouse and focus](https://emir.pulsarsoftwares.com/docs/input.html).
+
+- Return `true` for keys you use, even when nothing changes (pressing ↑ on the first row). Otherwise the key moves on to the TUI.
+- Return `false` for everything else. The TUI uses Tab to move focus and an unhandled Esc to quit, and an app may bind shortcuts. A component that swallows every key breaks all of them.
+- Leave Ctrl and Alt combinations alone unless the component owns them.
+
+### 4. Show focus
+
+Only the focused component receives keys, so make it obvious which one that is. The checklist draws a marker in its title and only highlights the cursor row while `isFocused()` is true. `focus()` and `blur()` already mark the component dirty, so nothing else is needed. Override `onFocus()` or `onBlur()` when focus should trigger work, such as starting a cursor blink.
+
+### 5. Follow resizes
+
+You rarely handle resizing yourself:
+
+- `tui.setRootComponent(layout)` stretches a `Box`, `Flex` or `Grid` to the terminal and resizes it when the terminal changes.
+- Containers call `setSize()` on each child when they lay out.
+- Because `render()` reads `this.size`, the next frame fits.
+
+If a size change needs work up front, such as re-wrapping text, override `setSize()` and call `super.setSize(size)` first. For a component placed with `addComponent()`, listen with `tui.onResize((size) => ...)` and reposition it.
+
+### 6. Clean up
+
+```ts
+// A timer clears the status message. The component marks itself dirty
+// when it fires; the TUI redraws dirty components on its refreshInterval.
+private flashStatus(text: string): void {
+    this.status = text;
+    clearTimeout(this.statusTimer);
+    this.statusTimer = setTimeout(() => {
+        this.status = null;
+        this.markDirty();
+    }, 1500);
+}
+
+protected onDestroy(): void {
+    clearTimeout(this.statusTimer);
+    this.onChange = undefined;
+}
+```
+
+- Changes that happen outside input handling (timers, network replies, file watchers) need a frame. Mark the component dirty, then call `tui.requestRender()` or set the TUI's `refreshInterval` option so dirty components redraw on a timer. The example uses `refreshInterval`, so it needs no reference to the TUI.
+- `tui.stop()` restores the terminal but does not destroy your components. Call `destroy()` yourself, for example from `tui.onStop()`, or pending timers keep the process alive.
+
+### 7. Use it in a layout
+
+```ts
+async function main() {
+    const tui = new TUI('checklists', '1.0.0', 'Custom component demo', {
+        renderMode: 'diff',
+        refreshInterval: 100, // picks up the status timer's markDirty()
+        exitProcess: false
+    });
+
+    const today = new Checklist('today', 'Today', [
+        { label: 'Write the release notes', done: false },
+        { label: 'Review the open pull request', done: true },
+        { label: 'Reply to issue reports', done: false }
+    ]);
+    const later = new Checklist('later', 'Later', [
+        { label: 'Profile the diff renderer', done: false },
+        { label: 'Add a Windows CI job', done: false }
+    ]);
+
+    // Flex sets each child's size and position, and calls setSize() again
+    // when the terminal is resized; render() reads this.size every frame.
+    const layout = new Flex('layout', { direction: 'row', gap: 2 });
+    layout.addFlexItem({ component: today, flexGrow: 1 });
+    layout.addFlexItem({ component: later, flexGrow: 1 });
+
+    // A container passes keys to the child whose isFocused() is true. Moving
+    // focus between children is up to the app.
+    const lists = [today, later];
+    let active = 0;
+    today.focus();
+    const cycle = (step: number) => {
+        lists[active].blur();
+        active = (active + step + lists.length) % lists.length;
+        lists[active].focus();
+    };
+    tui.onKey('tab', () => cycle(1));
+    tui.onKey('shift+tab', () => cycle(-1));
+
+    tui.setRootComponent(layout); // layouts fill the terminal and follow resizes
+    tui.onStop(() => lists.forEach((list) => list.destroy()));
+    await tui.run();
+
+    console.log('Today:', today.getItems().filter((i) => i.done).map((i) => i.label).join(', ') || 'nothing done');
+}
+```
+
+> **Note:** The TUI moves focus between _top-level_ components. A container passes keys to whichever child has `isFocused()` set, but it does not move focus between its children. That is why the example binds Tab itself. If your components don't share a container, add them with `tui.addComponent()` and the TUI's own Tab handling works.
+
+### 8. Test it
+
+A component is a plain object, so you can test it without a terminal. Feed it the same byte sequences a terminal sends with `parseInputSequence`, and compare the rendered text with the ANSI codes stripped:
+
+```ts
+import { parseInputSequence, AnsiUtils } from 'emir';
+import { Checklist } from './checklist';
+
+const press = (list: Checklist, raw: string) =>
+    parseInputSequence(raw).events.map((event) => list.handleInput(event));
+
+const list = new Checklist('c', 'Todo', [{ label: 'one', done: false }], { width: 20, height: 4 });
+list.focus();
+
+expect(press(list, ' ')).toEqual([true]);           // Space toggles
+expect(press(list, '\t')).toEqual([false]);          // Tab is left for the TUI
+const lines = AnsiUtils.stripAnsi(list.render()).split('\n');
+expect(lines).toHaveLength(4);                       // exactly its height
+expect(lines.every((l) => AnsiUtils.visibleLength(l) === 20)).toBe(true);
+```
+
+The repository's own tests for this example are in [`tests/examples/custom-component.test.ts`](https://github.com/berkormanli/emir/blob/main/tests/examples/custom-component.test.ts).
+
+### Other starting points
+
+- **A custom form field:** extend `BaseFormField` so `Form` handles labels, validation and Tab order.
+- **A container:** extend `Box`, add children with `addChild()`, and override `updateLayout()` to place them.
+- **A command's interactive version:** extend `TUICommand` and build its TUI with `this.createTUI(context)`. See [Hybrid apps](https://emir.pulsarsoftwares.com/docs/hybrid.html).
+
+---
+Source: https://emir.pulsarsoftwares.com/docs/custom-components.html
+
+
+## Keys, mouse and focus
+
+Raw terminal input becomes structured InputEvents. Keys go to the focused component, shortcuts run first, and the mouse focuses whatever you click.
+
+### Input events
+
+```ts
+{ type: 'key', key: 'up', ctrl: false, alt: false, shift: false }
+{ type: 'mouse', mouse: { x: 10, y: 4, button: 'left', action: 'press' } } // 0-based cells
+```
+
+### Keys
+
+- Printable characters, plus `enter`, `escape`, `tab`, `backspace`, `delete`, `space`, the arrows, `home`/`end`, `pageup`/`pagedown`, `insert` and `f1`–`f12`.
+- Ctrl, Alt and Shift modifiers, for example Ctrl+↑ and Shift+Tab.
+- Several keys arriving in one read, such as a paste, become separate events.
+- Escape sequences split across reads are reassembled.
+
+### Shortcuts
+
+```ts
+tui.onKey('ctrl+s', () => save());
+tui.onKey('f1', () => showHelp());
+tui.onKey('alt+x', () => tui.stop());
+tui.onKey('shift+tab', () => false); // return false to let the key through
+```
+
+Shortcuts run before the focused component. Return `false` from the handler to pass the key on. Remove a shortcut with `tui.offKey(combo)`.
+
+> **Note:** Avoid binding plain letters if a text field might need them. A shortcut on `q` fires even while someone types in a form.
+
+### Mouse
+
+Enable it with `new TUI(..., { mouse: true })`. emir reports `press`, `release`, `drag`, `move` and `scroll` (`wheel-up`/`wheel-down`) using SGR encoding, so coordinates stay correct on wide terminals.
+
+```ts
+import { getMouseEvent } from 'emir';
+
+tui.onMouse((event) => {
+    const mouse = getMouseEvent(event);
+    if (mouse?.action === 'press') console.error(mouse.x, mouse.y);
+});
+```
+
+`getMouseEvent(event)` also accepts the shorthand `{ type: 'mouse', position, button }` form.
+
+### Focus
+
+- Key events go only to the focused component, so components never compete for a key.
+- Tab/Shift+Tab cycle focus when the focused component doesn't use Tab itself.
+- A mouse press focuses the topmost component under the pointer. Drags and releases stay with the component that received the press.
+- Move focus from code with `tui.focus(id)`, `focusNext()` and `focusPrevious()`, and read it with `getFocusedComponent()`.
+
+### Built-in keys
+
+| Key | Default | Option |
+| --- | --- | --- |
+| Ctrl+C | Stops the app | `exitOnCtrlC` |
+| Esc | Stops the app, but only if no component handled it | `exitOnEscape` |
+| Ctrl+Z | Suspends to the shell (not on Windows) | `suspendOnCtrlZ` |
+
+### Lower-level pieces
+
+`InputManager`, `FocusManager`, `parseInputSequence`, `normalizeKeyCombo` and `eventToKeyCombo` are exported for custom setups. For keymaps, modes and macros, see `EnhancedInputManager` in [Runtime core](https://emir.pulsarsoftwares.com/docs/runtime.html).
+
+---
+Source: https://emir.pulsarsoftwares.com/docs/input.html
+
+
+## Rendering
+
+Components produce text, and the TUI turns it into terminal output. Choose between redrawing every frame and writing only what changed.
+
+### Two render modes
+
+| Mode | How it works | Best for |
+| --- | --- | --- |
+| `'full'` (default) | Clears the screen and redraws every frame | Simple apps and maximum compatibility |
+| `'diff'` | Draws into an off-screen `ScreenBuffer`, compares it with the previous frame and writes only the changed cells | Dashboards, clocks, logs and anything that updates often |
+
+```ts
+const tui = new TUI('dash', '1.0.0', 'Dashboard', { renderMode: 'diff', refreshInterval: 250 });
+tui.setRenderMode('full'); // can be switched at runtime
+```
+
+### What the diff renderer saves
+
+- An unchanged frame writes nothing, and a one-character change writes a few bytes.
+- It caches the output of components that are not dirty.
+- It skips components that are off-screen.
+- It reuses its cell buffers between frames instead of allocating new ones.
+
+`tui.getLastFrameSize()` reports how many bytes the last frame wrote, which is useful when you tune an app.
+
+### Dirty tracking
+
+Components mark themselves dirty when they change (`markDirty()`) and clean when they render (`markClean()`). `tui.requestRender()` coalesces several updates into one frame, so updating ten components in a loop costs one redraw.
+
+### Lower-level engine
+
+For custom pipelines the package also exports `RenderEngine`, `RenderBuffer` (with dirty regions), `FrameThrottler`, `AdvancedContainer`, `EnhancedWindowManager` (snapping and tiling), and virtualized views (`VirtualizedList`, `VirtualizedTable` and `VirtualizedLog`) that render only the visible rows of very large data sets. `examples/rendering-layout-demo.ts` shows them working together.
+
+---
+Source: https://emir.pulsarsoftwares.com/docs/rendering.html
+
+
+## Themes and terminals
+
+Four built-in themes, custom themes on top of them, and terminal detection that keeps apps readable from true-color terminals down to legacy consoles.
+
+### Themes
+
+```ts
+import { ThemeManager } from 'emir';
+
+ThemeManager.getInstance().setTheme('High Contrast'); // 'Light', 'Dark', 'High Contrast', 'Minimal'
+ThemeManager.getInstance().createCustomTheme('Brand', 'Dark', { colors: { primary: 5 } });
+```
+
+The built-in themes are also exported as objects: `LIGHT_THEME`, `DARK_THEME`, `HIGH_CONTRAST_THEME` and `MINIMAL_THEME`. A theme defines a color scheme, a border style (`BORDER_CHARS` holds the character sets) and typography. `createCustomTheme(name, base, overrides)` starts from a base theme and changes only what you pass.
+
+Pass `theme` to `new TUI()` or `new HybridCLI()` to apply one at start. With `HybridCLI`, every TUI the CLI opens uses it.
+
+### Color support
+
+`TerminalController` detects what the terminal can do, and the TUI degrades to match:
+
+| Level | Behavior |
+| --- | --- |
+| True color | 24-bit color |
+| 256 colors | The xterm palette |
+| 16 colors | The basic ANSI set |
+| None | No color codes are emitted. Selection uses reverse video. |
+
+`NO_COLOR` turns colors off, and `FORCE_COLOR=0..3` overrides detection.
+
+```bash
+NO_COLOR=1 bun app.ts -i
+FORCE_COLOR=1 bun app.ts -i   # force 16 colors
+```
+
+### Unicode fallback
+
+Without Unicode support, borders and indicators fall back to ASCII: `+-|` for boxes, `>` for the selection marker and `^`/`v` for scroll arrows.
+
+### Platforms
+
+- Windows Terminal, ConEmu, VS Code and Windows 10+ consoles work even when `TERM` is unset. Legacy consoles get ASCII borders.
+- iTerm, Apple Terminal, tmux, screen, xterm-compatible terminals and mintty are recognized too.
+- `terminal.getPlatformInfo()` reports what was detected.
+
+### When there is no terminal
+
+With piped output, in CI or with `TERM=dumb`:
+
+- `tui.start()` rejects with a message that explains why. You can read the same text from `terminal.getUnsupportedReason()`.
+- `terminal.getSupportLevel()` returns `'none'` and `isTUISupported()` returns `false`.
+- `HybridCLI` falls back to plain CLI output, so scripts that call your tool keep working.
+
+```ts
+import { TerminalController } from 'emir';
+
+const terminal = new TerminalController();
+if (!terminal.isTUISupported()) {
+    console.error(terminal.getUnsupportedReason());
+}
+```
+
+### Accessibility and i18n
+
+A v2 theme manager with design tokens, an accessibility manager (focus outlines, hint bar, audio cues) and an internationalization system are exported from `emir/experimental` as `ThemeManagerV2`, `AccessibilityManager` and `I18nSystem`. See [Experimental components](https://emir.pulsarsoftwares.com/docs/extended.html#theming-accessibility-and-i18n).
+
+---
+Source: https://emir.pulsarsoftwares.com/docs/themes.html
+
+
+## Hybrid CLI/TUI apps
+
+HybridCLI is a CLI that can also run commands interactively. Scripts get plain commands, people get menus and forms, and both share the same state.
+
+### A hybrid command
+
+```ts
+import { Command, HybridCLI, FormCommand, TextInput, SelectField } from 'emir';
+
+const cli = new HybridCLI('tasks', '1.0.0', 'Task manager', { theme: 'Dark' });
+
+const add = new Command('add', 'Add a task', (args, opts) => {
+    console.log('added', args[0], opts.priority);
+});
+add.addOption({ short: 'p', long: 'priority', description: 'Priority', hasValue: true });
+
+const addForm = new FormCommand('add', 'Add a task', [
+    new TextInput('title', 'Title', '', { required: true }),
+    new SelectField('priority', 'Priority', ['low', 'medium', 'high'], 'medium')
+], (data, context) => {
+    context?.state.set('lastTask', data);
+    console.log('added', data.title, data.priority);
+});
+
+cli.addHybridCommand(add, addForm);
+await cli.parseAsync(process.argv.slice(2));
+```
+
+### How it runs
+
+| Invocation | What happens |
+| --- | --- |
+| `tasks add "Write docs" -p high` | Runs the CLI action |
+| `tasks -i` | Opens a menu of every command. It runs a command's TUI version where there is one, otherwise its CLI action (after a confirmation, with output shown normally), then returns to the menu. |
+| `tasks -i add` | Opens that command's form directly |
+
+The landing page's terminal is a simulation of this flow, based on `examples/hybrid-cli-example.ts`.
+
+### Options
+
+| Option | Meaning |
+| --- | --- |
+| `defaultMode` | `'cli'` (the default) runs the CLI action unless you pass `-i`. `'auto'` uses the TUI version whenever stdin and stdout are terminals, and `'tui'` always does. |
+| `allowModeSwitch` | Whether the mode can be changed while the program runs (default `true`) |
+| `tuiEnabled` | Set `false` to turn the interactive mode off entirely (default `true`) |
+| `theme` | Theme used by every TUI the CLI opens, for consistent branding |
+| `preserveCliOutput` | Keep CLI output visible by not switching to the alternate screen for TUIs |
+| `pauseAfterCommand` | Wait for Enter after a CLI command run from the interactive menu (default `true`) |
+
+### Shared state
+
+A single `Map` lives for the life of the program. Read and write it from CLI actions with `cli.setStateValue(key, value)`, `cli.getStateValue(key)` and `cli.getSharedState()`. TUI commands receive the same map as `context.state`, so a task added in a form shows up in the next command's table, in either mode.
+
+### Dialogs that fall back to text
+
+```ts
+if (await cli.confirm('Delete all done tasks?')) purge();
+const name = await cli.prompt('Workspace name', 'Setup', 'default');
+await cli.alert('Saved.');
+```
+
+In interactive mode these show a TUI dialog. Otherwise they ask on the command line, such as a `(y/n)` prompt. When there is no terminal to ask, they return the default.
+
+### Ready-made TUI commands
+
+Callbacks run after the TUI has closed, so they can print normally. Each callback also receives the `HybridContext`.
+
+| Command | Constructor |
+| --- | --- |
+| `MenuCommand` | `(name, description, items, onSelect(item), menuTitle?)` |
+| `FormCommand` | `(name, description, fields, onSubmit(data), formTitle?)` |
+| `TableCommand` | `(name, description, columns, data, { title?, onSelect? })` |
+| `ProgressCommand` | `(name, description, task(progress), progressTitle?)`. Call `progress(value, label?)` from your async task. |
+| `WizardCommand` | `(name, description, steps, { title?, onComplete? })`, for multi-step forms and menus |
+| `ConfirmCommand` | `(name, description, message, onConfirm, { title?, onCancel? })` |
+| `FileSelectorCommand` | `(name, description, directory, onSelect(path), filter?)` |
+
+#### Wizard steps
+
+```ts
+new WizardCommand('setup', 'Initial setup wizard', [
+    { title: 'Workspace', type: 'menu', dataKey: 'source', items: [
+        { id: 'new', label: 'Create new workspace', value: 'new' },
+        { id: 'demo', label: 'Use demo data', value: 'demo' }
+    ] },
+    { title: 'Details', type: 'form', dataKey: 'details', fields: [
+        new TextInput('name', 'Name', '', { required: true })
+    ] }
+], { onComplete: (data) => console.log(data) });
+```
+
+Steps are `'form'`, `'menu'` or `'custom'`. A custom step's `onShow({ next, back, data })` decides when to move on.
+
+### Writing your own TUI command
+
+Extend `TUICommand` and implement `execute(args, terminal, context)`. Create the TUI with `this.createTUI(context)`, so it picks up the CLI's theme and screen settings.
+
+```ts
+import { TUICommand, Table, type HybridContext, type TerminalController } from 'emir';
+
+class ListTasksTUI extends TUICommand {
+    constructor() {
+        super('list', 'List all tasks');
+    }
+
+    async execute(args: string[], terminal: TerminalController, context?: HybridContext) {
+        const tasks = context?.state.get('tasks') ?? [];
+        const tui = this.createTUI(context);
+        const table = new Table('tasks', [
+            { key: 'id', header: 'ID', width: 4 },
+            { key: 'title', header: 'Title', width: 30 }
+        ], tasks, { selectable: true });
+        table.setOnSelect(() => tui.stop());
+        tui.setRootComponent(table);
+        await tui.run();
+    }
+}
+
+cli.addHybridCommand(listCommand, new ListTasksTUI());
+```
+
+---
+Source: https://emir.pulsarsoftwares.com/docs/hybrid.html
+
+
+## Runtime core
+
+A lower-level runtime for larger apps: task scheduling and animation, an event bus, a reactive state store, advanced input handling and diagnostics.
+
+> **Note:** The `TUI` class is enough for most apps. Reach for `RuntimeCore` when you need scheduled work, cross-component events or centralized state. The runtime uses its own `RuntimeFocusManager`, separate from the `FocusManager` that `TUI` uses.
+
+### Starting the runtime
+
+```ts
+import { RuntimeCore } from 'emir';
+
+const runtime = new RuntimeCore({
+    enableDiagnostics: true,
+    enableMetrics: true,
+    targetFPS: 60
+});
+
+await runtime.initialize();
+await runtime.start();
+
+runtime.registerComponent(myComponent);
+await runtime.handleInput(inputEvent);
+```
+
+| Config | Meaning |
+| --- | --- |
+| `enableDiagnostics` | Turn on the diagnostics system |
+| `enableMetrics` | Collect performance metrics |
+| `enableLogging` | Verbose logging |
+| `targetFPS` | Target frame rate (default 60) |
+| `maxHistorySize` | Event history size |
+| `maxQueueSize` | Maximum event queue size |
+
+### Scheduler
+
+Five priority levels, one-off and repeating tasks, property animations with easing, and throttling.
+
+```ts
+import { TaskPriority, EasingFunction } from 'emir';
+
+runtime.scheduler.scheduleTask(() => refresh(), TaskPriority.High, 1000);        // once, after 1 s
+runtime.scheduler.scheduleRepeatingTask(() => poll(), 5000, 10, TaskPriority.Normal); // every 5 s, 10 times
+
+runtime.scheduler.animate(
+    bar, 'progress', 0, 100, 2000, EasingFunction.EaseOut,
+    (value) => bar.setProgress(value),
+    () => console.error('done')
+);
+
+const throttled = runtime.scheduler.throttle(() => redraw(), 60);
+```
+
+Easing functions: `Linear`, `EaseIn`, `EaseOut`, `EaseInOut`, `EaseInQuad`, `EaseOutQuad`, `EaseInCubic`, `EaseOutCubic`, `Bounce` and `Elastic`.
+
+### Event bus
+
+Typed events with priorities, filters, middleware and a history for debugging.
+
+```ts
+import { EventType, EventPriority } from 'emir';
+
+runtime.eventBus.subscribe(EventType.ComponentStateChanged, (event) => {
+    console.error('changed', event.data);
+}, { priority: EventPriority.High, filter: (event) => event.source === myComponent });
+
+await runtime.eventBus.emit(EventType.UserAction, { action: 'save' }, myComponent);
+
+runtime.eventBus.use((event, next) => {
+    console.error('event', event.type);
+    next();
+});
+```
+
+### State store
+
+Path-based reactive state with selective subscriptions, batching and snapshots you can restore.
+
+```ts
+runtime.stateStore.subscribe(['user', 'profile'], (state) => renderProfile(state));
+
+await runtime.stateStore.set(['user', 'name'], 'Ada');
+await runtime.stateStore.merge(['settings'], { theme: 'dark', fontSize: 14 });
+
+await runtime.stateStore.batch(async () => {
+    await runtime.stateStore.set(['loading'], true);
+    await runtime.stateStore.delete(['errors']);
+    await runtime.stateStore.push(['history'], action);
+});
+
+const snapshot = runtime.stateStore.createSnapshot('Before save');
+await runtime.stateStore.restoreSnapshot(snapshot);
+```
+
+Mutation types (`MutationType`): set, update, delete, merge, push, pop, shift, unshift and splice.
+
+### Enhanced input
+
+`EnhancedInputManager` adds keymaps, input modes and macro recording on top of the basic parser.
+
+```ts
+const vim = {
+    name: 'vim',
+    bindings: new Map([
+        ['h', { command: 'move-left' }],
+        ['j', { command: 'move-down' }],
+        ['k', { command: 'move-up' }],
+        ['l', { command: 'move-right' }]
+    ])
+};
+runtime.inputManager.registerKeymap('vim', vim);
+runtime.inputManager.setActiveKeymap('vim');
+
+runtime.inputManager.startRecordingMacro('demo');
+// ... input happens ...
+runtime.inputManager.stopRecordingMacro();
+runtime.inputManager.playMacro('demo');
+```
+
+### Focus containers
+
+```ts
+import { FocusDirection } from 'emir';
+
+runtime.focusManager.createContainer('main-form', true, true);
+runtime.focusManager.addComponent(nameInput, 'main-form', 1);
+runtime.focusManager.focusComponent(nameInput);
+runtime.focusManager.moveFocus(FocusDirection.Up); // directional navigation in grids
+```
+
+### Diagnostics
+
+```ts
+import { DiagnosticCategory } from 'emir';
+
+runtime.diagnostics.error(DiagnosticCategory.Network, 'Failed to fetch data', apiComponent, err);
+runtime.diagnostics.warning(DiagnosticCategory.Performance, 'Slow render', 'renderer', { frameTime: 45 });
+
+runtime.diagnostics.configureErrorOverlay({ enabled: true, maxErrors: 10, showStackTrace: true });
+runtime.diagnostics.configurePerfCounter({ enabled: true, position: 'top-right', showFPS: true, showMemory: true });
+
+console.error(runtime.diagnostics.generateReport());
+```
+
+Run `bun examples/runtime-demo.ts` to see all of this together. The original design notes are in [`docs/RUNTIME_CORE.md`](https://github.com/berkormanli/emir/blob/main/docs/RUNTIME_CORE.md).
+
+---
+Source: https://emir.pulsarsoftwares.com/docs/runtime.html
+
+
+## Experimental components
+
+A wider set of widgets, exported from emir/experimental. They work today, but their names and options may change in any release.
+
+> **Warning:** experimental Pin an exact version of emir if you depend on these, and check the release notes when you upgrade. Everything on this page builds on the public API: each component extends `BaseComponent` and works with `TUI` and the layout containers. See [Project status](https://emir.pulsarsoftwares.com/docs/status.html#three-levels-of-api) for what the stability levels promise.
+
+```ts
+import { TabBar, StatusBar } from 'emir/experimental';
+
+const tabs = new TabBar('main-tabs', { x: 0, y: 0 }, { width: 80, height: 1 });
+tabs.addTab({ id: 'home', label: 'Home' });
+tabs.addTab({ id: 'logs', label: 'Logs' });
+
+const status = new StatusBar('status', { x: 0, y: 23 }, { width: 80, height: 1 });
+status.addItem({ id: 'state', text: 'Ready', position: 'left' });
+```
+
+Most of these components take `(id, position, size, options)`, unlike the core components. To see them all running, clone the repository and run `bun examples/component-library-demo.ts`.
+
+Some type names are aliased so they don't clash with root exports: `PaletteCommand` (the command palette's `Command`), `LogViewerEntry`, `EnhancedFormData`, `SchemaValidationRule`, `StackedAreaDataPoint`, `TabbedWindowTab`, `DashboardGridConfig`, `DraggableListItem` and `StatusBarProgressConfig`.
+
+### Navigation
+
+| Component | Highlights |
+| --- | --- |
+| `TabBar` | Horizontal or vertical, drag to reorder, icons, badges, close buttons, scrolling |
+| `Accordion` | Collapsible and nested sections, one or many open at once |
+| `Breadcrumb` | Collapsing overflow, dropdowns and custom separators |
+| `StatusBar` | Left, center and right sections, progress and clickable items |
+| `Sidebar` | Dockable, resizable and collapsible panels |
+
+### Forms
+
+| Component | Highlights |
+| --- | --- |
+| `EnhancedForm`, `SchemaValidator` | Schema-driven forms with conditional fields and real-time validation |
+| `DatePicker` | Calendar view, formats, week numbers and range selection |
+| `ColorPicker` | Hex, RGB and HSL, with palettes and a preview |
+| `RichTextEditor` | Word wrap, line numbers, undo and redo, search and replace |
+
+```ts
+const form = new EnhancedForm('form', position, size, {
+    fields: [
+        { type: 'text', name: 'name', label: 'Name', validation: [{ type: 'required', message: 'Required' }] },
+        { type: 'email', name: 'email', label: 'Email' }
+    ]
+});
+```
+
+### Productivity
+
+| Component | Highlights |
+| --- | --- |
+| `Tree` | Virtual scrolling, multi-select, lazy loading and drag and drop |
+| `CommandPalette` | Fuzzy search, shortcuts, history and recent commands |
+| `LogViewer` | Level filtering, search with highlighting, export and live updates |
+| `Toast`, `ToastManager` | Queued notifications of several types that dismiss themselves |
+
+### Charts
+
+| Component | Highlights |
+| --- | --- |
+| `GaugeChart` | Circular or linear, with thresholds and zones |
+| `Heatmap` | Custom color scales and interpolation |
+| `ScatterChart` | Several series, regression lines and zoom |
+| `StackedAreaChart` | Stacked or overlaid, live updates, zoom and pan |
+| `StreamingChart` | Buffered live data with auto-scrolling and statistics |
+
+### Composite
+
+| Component | Highlights |
+| --- | --- |
+| `SplitPane` | Resizable horizontal or vertical split |
+| `TabbedWindow` | A window with tabs of content |
+| `DashboardGrid` | A grid of widgets for dashboards |
+| `DraggableList` | Reorder items with the keyboard or mouse |
+
+### Theming, accessibility and i18n
+
+| Export | Highlights |
+| --- | --- |
+| `ThemeManagerV2` | Design tokens per component, responsive typography and spacing, palette detection |
+| `AccessibilityManager` | Focus outlines, a hint bar and audio cues |
+| `I18nSystem` | Translations, plural rules and text direction |
+| `AnimationSystem`, `AudioSystem` | Keyframe animations with easing, and terminal bell cues |
+| `ThemingUtils` | Helpers that tie the three together |
+
+`examples/theming-accessibility-demo.ts` shows them working together.
+
+More detail is in [`COMPONENT_LIBRARY.md`](https://github.com/berkormanli/emir/blob/main/COMPONENT_LIBRARY.md), and every export is listed in the [export index](https://emir.pulsarsoftwares.com/docs/api.html#export-index).
+
+---
+Source: https://emir.pulsarsoftwares.com/docs/extended.html
+
+
+## Examples
+
+Runnable demos in the repository. Clone it, run bun install, and start any of them from the repository root.
+
+```bash
+git clone https://github.com/berkormanli/emir.git
+cd emir
+bun install
+```
+
+### CLI parsing
+
+```bash
+bun example.ts --help
+```
+
+Commands, global options and generated help.
+
+### First TUI
+
+```bash
+bun examples/tui-basic.ts
+```
+
+- A custom `BaseComponent` inside a bordered `Box`
+- Terminal capability and platform detection
+- Live updates (a clock) with the `diff` renderer, so only changed cells are rewritten
+- Resize handling
+- Exit with q (an `onKey` shortcut), Esc or Ctrl+C. The terminal is restored and “Goodbye!” is printed.
+
+### Showcase
+
+```bash
+bun examples/showcase.ts
+```
+
+- A nested `Menu` with breadcrumb navigation on the left. Highlighting an entry swaps the panel on the right.
+- A `Form` with text, password, number, select and checkbox fields
+- A sortable, selectable `Table`
+- A `BarChart` and a live `Sparkline`
+- Determinate and indeterminate `ProgressBar`s
+- A modal `Dialog` on F2
+- Tab moves focus between the menu and the panel. The mouse works for clicks and the wheel.
+
+### Hybrid task manager
+
+```bash
+bun examples/hybrid-cli-example.ts --help
+bun examples/hybrid-cli-example.ts list --status pending
+bun examples/hybrid-cli-example.ts add "Write docs" --priority high
+bun examples/hybrid-cli-example.ts -i          # interactive menu of all commands
+bun examples/hybrid-cli-example.ts -i update   # one command, interactively
+```
+
+- Every command has a CLI version (arguments and options) and a TUI version (a table, a form, a nested menu, a confirmation, a progress bar and a wizard).
+- Tasks live in the CLI's shared state, so changes made in one command are visible in the next, in either mode.
+- `cli.confirm()` shows a dialog in interactive mode and a `(y/n)` prompt otherwise.
+- Without a terminal (piped output, CI), `-i` explains why and prints the regular help.
+
+The terminal on the [home page](https://emir.pulsarsoftwares.com/index.html) is a browser simulation of this example.
+
+### Custom component
+
+```bash
+bun examples/custom-component.ts
+```
+
+- A `Checklist` component written from scratch: rendering to size, keys, focus styling and a timer cleaned up on destroy
+- Two of them in a `Flex`, with Tab moving focus between the children
+- Explained step by step in [Custom components](https://emir.pulsarsoftwares.com/docs/custom-components.html), and covered by tests
+
+### Runtime and experimental modules
+
+```bash
+bun examples/runtime-demo.ts                 # RuntimeCore: scheduler, event bus, state store, diagnostics
+bun examples/rendering-layout-demo.ts        # RenderEngine, AdvancedContainer, virtualized views
+bun examples/component-library-demo.ts       # the emir/experimental components
+bun examples/theming-accessibility-demo.ts   # theming, accessibility and i18n (emir/experimental)
+```
+
+### Controls in every demo
+
+- Ctrl+C quits.
+- Esc goes back or closes, and quits when nothing else uses it.
+
+---
+Source: https://emir.pulsarsoftwares.com/docs/examples.html
+
+
+## Troubleshooting
+
+Answers to the problems people and coding agents run into most, with what emir does, why, and how to fix it.
+
+### The TUI fails to start in CI or a script
+
+```
+Error: TUI is not supported in this terminal environment: standard output is not a terminal (output is redirected or piped)
+```
+
+**Why:** a TUI needs a terminal on both standard input and standard output, and a `TERM` other than `dumb` or `unknown`. CI runners, pipes (`app | less`), redirects, cron, and most agent and editor sandboxes don't provide one, so `tui.start()` rejects with the reason. The possible reasons are:
+
+- `standard output is not a terminal (output is redirected or piped)`
+- `standard input is not a terminal (input is redirected or piped)`
+- `the TERM environment variable is not set` (not on Windows)
+- `the terminal type "dumb" does not support interactive mode`
+
+**Fix:** check first, and do something useful instead of crashing:
+
+```ts
+import { TerminalController } from 'emir';
+
+const terminal = new TerminalController();
+if (!terminal.isTUISupported()) {
+    console.error(`Interactive mode is unavailable: ${terminal.getUnsupportedReason()}`);
+    process.exit(1);
+}
+```
+
+- Build the tool with `HybridCLI`. Its commands work without a terminal, `-i` explains why it can't open and prints the help, and `cli.confirm()` and `cli.prompt()` return their defaults when there is nobody to ask.
+- To exercise a TUI in CI, run it inside a pseudo-terminal: `script -q /dev/null bun app.ts` on macOS, `script -qec "bun app.ts" /dev/null` on Linux, or a pty library in your test runner. Set `TERM=xterm-256color`.
+- Most component logic doesn't need a terminal at all. Test components directly, as shown in [Custom components](https://emir.pulsarsoftwares.com/docs/custom-components.html#8-test-it).
+
+### The terminal stays in raw mode after the app exits
+
+**Symptoms:** typed characters don't appear, Enter doesn't start a new line, or the cursor is gone.
+
+**Why:** emir restores the terminal (raw mode, alternate screen, cursor, mouse reporting) on `tui.stop()`, on normal exit, and on `SIGINT`, `SIGTERM`, uncaught exceptions and unhandled rejections. It can't run anything when the process is killed with `SIGKILL` (`kill -9`, or the out-of-memory killer), and it doesn't handle `SIGHUP`.
+
+**Fix:**
+
+- Repair the current shell with `reset` (or `stty sane`, typed blind, then Enter).
+- Stop apps with Ctrl+C, `tui.stop()` or `SIGTERM` rather than `kill -9`.
+- Change terminal modes only through `TUI` and `TerminalController`. Raw mode set by other code, such as `process.stdin.setRawMode(true)`, is not tracked and not restored.
+- If your app handles `SIGHUP` (for example when the terminal window closes), call `tui.stop()` in that handler.
+
+### Boxes draw as `+-|`, or wide characters break alignment
+
+**Why:** emir only draws Unicode box characters when the locale says UTF-8. It reads `LC_ALL`, then `LC_CTYPE`, then `LANG`. With no locale set it assumes UTF-8 only in iTerm and Apple Terminal. On Windows, Windows Terminal, VS Code, ConEmu and mintty get Unicode, and the legacy console gets ASCII. Minimal containers and SSH sessions often have no locale, so you see the ASCII fallback. That fallback is intended.
+
+**Fix:** set a UTF-8 locale, for example `export LANG=en_US.UTF-8`. Check what was detected with `new TerminalController().detectCapabilities().unicode`.
+
+**Misaligned text:** emir measures CJK characters, Hangul, full-width forms and the most common emoji as two columns. Some symbols and newer emoji (for example U+1F680 to U+1F6FF, transport and map symbols) are measured as one column while most terminals draw two, which pushes the rest of the line over. Keep such characters out of fixed-width columns and borders, and measure your own text with `AnsiUtils.visibleLength()`.
+
+### Colors are missing or wrong
+
+- `NO_COLOR` is set to a non-empty value, so emir emits no colors and uses reverse video for selection. Unset it.
+- `TERM` doesn't advertise colors. Use `TERM=xterm-256color`, and `COLORTERM=truecolor` where the terminal supports 24-bit color.
+- Force a level with `FORCE_COLOR=0` (none), `1` (16 colors), `2` (256) or `3` (true color).
+- Inside tmux or screen, the outer terminal's support doesn't pass through automatically. Set tmux's `default-terminal` to `tmux-256color`.
+
+### Mouse input does nothing
+
+- The mouse is off by default. Enable it with `new TUI(name, version, description, { mouse: true })`.
+- The terminal has to report mouse events. In tmux, run `set -g mouse on`. Some terminals need mouse reporting turned on in their settings.
+- A press goes to the topmost visible component under the pointer, using each component's `position` and `size`. If those don't match where the component is drawn, clicks land on the wrong one.
+- Mouse events arrive in `handleInput()` as `{ type: 'mouse' }`. Read them with `getMouseEvent(event)`, which also handles the shorthand form. Coordinates are 0-based cells.
+- Global mouse handling belongs in `tui.onMouse()`.
+
+### A component doesn't receive keyboard events
+
+Keys go to one component: the focused one. Work through these in order:
+
+1. **Is it focused?** Log `tui.getFocusedComponent()?.id`. Focus it with `tui.focus(id)`.
+2. **Is it focusable?** `focusable = false` and `visible = false` both take a component out of focus order.
+3. **Is it inside a container?** The TUI focuses top-level components only. A `Box`, `Flex` or `Grid` passes keys to the child whose `isFocused()` is true, so call `child.focus()` and `blur()` yourself. See [Use it in a layout](https://emir.pulsarsoftwares.com/docs/custom-components.html#7-use-it-in-a-layout).
+4. **Does a shortcut take it first?** `tui.onKey()` handlers run before the focused component. A shortcut on a plain letter fires even while someone types in a form. Return `false` from the handler to pass the key on.
+5. **Is it the right key name?** Arrows are `'up'`, `'down'`, `'left'` and `'right'`, and the space bar is `'space'`, not `' '`.
+
+The reverse problem, where Tab, Esc or shortcuts stop working, usually means a component's `handleInput()` returns `true` for every key. Return `false` for keys it doesn't use.
+
+### The screen flickers
+
+- The default `renderMode: 'full'` clears and redraws the whole screen every frame, which can flicker on frequent updates. Use `renderMode: 'diff'`, which writes only the cells that changed.
+- Don't call `console.log` or write to stdout while a TUI is running. It scrolls the screen and forces a full repaint. Print after `run()` resolves, or log to a file.
+- A very short `refreshInterval` renders more often than needed. 100 to 250 ms is plenty for clocks and progress.
+
+### Updates don't appear until a key is pressed
+
+**Why:** the TUI draws a frame after each input event. A change made from a timer or a network reply has no event to follow.
+
+**Fix:** after changing state, call `markDirty()` on the component, then `tui.requestRender()`. Or set `refreshInterval`, and the TUI redraws dirty components on that timer.
+
+### Lines wrap and the layout falls apart
+
+A component returned lines wider than its `size.width`, or more lines than its `size.height`. The terminal wraps long lines, which shifts everything below. Truncate and pad with `AnsiUtils.truncate()` and `AnsiUtils.padEnd()`, which ignore ANSI codes when they measure.
+
+### An import fails
+
+| Error | Cause | Fix |
+| --- | --- | --- |
+| `ERR_PACKAGE_PATH_NOT_EXPORTED` | A deep import such as `emir/dist/tui/tree.js`, or `require('emir')` | Import from `emir` or `emir/experimental` with `import` |
+| `does not provide an export named 'X'` | `X` is experimental, aliased or internal | Look it up in [`api.json`](https://emir.pulsarsoftwares.com/api.json) or the [export index](https://emir.pulsarsoftwares.com/docs/api.html#export-index) |
+| TypeScript: `Cannot find module 'emir/experimental'` | `moduleResolution` is `node` (node10), which ignores the `exports` map | Use `"moduleResolution": "bundler"`, `"node16"` or `"nodenext"` |
+| `Cannot use import statement outside a module` | Node treats your file as CommonJS | Add `"type": "module"` to `package.json`, or use `.mjs`/`.mts` |
+| A class from GitHub isn't exported | It's internal. Not everything in `src/` is API. | Use an exported alternative, or open an issue asking for it to be exported |
+
+### The process exits when the TUI closes
+
+With the default `exitProcess: true`, Ctrl+C and an unhandled Esc call `process.exit(0)`, so code after `await tui.run()` never runs. Pass `{ exitProcess: false }` and `run()` resolves instead.
+
+### Output printed during the TUI disappears
+
+The TUI draws on the alternate screen, which is thrown away on exit so your scrollback comes back intact. Anything printed while it runs goes with it. Collect results and print them after `run()` resolves. With `HybridCLI`, TUI command callbacks already run after the TUI closes. To keep the final frame on screen instead, pass `alternateScreen: false`.
+
+### Ctrl+Z does nothing
+
+Suspending to the shell is not available on Windows. Elsewhere, check that `suspendOnCtrlZ` is not `false` and that no `onKey('ctrl+z')` shortcut takes the key.
+
+### Reporting a problem
+
+When a terminal behaves unexpectedly, include what emir detected in the [issue](https://github.com/berkormanli/emir/issues):
+
+```ts
+import { TerminalController } from 'emir';
+
+const terminal = new TerminalController();
+console.log(JSON.stringify({
+    platform: terminal.getPlatformInfo(),
+    support: terminal.getSupportLevel(),
+    reason: terminal.getUnsupportedReason(),
+    capabilities: terminal.detectCapabilities(),
+    env: { TERM: process.env.TERM, COLORTERM: process.env.COLORTERM, LANG: process.env.LANG, TERM_PROGRAM: process.env.TERM_PROGRAM }
+}, null, 2));
+```
+
+Add the emir, Bun or Node version and the terminal you use.
+
+---
+Source: https://emir.pulsarsoftwares.com/docs/troubleshooting.html
+
+
+## API reference
+
+Every export, grouped by what it is for, with its stability. The tables at the end are generated from the sources, so they are always complete.
+
+### Stability levels
+
+| Level | Import from | Promise |
+| --- | --- | --- |
+| public | `emir` | Supported and documented. Pre-1.0, so a minor release can break it, with a note in the release notes. |
+| experimental | `emir/experimental` | Works, but can change in any release. |
+| internal | nowhere | Not importable. Deep imports are blocked by the package `exports` map. |
+
+The same information is available as data in [`api.json`](https://emir.pulsarsoftwares.com/api.json), which also ships in the package. For full signatures, read the type declarations in `dist/` or run `bun run docs:build` to generate TypeDoc output.
+
+### Public API by purpose
+
+Import any of these from `'emir'`. Types are exported alongside each class.
+
+#### CLI
+
+| Export | Kind | Purpose |
+| --- | --- | --- |
+| `CLI` | class | Program with commands, global options, help and version |
+| `Command` | class | A named command with options and an action |
+| `Option`, `CommandAction` | types | Option definition and action signature |
+
+#### TUI core
+
+| Export | Kind | Purpose |
+| --- | --- | --- |
+| `TUI` | class | Owns the terminal, routes input, renders frames |
+| `TUIOptions`, `RenderMode`, `RootComponentOptions` | types | Configuration |
+| `BaseComponent` | class | Base for every component |
+| `TerminalController` | class | Capability, platform and support detection |
+| `AnsiUtils` | class | ANSI escape helpers and visible-width measurement |
+| `ScreenBuffer` | class | Off-screen cell buffer used by the diff renderer |
+| `InputManager`, `parseInputSequence`, `getMouseEvent`, `normalizeKeyCombo`, `eventToKeyCombo` | class, functions | Input parsing |
+| `FocusManager`, `isFocusable` | class, function | Focus used by `TUI` |
+| `ThemeManager`, `LIGHT_THEME`, `DARK_THEME`, `HIGH_CONTRAST_THEME`, `MINIMAL_THEME`, `BORDER_CHARS` | class, constants | Themes |
+
+#### Components
+
+| Export | Purpose |
+| --- | --- |
+| `Menu` | Menus with nested submenus |
+| `Form`, `TextInput`, `NumberInput`, `PasswordInput`, `SelectField`, `CheckboxField`, `BaseFormField` | Forms and fields |
+| `Table` | Sortable, selectable tables |
+| `ProgressBar` | Progress bars and spinners |
+| `Box`, `Flex`, `Grid`, `LayoutUtils` | Layout |
+| `Window`, `Modal`, `Dialog`, `WindowManager`, `overlayLines` | Windows and dialogs |
+| `Chart`, `BarChart`, `LineChart`, `Sparkline` | Charts |
+
+#### Hybrid
+
+| Export | Purpose |
+| --- | --- |
+| `HybridCLI` | A `CLI` with an interactive mode and shared state |
+| `TUICommand` | Base class for a command's TUI version |
+| `MenuCommand`, `FormCommand`, `TableCommand`, `ProgressCommand`, `WizardCommand`, `ConfirmCommand`, `FileSelectorCommand` | Ready-made TUI commands |
+| `CLIMode`, `HybridCLIOptions`, `HybridContext`, `WizardStep` | Types |
+
+#### Runtime
+
+| Export | Purpose |
+| --- | --- |
+| `RuntimeCore` | Orchestrates the subsystems below |
+| `Scheduler`, `TaskPriority`, `EasingFunction` | Tasks and animations |
+| `EventBus`, `EventType`, `EventPriority` | Events |
+| `StateStore`, `MutationType` | Reactive state |
+| `RuntimeDiagnostics`, `DiagnosticSeverity`, `DiagnosticCategory` | Diagnostics |
+| `EnhancedInputManager` | Keymaps, modes and macros |
+| `RuntimeFocusManager`, `FocusDirection`, `FocusEventType`, `FocusPolicy` | Container-based focus |
+
+#### Rendering engine
+
+| Export | Purpose |
+| --- | --- |
+| `RenderEngine`, `RenderBuffer`, `FrameThrottler` | Custom render pipelines with dirty regions |
+| `AdvancedContainer` | Container with richer layout constraints |
+| `EnhancedWindowManager` | Window snapping and tiling |
+| `VirtualizedRenderer`, `VirtualizedList`, `VirtualizedTable`, `VirtualizedLog` | Views that render only the visible rows |
+
+### Experimental API by purpose
+
+Import these from `'emir/experimental'`. See [Experimental components](https://emir.pulsarsoftwares.com/docs/extended.html).
+
+| Group | Exports |
+| --- | --- |
+| Navigation | `TabBar`, `Accordion`, `Breadcrumb`, `StatusBar`, `Sidebar` |
+| Forms | `EnhancedForm`, `SchemaValidator`, `DatePicker`, `ColorPicker`, `RichTextEditor` |
+| Productivity | `Tree`, `CommandPalette`, `LogViewer`, `LogLevel`, `Toast`, `ToastManager`, `ToastType` |
+| Charts | `GaugeChart`, `Heatmap`, `ScatterChart`, `StackedAreaChart`, `StreamingChart` |
+| Composite | `SplitPane`, `TabbedWindow`, `DashboardGrid`, `DraggableList` |
+| Theming and accessibility | `ThemeManagerV2`, `AccessibilityManager`, `I18nSystem`, `AnimationSystem`, `AudioSystem`, `ThemingUtils` |
+
+### Export index
+
+Generated from `api.json`. Hover a name to see its kind.
+
+#### `emir` public
+
+198 exports. Supported API. Before 1.0, breaking changes are possible in minor releases and are listed in the release notes.
+
+| Module | Classes, functions, enums and constants | Types |
+| --- | --- | --- |
+| [`cli-tui/hybrid-cli.ts`](https://github.com/berkormanli/emir/blob/main/src/cli-tui/hybrid-cli.ts) | `HybridCLI` `TUICommand` | `CLIMode` `HybridCLIOptions` `HybridContext` |
+| [`cli-tui/tui-commands.ts`](https://github.com/berkormanli/emir/blob/main/src/cli-tui/tui-commands.ts) | `ConfirmCommand` `FileSelectorCommand` `FormCommand` `MenuCommand` `ProgressCommand` `TableCommand` `WizardCommand` | `WizardStep` |
+| [`cli.ts`](https://github.com/berkormanli/emir/blob/main/src/cli.ts) | `CLI` `Command` | `CommandAction` `Option` |
+| [`tui/advanced-container.ts`](https://github.com/berkormanli/emir/blob/main/src/tui/advanced-container.ts) | `AdvancedContainer` | `ChildLayoutProps` `ContainerAlignItems` `ContainerJustifyContent` `ContainerLayoutConstraints` `LayoutDirection` `WrapMode` |
+| [`tui/ansi-utils.ts`](https://github.com/berkormanli/emir/blob/main/src/tui/ansi-utils.ts) | `AnsiUtils` | – |
+| [`tui/bar-chart.ts`](https://github.com/berkormanli/emir/blob/main/src/tui/bar-chart.ts) | `BarChart` | `BarChartOptions` `BarOrientation` `BarStyle` |
+| [`tui/base-component.ts`](https://github.com/berkormanli/emir/blob/main/src/tui/base-component.ts) | `BaseComponent` | – |
+| [`tui/box.ts`](https://github.com/berkormanli/emir/blob/main/src/tui/box.ts) | `Box` | `BoxOptions` |
+| [`tui/chart.ts`](https://github.com/berkormanli/emir/blob/main/src/tui/chart.ts) | `Chart` | `AxisConfig` `ChartOptions` `DataPoint` |
+| [`tui/diagnostics.ts`](https://github.com/berkormanli/emir/blob/main/src/tui/diagnostics.ts) | `DiagnosticCategory` `DiagnosticSeverity` `RuntimeDiagnostics` | `Diagnostic` `MemorySnapshot` `PerformanceMetrics` |
+| [`tui/dialog.ts`](https://github.com/berkormanli/emir/blob/main/src/tui/dialog.ts) | `Dialog` | `DialogButton` `DialogButtons` `DialogOptions` `DialogResult` `DialogType` |
+| [`tui/enhanced-input-manager.ts`](https://github.com/berkormanli/emir/blob/main/src/tui/enhanced-input-manager.ts) | `EnhancedInputManager` | – |
+| [`tui/enhanced-window-manager.ts`](https://github.com/berkormanli/emir/blob/main/src/tui/enhanced-window-manager.ts) | `EnhancedWindowManager` | `SnapRegion` `SnapZones` `TilingLayout` |
+| [`tui/event-bus.ts`](https://github.com/berkormanli/emir/blob/main/src/tui/event-bus.ts) | `EventBus` `EventPriority` `EventType` | `Event` `EventListener` |
+| [`tui/flex.ts`](https://github.com/berkormanli/emir/blob/main/src/tui/flex.ts) | `Flex` | `FlexItem` `FlexOptions` |
+| [`tui/focus-manager.ts`](https://github.com/berkormanli/emir/blob/main/src/tui/focus-manager.ts) | `FocusManager` `isFocusable` | – |
+| [`tui/form.ts`](https://github.com/berkormanli/emir/blob/main/src/tui/form.ts) | `BaseFormField` `CheckboxField` `Form` `NumberInput` `PasswordInput` `SelectField` `TextInput` | `CheckboxFieldOptions` `FieldType` `FormData` `FormField` `FormOptions` `SelectFieldOptions` `SelectOption` `ValidationRule` |
+| [`tui/grid.ts`](https://github.com/berkormanli/emir/blob/main/src/tui/grid.ts) | `Grid` | `GridCell` `GridItem` `GridOptions` `GridTemplate` |
+| [`tui/input-manager.ts`](https://github.com/berkormanli/emir/blob/main/src/tui/input-manager.ts) | `eventToKeyCombo` `getMouseEvent` `InputManager` `normalizeKeyCombo` `parseInputSequence` | `InputListener` `InputTarget` `ParseResult` |
+| [`tui/input-types.ts`](https://github.com/berkormanli/emir/blob/main/src/tui/input-types.ts) | – | `InputContext` `InputMode` `KeyBinding` `Keymap` `Macro` `NormalizedInputEvent` |
+| [`tui/layout-utils.ts`](https://github.com/berkormanli/emir/blob/main/src/tui/layout-utils.ts) | `LayoutUtils` | `AlignItems` `Alignment` `FlexDirection` `FlexWrap` `JustifyContent` `LayoutConstraints` `Spacing` |
+| [`tui/line-chart.ts`](https://github.com/berkormanli/emir/blob/main/src/tui/line-chart.ts) | `LineChart` | `LineChartOptions` `LineInterpolation` `LineStyle` `PointMarker` |
+| [`tui/menu.ts`](https://github.com/berkormanli/emir/blob/main/src/tui/menu.ts) | `Menu` | `MenuItem` `MenuOptions` |
+| [`tui/modal.ts`](https://github.com/berkormanli/emir/blob/main/src/tui/modal.ts) | `Modal` | `ModalContainer` `ModalOptions` |
+| [`tui/progress-bar.ts`](https://github.com/berkormanli/emir/blob/main/src/tui/progress-bar.ts) | `ProgressBar` | `ProgressBarOptions` `ProgressBarStyle` |
+| [`tui/render-engine.ts`](https://github.com/berkormanli/emir/blob/main/src/tui/render-engine.ts) | `FrameThrottler` `RenderBuffer` `RenderEngine` | `DirtyRegion` |
+| [`tui/runtime-core.ts`](https://github.com/berkormanli/emir/blob/main/src/tui/runtime-core.ts) | `RuntimeCore` | `RuntimeCoreConfig` |
+| [`tui/runtime-focus-manager.ts`](https://github.com/berkormanli/emir/blob/main/src/tui/runtime-focus-manager.ts) | `FocusDirection` `FocusEventType` `FocusPolicy` `RuntimeFocusManager` | `FocusContainer` `FocusEvent` |
+| [`tui/scheduler.ts`](https://github.com/berkormanli/emir/blob/main/src/tui/scheduler.ts) | `EasingFunction` `Scheduler` `TaskPriority` | `Animation` `Task` |
+| [`tui/screen-buffer.ts`](https://github.com/berkormanli/emir/blob/main/src/tui/screen-buffer.ts) | `ScreenBuffer` | `Cell` `DiffStats` |
+| [`tui/sparkline.ts`](https://github.com/berkormanli/emir/blob/main/src/tui/sparkline.ts) | `Sparkline` | `SparklineOptions` `SparklineStyle` |
+| [`tui/state-store.ts`](https://github.com/berkormanli/emir/blob/main/src/tui/state-store.ts) | `MutationType` `StateStore` | `StateSubscription` |
+| [`tui/table.ts`](https://github.com/berkormanli/emir/blob/main/src/tui/table.ts) | `Table` | `SortDirection` `TableBorderStyle` `TableColumn` `TableOptions` |
+| [`tui/terminal-controller.ts`](https://github.com/berkormanli/emir/blob/main/src/tui/terminal-controller.ts) | `TerminalController` | `PlatformInfo` `SupportLevel` `TerminalKind` |
+| [`tui/theme.ts`](https://github.com/berkormanli/emir/blob/main/src/tui/theme.ts) | `BORDER_CHARS` `DARK_THEME` `HIGH_CONTRAST_THEME` `LIGHT_THEME` `MINIMAL_THEME` `ThemeManager` | `BorderChars` `BorderStyle` `ColorScheme` `Theme` `ThemeOverrides` `ThemeSpacing` `Typography` |
+| [`tui/tui.ts`](https://github.com/berkormanli/emir/blob/main/src/tui/tui.ts) | `TUI` | `RenderMode` `RootComponentOptions` `TUIOptions` |
+| [`tui/types.ts`](https://github.com/berkormanli/emir/blob/main/src/tui/types.ts) | – | `Component` `ComponentState` `InputEvent` `MouseAction` `MouseButton` `MouseEvent` `Position` `Size` `TerminalCapabilities` `TerminalSize` `TerminalState` `ValidationState` |
+| [`tui/virtualized-renderer.ts`](https://github.com/berkormanli/emir/blob/main/src/tui/virtualized-renderer.ts) | `VirtualizedList` `VirtualizedLog` `VirtualizedRenderer` `VirtualizedTable` | `ColumnDefinition` `LogEntry` `VirtualItem` `VirtualRendererOptions` |
+| [`tui/window-manager.ts`](https://github.com/berkormanli/emir/blob/main/src/tui/window-manager.ts) | `WindowManager` | `WindowManagerOptions` |
+| [`tui/window.ts`](https://github.com/berkormanli/emir/blob/main/src/tui/window.ts) | `overlayLines` `Window` | `WindowBounds` `WindowOptions` `WindowState` |
+
+#### `emir/experimental` experimental
+
+115 exports. Works today, but the API may change in any release, including patch releases.
+
+| Module | Classes, functions, enums and constants | Types |
+| --- | --- | --- |
+| [`tui/accessibility.ts`](https://github.com/berkormanli/emir/blob/main/src/tui/accessibility.ts) | `AccessibilityManager` | `AccessibilityConfig` `AudioCue` `AudioCueType` `FocusOutlineStyle` `FocusState` `HintBarPosition` `HintContent` |
+| [`tui/animation-system.ts`](https://github.com/berkormanli/emir/blob/main/src/tui/animation-system.ts) | `AnimationSystem` | `AnimationConfig` `AnimationEasing` `AnimationKeyframe` `AnimationState` `AnimationSystemConfig` `AnimationType` `TransformProperties` |
+| [`tui/audio-system.ts`](https://github.com/berkormanli/emir/blob/main/src/tui/audio-system.ts) | `AudioSystem` | `AudioChannel` `AudioSystemConfig` `SoundConfig` |
+| [`tui/components/charts/gauge-chart.ts`](https://github.com/berkormanli/emir/blob/main/src/tui/components/charts/gauge-chart.ts) | `GaugeChart` | `GaugeChartConfig` `GaugeZone` |
+| [`tui/components/charts/heatmap.ts`](https://github.com/berkormanli/emir/blob/main/src/tui/components/charts/heatmap.ts) | `Heatmap` | `ColorScale` `HeatmapConfig` `HeatmapDataPoint` |
+| [`tui/components/charts/scatter-chart.ts`](https://github.com/berkormanli/emir/blob/main/src/tui/components/charts/scatter-chart.ts) | `ScatterChart` | `RegressionLine` `ScatterChartConfig` `ScatterPoint` `ScatterSeries` |
+| [`tui/components/charts/stacked-area-chart.ts`](https://github.com/berkormanli/emir/blob/main/src/tui/components/charts/stacked-area-chart.ts) | `StackedAreaChart` | `Series` `StackedAreaChartConfig` `StackedAreaDataPoint` |
+| [`tui/components/charts/streaming-chart.ts`](https://github.com/berkormanli/emir/blob/main/src/tui/components/charts/streaming-chart.ts) | `StreamingChart` | `StreamConfig` `StreamDataPoint` `StreamStats` |
+| [`tui/components/composite/dashboard-grid.ts`](https://github.com/berkormanli/emir/blob/main/src/tui/components/composite/dashboard-grid.ts) | `DashboardGrid` | `DashboardGridConfig` `DashboardWidget` |
+| [`tui/components/composite/draggable-list.ts`](https://github.com/berkormanli/emir/blob/main/src/tui/components/composite/draggable-list.ts) | `DraggableList` | `DraggableListConfig` `DraggableListItem` |
+| [`tui/components/composite/split-pane.ts`](https://github.com/berkormanli/emir/blob/main/src/tui/components/composite/split-pane.ts) | `SplitPane` | `SplitPaneConfig` |
+| [`tui/components/composite/tabbed-window.ts`](https://github.com/berkormanli/emir/blob/main/src/tui/components/composite/tabbed-window.ts) | `TabbedWindow` | `TabbedWindowConfig` `TabbedWindowTab` |
+| [`tui/components/forms/color-picker.ts`](https://github.com/berkormanli/emir/blob/main/src/tui/components/forms/color-picker.ts) | `ColorPicker` | `ColorPickerConfig` `ColorValue` |
+| [`tui/components/forms/date-picker.ts`](https://github.com/berkormanli/emir/blob/main/src/tui/components/forms/date-picker.ts) | `DatePicker` | `DatePickerConfig` |
+| [`tui/components/forms/enhanced-form.ts`](https://github.com/berkormanli/emir/blob/main/src/tui/components/forms/enhanced-form.ts) | `EnhancedForm` | `EnhancedFormData` |
+| [`tui/components/forms/rich-text-editor.ts`](https://github.com/berkormanli/emir/blob/main/src/tui/components/forms/rich-text-editor.ts) | `RichTextEditor` | `RichTextConfig` `TextFormat` |
+| [`tui/components/forms/schema-validator.ts`](https://github.com/berkormanli/emir/blob/main/src/tui/components/forms/schema-validator.ts) | `SchemaValidator` | `FieldSchema` `FormSchema` `SchemaValidationRule` `ValidationResult` |
+| [`tui/components/navigation/accordion.ts`](https://github.com/berkormanli/emir/blob/main/src/tui/components/navigation/accordion.ts) | `Accordion` | `AccordionConfig` `AccordionItem` |
+| [`tui/components/navigation/breadcrumb.ts`](https://github.com/berkormanli/emir/blob/main/src/tui/components/navigation/breadcrumb.ts) | `Breadcrumb` | `BreadcrumbConfig` `BreadcrumbItem` |
+| [`tui/components/navigation/sidebar.ts`](https://github.com/berkormanli/emir/blob/main/src/tui/components/navigation/sidebar.ts) | `Sidebar` | `SidebarConfig` `SidebarItem` |
+| [`tui/components/navigation/status-bar.ts`](https://github.com/berkormanli/emir/blob/main/src/tui/components/navigation/status-bar.ts) | `StatusBar` | `StatusBarConfig` `StatusBarProgressConfig` `StatusItem` |
+| [`tui/components/navigation/tab-bar.ts`](https://github.com/berkormanli/emir/blob/main/src/tui/components/navigation/tab-bar.ts) | `TabBar` | `Tab` `TabBarConfig` |
+| [`tui/components/productivity/command-palette.ts`](https://github.com/berkormanli/emir/blob/main/src/tui/components/productivity/command-palette.ts) | `CommandPalette` | `CommandPaletteConfig` `PaletteCommand` |
+| [`tui/components/productivity/log-viewer.ts`](https://github.com/berkormanli/emir/blob/main/src/tui/components/productivity/log-viewer.ts) | `LogLevel` `LogViewer` | `LogViewerConfig` `LogViewerEntry` |
+| [`tui/components/productivity/toast.ts`](https://github.com/berkormanli/emir/blob/main/src/tui/components/productivity/toast.ts) | `Toast` `ToastManager` `ToastType` | `ToastConfig` `ToastMessage` |
+| [`tui/components/productivity/tree.ts`](https://github.com/berkormanli/emir/blob/main/src/tui/components/productivity/tree.ts) | `Tree` | `TreeConfig` `TreeNode` |
+| [`tui/i18n.ts`](https://github.com/berkormanli/emir/blob/main/src/tui/i18n.ts) | `I18nSystem` | `Locale` `LocaleConfig` `PluralCategory` `TextDirection` `TranslationMap` |
+| [`tui/theme-v2.ts`](https://github.com/berkormanli/emir/blob/main/src/tui/theme-v2.ts) | `ThemeManagerV2` | `ComponentTokens` `EnhancedTheme` `PaletteDetection` `ResponsiveSpacing` `ResponsiveTypography` `ThemeAnimationConfig` `ThemeChangeEvent` `ThemeV2BorderChars` `ThemeV2BorderStyle` `ThemeV2ColorScheme` |
+| [`tui/theming-accessibility.ts`](https://github.com/berkormanli/emir/blob/main/src/tui/theming-accessibility.ts) | `ThemingUtils` | – |
+
+#### Internal modules internal
+
+Source modules that no entry point exports from. Their code may be used internally, but nothing in them is part of the API.
+
+- `src/cli-tui/scaffolding.ts`
+- `src/testing/benchmark.ts`
+- `src/testing/pseudoterminal.ts`
+- `src/tui/components/number-input.ts`
+- `src/tui/components/text-input.ts`
+- `src/tui/progress.ts`
+- `src/tui/text-utils.ts`
+
+---
+Source: https://emir.pulsarsoftwares.com/docs/api.html
+
+
+## For AI agents
+
+emir publishes its documentation and API in forms a coding agent can read without crawling the site, and it is a good fit for tools that both agents and people run.
+
+### Start here
+
+| File | What it contains |
+| --- | --- |
+| [`/llms.txt`](https://emir.pulsarsoftwares.com/llms.txt) | Key facts, public and experimental boundaries, and one link per docs page, in the [llms.txt](https://llmstxt.org) format |
+| [`/llms-full.txt`](https://emir.pulsarsoftwares.com/llms-full.txt) | Every docs page in one Markdown file, in reading order |
+| `/docs/<page>.md` | Each page on its own, as Markdown (for example [`getting-started.md`](https://emir.pulsarsoftwares.com/docs/getting-started.md)) |
+| [`/api.json`](https://emir.pulsarsoftwares.com/api.json) | Every export of `emir` and `emir/experimental`: name, kind and source module, plus internal modules. Generated from the TypeScript sources and checked by the tests. |
+| [`/capabilities.json`](https://emir.pulsarsoftwares.com/capabilities.json) | What emir can do, which exports provide each capability, supported runtimes and known limitations |
+| [`AGENTS.md`](https://github.com/berkormanli/emir/blob/main/AGENTS.md) | How to use emir correctly and how to work on its repository |
+
+`api.json`, `capabilities.json` and `AGENTS.md` also ship inside the package, so an agent working in a project that depends on emir finds them in `node_modules/emir/` at the installed version.
+
+### Rules that prevent most mistakes
+
+1. **Check an import before writing it.** If a name isn't in `api.json`, it isn't importable, even if you saw the class on GitHub. Don't deep-import from `emir/dist`: the package blocks it.
+2. **Prefer `emir` over `emir/experimental`** when both could do the job, and say so to the user when you use an experimental export.
+3. **Assume there is no TTY.** Agent sandboxes and CI rarely have one, so `tui.start()` rejects there. Check `TerminalController.isTUISupported()`, use `HybridCLI` so the tool still works as a CLI, and test components directly instead of launching the TUI.
+4. **Pass `exitProcess: false`** when code must run after `await tui.run()`.
+5. **Match the constructor of each component.** They differ (`new Table(id, columns, rows, options)`, `new Sparkline(id, values, options, width)`, `new TabBar(id, position, size, config)`). Read the [component docs](https://emir.pulsarsoftwares.com/docs/components.html) or the `.d.ts` files rather than guessing.
+6. **In custom components**, render exactly your size and return `false` from `handleInput()` for keys you don't use. Copy the structure of [the tested example](https://emir.pulsarsoftwares.com/docs/custom-components.html).
+
+### Checking an export from code
+
+```ts
+import api from 'emir/api.json' with { type: 'json' };
+
+function importPathFor(name: string): string | null {
+    for (const entry of api.entryPoints) {
+        if (entry.exports.some((e) => e.name === name)) return entry.specifier;
+    }
+    return null; // not exported: internal or does not exist
+}
+```
+
+```bash
+# Or from a shell, against the installed version
+jq -r '.entryPoints[] | select(.exports[].name == "TabBar") | .specifier' node_modules/emir/api.json
+```
+
+### Building tools that agents and people share
+
+An agent drives a tool through arguments and printed output. A person often wants menus, forms and tables. A `HybridCLI` app gives both from one codebase:
+
+- **Agents run the CLI.** `deploy run --env staging --yes` parses like any CLI, prints plain output and exits with a status code. Without a TTY, `cli.confirm()` and `cli.prompt()` return their default values instead of waiting for input. `confirm()` defaults to `true`, so pass `false` for anything destructive and let automation opt in with a flag.
+- **People run `-i`.** The same commands open as forms, menus, tables and confirmations.
+- **Both see the same state.** Commands read and write one shared state map, so a person can pick up where an automated run left off.
+
+```ts
+import { HybridCLI, Command } from 'emir';
+
+const cli = new HybridCLI('deploy', '1.0.0', 'Deploy services');
+
+const run = new Command('run', 'Deploy to an environment', async (args, options) => {
+    // Without a terminal, confirm() returns its default: false here, so automation must pass --yes
+    if (!options.yes && !(await cli.confirm(`Deploy to ${options.env}?`, 'Deploy', false))) return;
+    await deploy(options.env);
+    console.log(`Deployed to ${options.env}`);
+});
+run.addOption({ long: 'env', description: 'Target environment', hasValue: true, defaultValue: 'staging' });
+run.addOption({ short: 'y', long: 'yes', description: 'Skip the confirmation' });
+
+cli.addCommand(run);
+await cli.parseAsync(process.argv.slice(2));
+```
+
+See [Hybrid CLI/TUI apps](https://emir.pulsarsoftwares.com/docs/hybrid.html) for modes, shared state and the ready-made interactive commands.
+
+---
+Source: https://emir.pulsarsoftwares.com/docs/agents.html
+
+
+## Development
+
+Work on emir itself: run the tests, type-check, build the package and edit this site.
+
+### Setup
+
+```bash
+git clone https://github.com/berkormanli/emir.git
+cd emir
+bun install
+```
+
+### Scripts
+
+| Command | What it does |
+| --- | --- |
+| `bun run test` | Vitest: unit, integration and performance tests |
+| `bun run test:watch` | Vitest in watch mode |
+| `bun run test:e2e` | End-to-end tests that drive the CLI and TUI in a pseudo-terminal |
+| `bun run test:ci` | Unit and end-to-end tests together |
+| `bun run bench` | Rendering performance tests in `tests/perf` |
+| `bun run typecheck` | Type-check the library and the examples |
+| `bun run build` | Build `dist/index.js`, `dist/experimental.js`, their shared chunk and the type declarations |
+| `bun run api:surface` | Regenerate `api.json` from the entry points. Run it after changing any export. |
+| `bun run api:check` | Fail if `api.json` is out of date. The test suite checks this too. |
+| `bun run site:build` | Build the playground bundle and every page of this site |
+| `bun run docs:build` | Generate TypeDoc API documentation |
+
+### Repository layout
+
+| Path | Contents |
+| --- | --- |
+| `src/index.ts`, `src/experimental.ts` | The two entry points, `emir` and `emir/experimental` |
+| `src/cli.ts` | `CLI` and `Command` |
+| `src/tui/` | The TUI, its components, input, rendering and runtime core |
+| `src/tui/components/` | The experimental component library |
+| `src/cli-tui/` | `HybridCLI`, TUI commands and scaffolding |
+| `src/testing/` | Pseudo-terminal and benchmark helpers for tests |
+| `tests/` | CLI, TUI, hybrid, end-to-end, performance and benchmark tests |
+| `examples/` | Runnable demos |
+| `site/` | This website |
+| `api.json` | Generated list of every export and its stability. Don't edit it by hand. |
+| `capabilities.json` | Hand-written capability summary. The tests check every export it names. |
+| `AGENTS.md` | Instructions for AI coding agents |
+
+### Changing the public API
+
+1. Export the name from `src/index.ts` (public) or `src/experimental.ts` (experimental). Don't export the same name from both unless you are promoting it.
+2. Run `bun run api:surface` and commit `api.json`.
+3. If it adds a capability, name it in `capabilities.json`.
+4. Document it in `site/_src/docs/` and run `bun run site:build`.
+
+`tests/api-surface.test.ts` fails when `api.json` is stale, when a runtime export is missing from it, when an experimental name shadows a public one, or when `capabilities.json` names something that isn't exported at the level it claims.
+
+### Testing TUIs
+
+`tui.sendInput(data)` feeds raw input to a running TUI, so tests can press keys without a real terminal. The end-to-end suite uses the pseudo-terminal helper in `src/testing/pseudoterminal.ts` to run whole programs and inspect what they draw.
+
+### Editing this site
+
+The site is plain static HTML in `site/`, with no framework and no dependencies. Pages are built from fragments in `site/_src/`:
+
+```bash
+bun run site:build          # playground bundle, then every page
+node site/build.mjs         # pages only, without Bun
+bunx serve site             # or any static file server
+```
+
+- `site/_src/index.html` is the landing page.
+- `site/_src/docs/*.html` are the docs pages. The first line of each holds its title and summary. The sidebar order is the `NAV` list in `site/build.mjs`.
+- Write code samples as `<pre data-lang="ts">` (or `bash` or `text`), escaping `<` as `&lt;`. The build highlights them and adds copy buttons.
+- Prefer pulling samples from real files: `<pre data-lang="ts" data-include="examples/custom-component.ts#render"></pre>` inserts the code between `// #region render` and `// #endregion render`, with imports of `../src/index` rewritten to `'emir'`.
+- The build also writes a Markdown copy of each page (`docs/*.md`), `llms.txt` and `llms-full.txt`, and copies `api.json` and `capabilities.json` into the site.
+- The playground (`site/_src/playground/`) bundles the real library for the browser into `assets/playground.js`.
+- The generated `site/index.html` and `site/docs/` are committed, so the folder can be served as it is by GitHub Pages or any static host.
+
+### Contributing
+
+Bug reports and pull requests are welcome on [GitHub](https://github.com/berkormanli/emir). Run `bun run test` and `bun run typecheck` before you open a pull request, and add an example or test for new components.
+
+---
+Source: https://emir.pulsarsoftwares.com/docs/development.html

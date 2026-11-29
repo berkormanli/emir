@@ -1,20 +1,25 @@
 {
   "name": "emir",
   "version": "0.0.1",
-  "description": "A small, lightweight CLI building library written for Bun, with Bun.",
+  "description": "Build command-line tools and full-screen terminal apps in TypeScript, for Bun and Node 18+. A CLI parser and a TUI component library that share one programming model.",
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
   "type": "module",
   "files": [
-    "dist"
+    "dist",
+    "api.json",
+    "capabilities.json",
+    "AGENTS.md"
   ],
   "scripts": {
-    "build": "bun build --target=node ./src/index.ts --outfile=dist/index.js && bun run build:declaration",
+    "build": "rimraf dist && bun build --target=node --splitting --outdir=dist ./src/index.ts ./src/experimental.ts && bun run build:declaration",
     "build:declaration": "tsc --emitDeclarationOnly --project tsconfig.types.json",
     "postbuild": "rimraf tsconfig.types.tsbuildinfo",
     "test": "vitest run",
     "test:watch": "vitest",
-    "typecheck": "tsc --noEmit -p tsconfig.json && tsc -p tsconfig.examples.json",
+    "typecheck": "tsc --noEmit -p tsconfig.json && tsc -p tsconfig.examples.json && tsc -p tsconfig.site.json",
+    "api:surface": "bun scripts/api-surface.ts",
+    "api:check": "bun scripts/api-surface.ts --check",
     "bench": "vitest run tests/perf",
     "test:unit": "vitest run tests/**/*.test.ts",
     "test:e2e": "bun scripts/run-e2e-tests.ts",
@@ -24,7 +29,9 @@
     "docs:build": "typedoc && bun run docs:generate-examples",
     "docs:generate-examples": "bun scripts/generate-examples.ts",
     "docs:serve": "bun --watch src/index.ts",
-    "docs:dev": "bun run docs:build && npx http-server docs -p 8080"
+    "docs:dev": "bun run docs:build && npx http-server docs -p 8080",
+    "site:build": "bun run site:playground && bun site/build.mjs",
+    "site:playground": "bun build --target=browser --minify site/_src/playground/playground.ts --outfile=site/assets/playground.js"
   },
   "devDependencies": {
     "@types/bun": "latest",
@@ -40,7 +47,14 @@
     ".": {
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js"
-    }
+    },
+    "./experimental": {
+      "types": "./dist/experimental.d.ts",
+      "import": "./dist/experimental.js"
+    },
+    "./api.json": "./api.json",
+    "./capabilities.json": "./capabilities.json",
+    "./package.json": "./package.json"
   },
   "keywords": [
     "cli",
@@ -48,6 +62,23 @@
     "terminal",
     "bun",
     "command-line",
-    "interactive"
-  ]
+    "interactive",
+    "cli-parser",
+    "terminal-ui",
+    "typescript",
+    "hybrid"
+  ],
+  "engines": {
+    "node": ">=18",
+    "bun": ">=1.0"
+  },
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/berkormanli/emir.git"
+  },
+  "homepage": "https://emir.pulsarsoftwares.com",
+  "bugs": {
+    "url": "https://github.com/berkormanli/emir/issues"
+  }
 }

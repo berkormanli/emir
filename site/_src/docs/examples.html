@@ -54,12 +54,22 @@ bun examples/hybrid-cli-example.ts -i update   # one command, interactively
 </ul>
 <p>The terminal on the <a href="../index.html">home page</a> is a browser simulation of this example.</p>
 
-<h2>Runtime and extended modules</h2>
+<h2>Custom component</h2>
+<pre data-lang="bash">
+bun examples/custom-component.ts
+</pre>
+<ul>
+    <li>A <code>Checklist</code> component written from scratch: rendering to size, keys, focus styling and a timer cleaned up on destroy</li>
+    <li>Two of them in a <code>Flex</code>, with <kbd>Tab</kbd> moving focus between the children</li>
+    <li>Explained step by step in <a href="custom-components.html">Custom components</a>, and covered by tests</li>
+</ul>
+
+<h2>Runtime and experimental modules</h2>
 <pre data-lang="bash">
 bun examples/runtime-demo.ts                 # RuntimeCore: scheduler, event bus, state store, diagnostics
 bun examples/rendering-layout-demo.ts        # RenderEngine, AdvancedContainer, virtualized views
-bun examples/component-library-demo.ts       # components from src/tui/components
-bun examples/theming-accessibility-demo.ts   # theming, accessibility and i18n
+bun examples/component-library-demo.ts       # the emir/experimental components
+bun examples/theming-accessibility-demo.ts   # theming, accessibility and i18n (emir/experimental)
 </pre>
 
 <h2>Controls in every demo</h2>

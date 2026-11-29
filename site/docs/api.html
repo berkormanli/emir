@@ -3,24 +3,27 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>API overview · emir docs</title>
-<meta name="description" content="Everything exported from the package root, grouped by what it is for. Types are exported alongside each class.">
+<title>API reference · emir docs</title>
+<meta name="description" content="Every export, grouped by what it is for, with its stability. The tables at the end are generated from the sources, so they are always complete.">
 <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
+<link rel="alternate" type="text/plain" href="../llms.txt" title="Documentation index for language models">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;700&family=Schibsted+Grotesk:wght@400;500;600;700;800&display=swap">
 <link rel="stylesheet" href="../assets/site.css">
+<link rel="alternate" type="text/markdown" href="api.md" title="This page as Markdown">
 </head>
 <body>
 <a class="skip-link" href="#main">Skip to content</a>
 <header class="topbar topbar--docs">
     <div class="topbar__inner">
         <a class="brand" href="../index.html" aria-label="emir home"><span class="brand__prompt">$</span>emir<span class="brand__cursor" aria-hidden="true"></span></a>
-        <span class="topbar__version">v0.0.1</span>
+        <a class="topbar__version" href="../docs/status.html" title="Early development: see Project status">v0.0.1 <span>early</span></a>
         <nav class="topnav" aria-label="Site">
             <a href="../docs/index.html" aria-current="page">Docs</a>
-            <a href="../docs/components.html">Components</a>
-            <a href="../docs/examples.html">Examples</a>
+            <a href="../playground.html">Playground</a>
+            <a href="../docs/components.html" class="topnav__extra">Components</a>
+            <a href="../docs/examples.html" class="topnav__extra">Examples</a>
             <a href="https://github.com/berkormanli/emir">GitHub</a>
         </nav>
         <button class="menu-toggle" type="button" aria-expanded="false" aria-controls="sidebar" data-menu-toggle>Contents</button>
@@ -29,18 +32,30 @@
 <div class="docs">
     <nav class="sidebar" id="sidebar" aria-label="Documentation">
         <h2>Start here</h2>
-        <ul><li><a href="index.html">Introduction</a></li><li><a href="getting-started.html">Getting started</a></li></ul>
+        <ul><li><a href="index.html">Introduction</a></li><li><a href="getting-started.html">Getting started</a></li><li><a href="status.html">Project status</a></li></ul>
         <h2>Guides</h2>
-        <ul><li><a href="cli.html">Commands and options</a></li><li><a href="tui.html">The TUI class</a></li><li><a href="components.html">Components</a></li><li><a href="input.html">Keys, mouse and focus</a></li><li><a href="rendering.html">Rendering</a></li><li><a href="themes.html">Themes and terminals</a></li><li><a href="hybrid.html">Hybrid CLI/TUI apps</a></li></ul>
+        <ul><li><a href="cli.html">Commands and options</a></li><li><a href="tui.html">The TUI class</a></li><li><a href="components.html">Components</a></li><li><a href="custom-components.html">Custom components</a></li><li><a href="input.html">Keys, mouse and focus</a></li><li><a href="rendering.html">Rendering</a></li><li><a href="themes.html">Themes and terminals</a></li><li><a href="hybrid.html">Hybrid CLI/TUI apps</a></li></ul>
         <h2>Going further</h2>
-        <ul><li><a href="runtime.html">Runtime core</a></li><li><a href="extended.html">Extended components</a></li><li><a href="examples.html">Examples</a></li><li><a href="api.html" aria-current="page">API overview</a></li><li><a href="development.html">Development</a></li></ul>
+        <ul><li><a href="runtime.html">Runtime core</a></li><li><a href="extended.html">Experimental components</a></li><li><a href="examples.html">Examples</a></li><li><a href="troubleshooting.html">Troubleshooting</a></li><li><a href="api.html" aria-current="page">API reference</a></li><li><a href="agents.html">For AI agents</a></li><li><a href="development.html">Development</a></li></ul>
     </nav>
     <main class="article" id="main">
-        <h1>API overview</h1>
-        <p class="lede">Everything exported from the package root, grouped by what it is for. Types are exported alongside each class.</p>
-<p>Import any of these from <code>'emir'</code>. For full signatures, read the type declarations in <code>dist/</code> or run <code>bun run docs:build</code> to generate TypeDoc output.</p>
+        <h1>API reference</h1>
+        <p class="lede">Every export, grouped by what it is for, with its stability. The tables at the end are generated from the sources, so they are always complete.</p>
+<h2 id="stability-levels">Stability levels<a class="anchor" href="#stability-levels" aria-label="Link to this section">#</a></h2>
+<div class="table-wrap"><table>
+    <thead><tr><th>Level</th><th>Import from</th><th>Promise</th></tr></thead>
+    <tbody>
+        <tr><td><span class="badge badge--public">public</span></td><td><code>emir</code></td><td>Supported and documented. Pre-1.0, so a minor release can break it, with a note in the release notes.</td></tr>
+        <tr><td><span class="badge badge--experimental">experimental</span></td><td><code>emir/experimental</code></td><td>Works, but can change in any release.</td></tr>
+        <tr><td><span class="badge badge--internal">internal</span></td><td>nowhere</td><td>Not importable. Deep imports are blocked by the package <code>exports</code> map.</td></tr>
+    </tbody>
+</table></div>
+<p>The same information is available as data in <a href="../api.json"><code>api.json</code></a>, which also ships in the package. For full signatures, read the type declarations in <code>dist/</code> or run <code>bun run docs:build</code> to generate TypeDoc output.</p>
 
-<h2 id="cli">CLI<a class="anchor" href="#cli" aria-label="Link to this section">#</a></h2>
+<h2 id="public-api-by-purpose">Public API by purpose<a class="anchor" href="#public-api-by-purpose" aria-label="Link to this section">#</a></h2>
+<p>Import any of these from <code>'emir'</code>. Types are exported alongside each class.</p>
+
+<h3 id="cli">CLI<a class="anchor" href="#cli" aria-label="Link to this section">#</a></h3>
 <div class="table-wrap"><table>
     <thead><tr><th>Export</th><th>Kind</th><th>Purpose</th></tr></thead>
     <tbody>
@@ -50,7 +65,7 @@
     </tbody>
 </table></div>
 
-<h2 id="tui-core">TUI core<a class="anchor" href="#tui-core" aria-label="Link to this section">#</a></h2>
+<h3 id="tui-core">TUI core<a class="anchor" href="#tui-core" aria-label="Link to this section">#</a></h3>
 <div class="table-wrap"><table>
     <thead><tr><th>Export</th><th>Kind</th><th>Purpose</th></tr></thead>
     <tbody>
@@ -66,7 +81,7 @@
     </tbody>
 </table></div>
 
-<h2 id="components">Components<a class="anchor" href="#components" aria-label="Link to this section">#</a></h2>
+<h3 id="components">Components<a class="anchor" href="#components" aria-label="Link to this section">#</a></h3>
 <div class="table-wrap"><table>
     <thead><tr><th>Export</th><th>Purpose</th></tr></thead>
     <tbody>
@@ -80,7 +95,7 @@
     </tbody>
 </table></div>
 
-<h2 id="hybrid">Hybrid<a class="anchor" href="#hybrid" aria-label="Link to this section">#</a></h2>
+<h3 id="hybrid">Hybrid<a class="anchor" href="#hybrid" aria-label="Link to this section">#</a></h3>
 <div class="table-wrap"><table>
     <thead><tr><th>Export</th><th>Purpose</th></tr></thead>
     <tbody>
@@ -91,7 +106,7 @@
     </tbody>
 </table></div>
 
-<h2 id="runtime">Runtime<a class="anchor" href="#runtime" aria-label="Link to this section">#</a></h2>
+<h3 id="runtime">Runtime<a class="anchor" href="#runtime" aria-label="Link to this section">#</a></h3>
 <div class="table-wrap"><table>
     <thead><tr><th>Export</th><th>Purpose</th></tr></thead>
     <tbody>
@@ -105,7 +120,7 @@
     </tbody>
 </table></div>
 
-<h2 id="rendering-engine">Rendering engine<a class="anchor" href="#rendering-engine" aria-label="Link to this section">#</a></h2>
+<h3 id="rendering-engine">Rendering engine<a class="anchor" href="#rendering-engine" aria-label="Link to this section">#</a></h3>
 <div class="table-wrap"><table>
     <thead><tr><th>Export</th><th>Purpose</th></tr></thead>
     <tbody>
@@ -115,15 +130,118 @@
         <tr><td><code>VirtualizedRenderer</code>, <code>VirtualizedList</code>, <code>VirtualizedTable</code>, <code>VirtualizedLog</code></td><td>Views that render only the visible rows</td></tr>
     </tbody>
 </table></div>
+
+<h2 id="experimental-api-by-purpose">Experimental API by purpose<a class="anchor" href="#experimental-api-by-purpose" aria-label="Link to this section">#</a></h2>
+<p>Import these from <code>'emir/experimental'</code>. See <a href="extended.html">Experimental components</a>.</p>
+<div class="table-wrap"><table>
+    <thead><tr><th>Group</th><th>Exports</th></tr></thead>
+    <tbody>
+        <tr><td>Navigation</td><td><code>TabBar</code>, <code>Accordion</code>, <code>Breadcrumb</code>, <code>StatusBar</code>, <code>Sidebar</code></td></tr>
+        <tr><td>Forms</td><td><code>EnhancedForm</code>, <code>SchemaValidator</code>, <code>DatePicker</code>, <code>ColorPicker</code>, <code>RichTextEditor</code></td></tr>
+        <tr><td>Productivity</td><td><code>Tree</code>, <code>CommandPalette</code>, <code>LogViewer</code>, <code>LogLevel</code>, <code>Toast</code>, <code>ToastManager</code>, <code>ToastType</code></td></tr>
+        <tr><td>Charts</td><td><code>GaugeChart</code>, <code>Heatmap</code>, <code>ScatterChart</code>, <code>StackedAreaChart</code>, <code>StreamingChart</code></td></tr>
+        <tr><td>Composite</td><td><code>SplitPane</code>, <code>TabbedWindow</code>, <code>DashboardGrid</code>, <code>DraggableList</code></td></tr>
+        <tr><td>Theming and accessibility</td><td><code>ThemeManagerV2</code>, <code>AccessibilityManager</code>, <code>I18nSystem</code>, <code>AnimationSystem</code>, <code>AudioSystem</code>, <code>ThemingUtils</code></td></tr>
+    </tbody>
+</table></div>
+
+<h2 id="export-index">Export index<a class="anchor" href="#export-index" aria-label="Link to this section">#</a></h2>
+<p>Generated from <code>api.json</code>. Hover a name to see its kind.</p>
+<h3 id="index-emir"><code>emir</code> <span class="badge badge--public">public</span><a class="anchor" href="#index-emir" aria-label="Link to this section">#</a></h3>
+<p>198 exports. Supported API. Before 1.0, breaking changes are possible in minor releases and are listed in the release notes.</p>
+<div class="table-wrap"><table class="api-index">
+    <thead><tr><th>Module</th><th>Classes, functions, enums and constants</th><th>Types</th></tr></thead>
+    <tbody>
+        <tr><td><a href="https://github.com/berkormanli/emir/blob/main/src/cli-tui/hybrid-cli.ts"><code>cli-tui/hybrid-cli.ts</code></a></td><td><code title="class">HybridCLI</code> <code title="class">TUICommand</code></td><td><code title="type">CLIMode</code> <code title="interface">HybridCLIOptions</code> <code title="interface">HybridContext</code></td></tr>
+        <tr><td><a href="https://github.com/berkormanli/emir/blob/main/src/cli-tui/tui-commands.ts"><code>cli-tui/tui-commands.ts</code></a></td><td><code title="class">ConfirmCommand</code> <code title="class">FileSelectorCommand</code> <code title="class">FormCommand</code> <code title="class">MenuCommand</code> <code title="class">ProgressCommand</code> <code title="class">TableCommand</code> <code title="class">WizardCommand</code></td><td><code title="interface">WizardStep</code></td></tr>
+        <tr><td><a href="https://github.com/berkormanli/emir/blob/main/src/cli.ts"><code>cli.ts</code></a></td><td><code title="class">CLI</code> <code title="class">Command</code></td><td><code title="type">CommandAction</code> <code title="interface">Option</code></td></tr>
+        <tr><td><a href="https://github.com/berkormanli/emir/blob/main/src/tui/advanced-container.ts"><code>tui/advanced-container.ts</code></a></td><td><code title="class">AdvancedContainer</code></td><td><code title="interface">ChildLayoutProps</code> <code title="type, alias of AlignItems">ContainerAlignItems</code> <code title="type, alias of JustifyContent">ContainerJustifyContent</code> <code title="interface, alias of LayoutConstraints">ContainerLayoutConstraints</code> <code title="type">LayoutDirection</code> <code title="type">WrapMode</code></td></tr>
+        <tr><td><a href="https://github.com/berkormanli/emir/blob/main/src/tui/ansi-utils.ts"><code>tui/ansi-utils.ts</code></a></td><td><code title="class">AnsiUtils</code></td><td>&ndash;</td></tr>
+        <tr><td><a href="https://github.com/berkormanli/emir/blob/main/src/tui/bar-chart.ts"><code>tui/bar-chart.ts</code></a></td><td><code title="class">BarChart</code></td><td><code title="interface">BarChartOptions</code> <code title="type">BarOrientation</code> <code title="type">BarStyle</code></td></tr>
+        <tr><td><a href="https://github.com/berkormanli/emir/blob/main/src/tui/base-component.ts"><code>tui/base-component.ts</code></a></td><td><code title="class">BaseComponent</code></td><td>&ndash;</td></tr>
+        <tr><td><a href="https://github.com/berkormanli/emir/blob/main/src/tui/box.ts"><code>tui/box.ts</code></a></td><td><code title="class">Box</code></td><td><code title="interface">BoxOptions</code></td></tr>
+        <tr><td><a href="https://github.com/berkormanli/emir/blob/main/src/tui/chart.ts"><code>tui/chart.ts</code></a></td><td><code title="class">Chart</code></td><td><code title="interface">AxisConfig</code> <code title="interface">ChartOptions</code> <code title="interface">DataPoint</code></td></tr>
+        <tr><td><a href="https://github.com/berkormanli/emir/blob/main/src/tui/diagnostics.ts"><code>tui/diagnostics.ts</code></a></td><td><code title="enum">DiagnosticCategory</code> <code title="enum">DiagnosticSeverity</code> <code title="class">RuntimeDiagnostics</code></td><td><code title="interface">Diagnostic</code> <code title="interface">MemorySnapshot</code> <code title="interface">PerformanceMetrics</code></td></tr>
+        <tr><td><a href="https://github.com/berkormanli/emir/blob/main/src/tui/dialog.ts"><code>tui/dialog.ts</code></a></td><td><code title="class">Dialog</code></td><td><code title="interface">DialogButton</code> <code title="type">DialogButtons</code> <code title="interface">DialogOptions</code> <code title="interface">DialogResult</code> <code title="type">DialogType</code></td></tr>
+        <tr><td><a href="https://github.com/berkormanli/emir/blob/main/src/tui/enhanced-input-manager.ts"><code>tui/enhanced-input-manager.ts</code></a></td><td><code title="class">EnhancedInputManager</code></td><td>&ndash;</td></tr>
+        <tr><td><a href="https://github.com/berkormanli/emir/blob/main/src/tui/enhanced-window-manager.ts"><code>tui/enhanced-window-manager.ts</code></a></td><td><code title="class">EnhancedWindowManager</code></td><td><code title="type">SnapRegion</code> <code title="interface">SnapZones</code> <code title="interface">TilingLayout</code></td></tr>
+        <tr><td><a href="https://github.com/berkormanli/emir/blob/main/src/tui/event-bus.ts"><code>tui/event-bus.ts</code></a></td><td><code title="class">EventBus</code> <code title="enum">EventPriority</code> <code title="enum">EventType</code></td><td><code title="interface">Event</code> <code title="interface">EventListener</code></td></tr>
+        <tr><td><a href="https://github.com/berkormanli/emir/blob/main/src/tui/flex.ts"><code>tui/flex.ts</code></a></td><td><code title="class">Flex</code></td><td><code title="interface">FlexItem</code> <code title="interface">FlexOptions</code></td></tr>
+        <tr><td><a href="https://github.com/berkormanli/emir/blob/main/src/tui/focus-manager.ts"><code>tui/focus-manager.ts</code></a></td><td><code title="class">FocusManager</code> <code title="function">isFocusable</code></td><td>&ndash;</td></tr>
+        <tr><td><a href="https://github.com/berkormanli/emir/blob/main/src/tui/form.ts"><code>tui/form.ts</code></a></td><td><code title="class">BaseFormField</code> <code title="class">CheckboxField</code> <code title="class">Form</code> <code title="class">NumberInput</code> <code title="class">PasswordInput</code> <code title="class">SelectField</code> <code title="class">TextInput</code></td><td><code title="interface">CheckboxFieldOptions</code> <code title="type">FieldType</code> <code title="type">FormData</code> <code title="interface">FormField</code> <code title="interface">FormOptions</code> <code title="interface">SelectFieldOptions</code> <code title="interface">SelectOption</code> <code title="interface">ValidationRule</code></td></tr>
+        <tr><td><a href="https://github.com/berkormanli/emir/blob/main/src/tui/grid.ts"><code>tui/grid.ts</code></a></td><td><code title="class">Grid</code></td><td><code title="interface">GridCell</code> <code title="interface">GridItem</code> <code title="interface">GridOptions</code> <code title="type">GridTemplate</code></td></tr>
+        <tr><td><a href="https://github.com/berkormanli/emir/blob/main/src/tui/input-manager.ts"><code>tui/input-manager.ts</code></a></td><td><code title="function">eventToKeyCombo</code> <code title="function">getMouseEvent</code> <code title="class">InputManager</code> <code title="function">normalizeKeyCombo</code> <code title="function">parseInputSequence</code></td><td><code title="type">InputListener</code> <code title="interface">InputTarget</code> <code title="interface">ParseResult</code></td></tr>
+        <tr><td><a href="https://github.com/berkormanli/emir/blob/main/src/tui/input-types.ts"><code>tui/input-types.ts</code></a></td><td>&ndash;</td><td><code title="interface">InputContext</code> <code title="interface">InputMode</code> <code title="interface">KeyBinding</code> <code title="interface">Keymap</code> <code title="interface">Macro</code> <code title="interface">NormalizedInputEvent</code></td></tr>
+        <tr><td><a href="https://github.com/berkormanli/emir/blob/main/src/tui/layout-utils.ts"><code>tui/layout-utils.ts</code></a></td><td><code title="class">LayoutUtils</code></td><td><code title="type">AlignItems</code> <code title="type">Alignment</code> <code title="type">FlexDirection</code> <code title="type">FlexWrap</code> <code title="type">JustifyContent</code> <code title="interface">LayoutConstraints</code> <code title="interface">Spacing</code></td></tr>
+        <tr><td><a href="https://github.com/berkormanli/emir/blob/main/src/tui/line-chart.ts"><code>tui/line-chart.ts</code></a></td><td><code title="class">LineChart</code></td><td><code title="interface">LineChartOptions</code> <code title="type">LineInterpolation</code> <code title="type">LineStyle</code> <code title="type">PointMarker</code></td></tr>
+        <tr><td><a href="https://github.com/berkormanli/emir/blob/main/src/tui/menu.ts"><code>tui/menu.ts</code></a></td><td><code title="class">Menu</code></td><td><code title="interface">MenuItem</code> <code title="interface">MenuOptions</code></td></tr>
+        <tr><td><a href="https://github.com/berkormanli/emir/blob/main/src/tui/modal.ts"><code>tui/modal.ts</code></a></td><td><code title="class">Modal</code></td><td><code title="interface">ModalContainer</code> <code title="interface">ModalOptions</code></td></tr>
+        <tr><td><a href="https://github.com/berkormanli/emir/blob/main/src/tui/progress-bar.ts"><code>tui/progress-bar.ts</code></a></td><td><code title="class">ProgressBar</code></td><td><code title="interface">ProgressBarOptions</code> <code title="type">ProgressBarStyle</code></td></tr>
+        <tr><td><a href="https://github.com/berkormanli/emir/blob/main/src/tui/render-engine.ts"><code>tui/render-engine.ts</code></a></td><td><code title="class">FrameThrottler</code> <code title="class">RenderBuffer</code> <code title="class">RenderEngine</code></td><td><code title="interface">DirtyRegion</code></td></tr>
+        <tr><td><a href="https://github.com/berkormanli/emir/blob/main/src/tui/runtime-core.ts"><code>tui/runtime-core.ts</code></a></td><td><code title="class">RuntimeCore</code></td><td><code title="interface">RuntimeCoreConfig</code></td></tr>
+        <tr><td><a href="https://github.com/berkormanli/emir/blob/main/src/tui/runtime-focus-manager.ts"><code>tui/runtime-focus-manager.ts</code></a></td><td><code title="enum">FocusDirection</code> <code title="enum">FocusEventType</code> <code title="enum">FocusPolicy</code> <code title="class, alias of FocusManager">RuntimeFocusManager</code></td><td><code title="interface">FocusContainer</code> <code title="interface">FocusEvent</code></td></tr>
+        <tr><td><a href="https://github.com/berkormanli/emir/blob/main/src/tui/scheduler.ts"><code>tui/scheduler.ts</code></a></td><td><code title="enum">EasingFunction</code> <code title="class">Scheduler</code> <code title="enum">TaskPriority</code></td><td><code title="interface">Animation</code> <code title="interface">Task</code></td></tr>
+        <tr><td><a href="https://github.com/berkormanli/emir/blob/main/src/tui/screen-buffer.ts"><code>tui/screen-buffer.ts</code></a></td><td><code title="class">ScreenBuffer</code></td><td><code title="interface">Cell</code> <code title="interface">DiffStats</code></td></tr>
+        <tr><td><a href="https://github.com/berkormanli/emir/blob/main/src/tui/sparkline.ts"><code>tui/sparkline.ts</code></a></td><td><code title="class">Sparkline</code></td><td><code title="interface">SparklineOptions</code> <code title="type">SparklineStyle</code></td></tr>
+        <tr><td><a href="https://github.com/berkormanli/emir/blob/main/src/tui/state-store.ts"><code>tui/state-store.ts</code></a></td><td><code title="enum">MutationType</code> <code title="class">StateStore</code></td><td><code title="interface">StateSubscription</code></td></tr>
+        <tr><td><a href="https://github.com/berkormanli/emir/blob/main/src/tui/table.ts"><code>tui/table.ts</code></a></td><td><code title="class">Table</code></td><td><code title="type">SortDirection</code> <code title="type">TableBorderStyle</code> <code title="interface">TableColumn</code> <code title="interface">TableOptions</code></td></tr>
+        <tr><td><a href="https://github.com/berkormanli/emir/blob/main/src/tui/terminal-controller.ts"><code>tui/terminal-controller.ts</code></a></td><td><code title="class">TerminalController</code></td><td><code title="interface">PlatformInfo</code> <code title="type">SupportLevel</code> <code title="type">TerminalKind</code></td></tr>
+        <tr><td><a href="https://github.com/berkormanli/emir/blob/main/src/tui/theme.ts"><code>tui/theme.ts</code></a></td><td><code title="const">BORDER_CHARS</code> <code title="const">DARK_THEME</code> <code title="const">HIGH_CONTRAST_THEME</code> <code title="const">LIGHT_THEME</code> <code title="const">MINIMAL_THEME</code> <code title="class">ThemeManager</code></td><td><code title="interface">BorderChars</code> <code title="interface">BorderStyle</code> <code title="interface">ColorScheme</code> <code title="interface">Theme</code> <code title="interface">ThemeOverrides</code> <code title="interface, alias of Spacing">ThemeSpacing</code> <code title="interface">Typography</code></td></tr>
+        <tr><td><a href="https://github.com/berkormanli/emir/blob/main/src/tui/tui.ts"><code>tui/tui.ts</code></a></td><td><code title="class">TUI</code></td><td><code title="type">RenderMode</code> <code title="interface">RootComponentOptions</code> <code title="interface">TUIOptions</code></td></tr>
+        <tr><td><a href="https://github.com/berkormanli/emir/blob/main/src/tui/types.ts"><code>tui/types.ts</code></a></td><td>&ndash;</td><td><code title="interface">Component</code> <code title="interface">ComponentState</code> <code title="interface">InputEvent</code> <code title="type">MouseAction</code> <code title="type">MouseButton</code> <code title="interface">MouseEvent</code> <code title="interface">Position</code> <code title="interface">Size</code> <code title="interface">TerminalCapabilities</code> <code title="interface">TerminalSize</code> <code title="interface">TerminalState</code> <code title="interface">ValidationState</code></td></tr>
+        <tr><td><a href="https://github.com/berkormanli/emir/blob/main/src/tui/virtualized-renderer.ts"><code>tui/virtualized-renderer.ts</code></a></td><td><code title="class">VirtualizedList</code> <code title="class">VirtualizedLog</code> <code title="class">VirtualizedRenderer</code> <code title="class">VirtualizedTable</code></td><td><code title="interface">ColumnDefinition</code> <code title="interface">LogEntry</code> <code title="interface">VirtualItem</code> <code title="interface">VirtualRendererOptions</code></td></tr>
+        <tr><td><a href="https://github.com/berkormanli/emir/blob/main/src/tui/window-manager.ts"><code>tui/window-manager.ts</code></a></td><td><code title="class">WindowManager</code></td><td><code title="interface">WindowManagerOptions</code></td></tr>
+        <tr><td><a href="https://github.com/berkormanli/emir/blob/main/src/tui/window.ts"><code>tui/window.ts</code></a></td><td><code title="function">overlayLines</code> <code title="class">Window</code></td><td><code title="interface">WindowBounds</code> <code title="interface">WindowOptions</code> <code title="type">WindowState</code></td></tr>
+    </tbody>
+</table></div>
+<h3 id="index-emir-experimental"><code>emir/experimental</code> <span class="badge badge--experimental">experimental</span><a class="anchor" href="#index-emir-experimental" aria-label="Link to this section">#</a></h3>
+<p>115 exports. Works today, but the API may change in any release, including patch releases.</p>
+<div class="table-wrap"><table class="api-index">
+    <thead><tr><th>Module</th><th>Classes, functions, enums and constants</th><th>Types</th></tr></thead>
+    <tbody>
+        <tr><td><a href="https://github.com/berkormanli/emir/blob/main/src/tui/accessibility.ts"><code>tui/accessibility.ts</code></a></td><td><code title="class">AccessibilityManager</code></td><td><code title="interface">AccessibilityConfig</code> <code title="interface">AudioCue</code> <code title="type">AudioCueType</code> <code title="type">FocusOutlineStyle</code> <code title="interface">FocusState</code> <code title="type">HintBarPosition</code> <code title="interface">HintContent</code></td></tr>
+        <tr><td><a href="https://github.com/berkormanli/emir/blob/main/src/tui/animation-system.ts"><code>tui/animation-system.ts</code></a></td><td><code title="class">AnimationSystem</code></td><td><code title="interface">AnimationConfig</code> <code title="type, alias of EasingFunction">AnimationEasing</code> <code title="interface">AnimationKeyframe</code> <code title="interface">AnimationState</code> <code title="interface">AnimationSystemConfig</code> <code title="type">AnimationType</code> <code title="interface">TransformProperties</code></td></tr>
+        <tr><td><a href="https://github.com/berkormanli/emir/blob/main/src/tui/audio-system.ts"><code>tui/audio-system.ts</code></a></td><td><code title="class">AudioSystem</code></td><td><code title="interface">AudioChannel</code> <code title="interface">AudioSystemConfig</code> <code title="interface">SoundConfig</code></td></tr>
+        <tr><td><a href="https://github.com/berkormanli/emir/blob/main/src/tui/components/charts/gauge-chart.ts"><code>tui/components/charts/gauge-chart.ts</code></a></td><td><code title="class">GaugeChart</code></td><td><code title="interface">GaugeChartConfig</code> <code title="interface">GaugeZone</code></td></tr>
+        <tr><td><a href="https://github.com/berkormanli/emir/blob/main/src/tui/components/charts/heatmap.ts"><code>tui/components/charts/heatmap.ts</code></a></td><td><code title="class">Heatmap</code></td><td><code title="interface">ColorScale</code> <code title="interface">HeatmapConfig</code> <code title="interface">HeatmapDataPoint</code></td></tr>
+        <tr><td><a href="https://github.com/berkormanli/emir/blob/main/src/tui/components/charts/scatter-chart.ts"><code>tui/components/charts/scatter-chart.ts</code></a></td><td><code title="class">ScatterChart</code></td><td><code title="interface">RegressionLine</code> <code title="interface">ScatterChartConfig</code> <code title="interface">ScatterPoint</code> <code title="interface">ScatterSeries</code></td></tr>
+        <tr><td><a href="https://github.com/berkormanli/emir/blob/main/src/tui/components/charts/stacked-area-chart.ts"><code>tui/components/charts/stacked-area-chart.ts</code></a></td><td><code title="class">StackedAreaChart</code></td><td><code title="interface">Series</code> <code title="interface">StackedAreaChartConfig</code> <code title="interface, alias of DataPoint">StackedAreaDataPoint</code></td></tr>
+        <tr><td><a href="https://github.com/berkormanli/emir/blob/main/src/tui/components/charts/streaming-chart.ts"><code>tui/components/charts/streaming-chart.ts</code></a></td><td><code title="class">StreamingChart</code></td><td><code title="interface">StreamConfig</code> <code title="interface">StreamDataPoint</code> <code title="interface">StreamStats</code></td></tr>
+        <tr><td><a href="https://github.com/berkormanli/emir/blob/main/src/tui/components/composite/dashboard-grid.ts"><code>tui/components/composite/dashboard-grid.ts</code></a></td><td><code title="class">DashboardGrid</code></td><td><code title="interface, alias of GridConfig">DashboardGridConfig</code> <code title="interface">DashboardWidget</code></td></tr>
+        <tr><td><a href="https://github.com/berkormanli/emir/blob/main/src/tui/components/composite/draggable-list.ts"><code>tui/components/composite/draggable-list.ts</code></a></td><td><code title="class">DraggableList</code></td><td><code title="interface">DraggableListConfig</code> <code title="interface, alias of ListItem">DraggableListItem</code></td></tr>
+        <tr><td><a href="https://github.com/berkormanli/emir/blob/main/src/tui/components/composite/split-pane.ts"><code>tui/components/composite/split-pane.ts</code></a></td><td><code title="class">SplitPane</code></td><td><code title="interface">SplitPaneConfig</code></td></tr>
+        <tr><td><a href="https://github.com/berkormanli/emir/blob/main/src/tui/components/composite/tabbed-window.ts"><code>tui/components/composite/tabbed-window.ts</code></a></td><td><code title="class">TabbedWindow</code></td><td><code title="interface">TabbedWindowConfig</code> <code title="interface, alias of Tab">TabbedWindowTab</code></td></tr>
+        <tr><td><a href="https://github.com/berkormanli/emir/blob/main/src/tui/components/forms/color-picker.ts"><code>tui/components/forms/color-picker.ts</code></a></td><td><code title="class">ColorPicker</code></td><td><code title="interface">ColorPickerConfig</code> <code title="interface">ColorValue</code></td></tr>
+        <tr><td><a href="https://github.com/berkormanli/emir/blob/main/src/tui/components/forms/date-picker.ts"><code>tui/components/forms/date-picker.ts</code></a></td><td><code title="class">DatePicker</code></td><td><code title="interface">DatePickerConfig</code></td></tr>
+        <tr><td><a href="https://github.com/berkormanli/emir/blob/main/src/tui/components/forms/enhanced-form.ts"><code>tui/components/forms/enhanced-form.ts</code></a></td><td><code title="class">EnhancedForm</code></td><td><code title="interface, alias of FormData">EnhancedFormData</code></td></tr>
+        <tr><td><a href="https://github.com/berkormanli/emir/blob/main/src/tui/components/forms/rich-text-editor.ts"><code>tui/components/forms/rich-text-editor.ts</code></a></td><td><code title="class">RichTextEditor</code></td><td><code title="interface">RichTextConfig</code> <code title="interface">TextFormat</code></td></tr>
+        <tr><td><a href="https://github.com/berkormanli/emir/blob/main/src/tui/components/forms/schema-validator.ts"><code>tui/components/forms/schema-validator.ts</code></a></td><td><code title="class">SchemaValidator</code></td><td><code title="interface">FieldSchema</code> <code title="interface">FormSchema</code> <code title="interface, alias of ValidationRule">SchemaValidationRule</code> <code title="interface">ValidationResult</code></td></tr>
+        <tr><td><a href="https://github.com/berkormanli/emir/blob/main/src/tui/components/navigation/accordion.ts"><code>tui/components/navigation/accordion.ts</code></a></td><td><code title="class">Accordion</code></td><td><code title="interface">AccordionConfig</code> <code title="interface">AccordionItem</code></td></tr>
+        <tr><td><a href="https://github.com/berkormanli/emir/blob/main/src/tui/components/navigation/breadcrumb.ts"><code>tui/components/navigation/breadcrumb.ts</code></a></td><td><code title="class">Breadcrumb</code></td><td><code title="interface">BreadcrumbConfig</code> <code title="interface">BreadcrumbItem</code></td></tr>
+        <tr><td><a href="https://github.com/berkormanli/emir/blob/main/src/tui/components/navigation/sidebar.ts"><code>tui/components/navigation/sidebar.ts</code></a></td><td><code title="class">Sidebar</code></td><td><code title="interface">SidebarConfig</code> <code title="interface">SidebarItem</code></td></tr>
+        <tr><td><a href="https://github.com/berkormanli/emir/blob/main/src/tui/components/navigation/status-bar.ts"><code>tui/components/navigation/status-bar.ts</code></a></td><td><code title="class">StatusBar</code></td><td><code title="interface">StatusBarConfig</code> <code title="interface, alias of ProgressBarConfig">StatusBarProgressConfig</code> <code title="interface">StatusItem</code></td></tr>
+        <tr><td><a href="https://github.com/berkormanli/emir/blob/main/src/tui/components/navigation/tab-bar.ts"><code>tui/components/navigation/tab-bar.ts</code></a></td><td><code title="class">TabBar</code></td><td><code title="interface">Tab</code> <code title="interface">TabBarConfig</code></td></tr>
+        <tr><td><a href="https://github.com/berkormanli/emir/blob/main/src/tui/components/productivity/command-palette.ts"><code>tui/components/productivity/command-palette.ts</code></a></td><td><code title="class">CommandPalette</code></td><td><code title="interface">CommandPaletteConfig</code> <code title="interface, alias of Command">PaletteCommand</code></td></tr>
+        <tr><td><a href="https://github.com/berkormanli/emir/blob/main/src/tui/components/productivity/log-viewer.ts"><code>tui/components/productivity/log-viewer.ts</code></a></td><td><code title="enum">LogLevel</code> <code title="class">LogViewer</code></td><td><code title="interface">LogViewerConfig</code> <code title="interface, alias of LogEntry">LogViewerEntry</code></td></tr>
+        <tr><td><a href="https://github.com/berkormanli/emir/blob/main/src/tui/components/productivity/toast.ts"><code>tui/components/productivity/toast.ts</code></a></td><td><code title="class">Toast</code> <code title="class">ToastManager</code> <code title="enum">ToastType</code></td><td><code title="interface">ToastConfig</code> <code title="interface">ToastMessage</code></td></tr>
+        <tr><td><a href="https://github.com/berkormanli/emir/blob/main/src/tui/components/productivity/tree.ts"><code>tui/components/productivity/tree.ts</code></a></td><td><code title="class">Tree</code></td><td><code title="interface">TreeConfig</code> <code title="interface">TreeNode</code></td></tr>
+        <tr><td><a href="https://github.com/berkormanli/emir/blob/main/src/tui/i18n.ts"><code>tui/i18n.ts</code></a></td><td><code title="class">I18nSystem</code></td><td><code title="type">Locale</code> <code title="interface">LocaleConfig</code> <code title="type">PluralCategory</code> <code title="type">TextDirection</code> <code title="interface">TranslationMap</code></td></tr>
+        <tr><td><a href="https://github.com/berkormanli/emir/blob/main/src/tui/theme-v2.ts"><code>tui/theme-v2.ts</code></a></td><td><code title="class">ThemeManagerV2</code></td><td><code title="interface">ComponentTokens</code> <code title="interface">EnhancedTheme</code> <code title="interface">PaletteDetection</code> <code title="interface">ResponsiveSpacing</code> <code title="interface">ResponsiveTypography</code> <code title="interface, alias of AnimationConfig">ThemeAnimationConfig</code> <code title="interface">ThemeChangeEvent</code> <code title="interface, alias of BorderChars">ThemeV2BorderChars</code> <code title="interface, alias of BorderStyle">ThemeV2BorderStyle</code> <code title="interface, alias of ColorScheme">ThemeV2ColorScheme</code></td></tr>
+        <tr><td><a href="https://github.com/berkormanli/emir/blob/main/src/tui/theming-accessibility.ts"><code>tui/theming-accessibility.ts</code></a></td><td><code title="const">ThemingUtils</code></td><td>&ndash;</td></tr>
+    </tbody>
+</table></div>
+<h3 id="index-internal">Internal modules <span class="badge badge--internal">internal</span><a class="anchor" href="#index-internal" aria-label="Link to this section">#</a></h3>
+<p>Source modules that no entry point exports from. Their code may be used internally, but nothing in them is part of the API.</p>
+<ul><li><code>src/cli-tui/scaffolding.ts</code></li><li><code>src/testing/benchmark.ts</code></li><li><code>src/testing/pseudoterminal.ts</code></li><li><code>src/tui/components/number-input.ts</code></li><li><code>src/tui/components/text-input.ts</code></li><li><code>src/tui/progress.ts</code></li><li><code>src/tui/text-utils.ts</code></li></ul>
         <nav class="pager" aria-label="Previous and next page">
-            <a href="examples.html"><small>Previous</small>Examples</a>
-            <a class="pager__next" href="development.html"><small>Next</small>Development</a>
+            <a href="troubleshooting.html"><small>Previous</small>Troubleshooting</a>
+            <a class="pager__next" href="agents.html"><small>Next</small>For AI agents</a>
         </nav>
-        <p class="edit"><a href="https://github.com/berkormanli/emir/edit/main/site/_src/docs/api.html">Edit this page on GitHub</a></p>
+        <p class="edit"><a href="https://github.com/berkormanli/emir/edit/main/site/_src/docs/api.html">Edit this page on GitHub</a> · <a href="api.md">View as Markdown</a></p>
     </main>
     <aside class="toc" aria-label="On this page">
         <h2>On this page</h2>
-        <ul><li><a href="#cli">CLI</a></li><li><a href="#tui-core">TUI core</a></li><li><a href="#components">Components</a></li><li><a href="#hybrid">Hybrid</a></li><li><a href="#runtime">Runtime</a></li><li><a href="#rendering-engine">Rendering engine</a></li></ul>
+        <ul><li><a href="#stability-levels">Stability levels</a></li><li><a href="#public-api-by-purpose">Public API by purpose</a></li><li><a href="#experimental-api-by-purpose">Experimental API by purpose</a></li><li><a href="#export-index">Export index</a></li></ul>
     </aside>
 </div>
 <footer class="footer">
@@ -131,7 +249,9 @@
         <span>emir is MIT licensed. Built for Bun, runs on Node 18+.</span>
         <nav aria-label="Footer">
             <a href="../docs/index.html">Docs</a>
-            <a href="../docs/getting-started.html">Getting started</a>
+            <a href="../docs/status.html">Status</a>
+            <a href="../docs/troubleshooting.html">Troubleshooting</a>
+            <a href="../llms.txt">llms.txt</a>
             <a href="https://github.com/berkormanli/emir">Source</a>
             <a href="https://github.com/berkormanli/emir/issues">Issues</a>
             <a href="https://github.com/berkormanli/emir/blob/main/LICENSE">License</a>

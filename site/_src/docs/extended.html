@@ -1,9 +1,9 @@
-<!-- title: Extended components | lede: A wider set of widgets lives in src/tui/components/. They work in the repository today and are not yet re-exported from the published package. -->
+<!-- title: Experimental components | lede: A wider set of widgets, exported from emir/experimental. They work today, but their names and options may change in any release. -->
 
-<div class="callout callout--warn"><p>These classes aren't part of the package root yet, and the published package only ships <code>dist/</code>. To try them, work from a clone of the repository and import from <code>src/tui/components</code>, or run <code>bun examples/component-library-demo.ts</code>.</p></div>
+<div class="callout callout--warn"><p><span class="badge badge--experimental">experimental</span> Pin an exact version of emir if you depend on these, and check the release notes when you upgrade. Everything on this page builds on the public API: each component extends <code>BaseComponent</code> and works with <code>TUI</code> and the layout containers. See <a href="status.html#three-levels-of-api">Project status</a> for what the stability levels promise.</p></div>
 
 <pre data-lang="ts">
-import { TabBar, StatusBar } from './src/tui/components';
+import { TabBar, StatusBar } from 'emir/experimental';
 
 const tabs = new TabBar('main-tabs', { x: 0, y: 0 }, { width: 80, height: 1 });
 tabs.addTab({ id: 'home', label: 'Home' });
@@ -12,7 +12,8 @@ tabs.addTab({ id: 'logs', label: 'Logs' });
 const status = new StatusBar('status', { x: 0, y: 23 }, { width: 80, height: 1 });
 status.addItem({ id: 'state', text: 'Ready', position: 'left' });
 </pre>
-<p>Most of these components take <code>(id, position, size, options)</code>.</p>
+<p>Most of these components take <code>(id, position, size, options)</code>, unlike the core components. To see them all running, clone the repository and run <code>bun examples/component-library-demo.ts</code>.</p>
+<p>Some type names are aliased so they don't clash with root exports: <code>PaletteCommand</code> (the command palette's <code>Command</code>), <code>LogViewerEntry</code>, <code>EnhancedFormData</code>, <code>SchemaValidationRule</code>, <code>StackedAreaDataPoint</code>, <code>TabbedWindowTab</code>, <code>DashboardGridConfig</code>, <code>DraggableListItem</code> and <code>StatusBarProgressConfig</code>.</p>
 
 <h2>Navigation</h2>
 <div class="table-wrap"><table>
@@ -78,4 +79,16 @@ const form = new EnhancedForm('form', position, size, {
         <tr><td><code>DraggableList</code></td><td>Reorder items with the keyboard or mouse</td></tr>
     </tbody>
 </table></div>
-<p>More detail is in <a href="https://github.com/berkormanli/emir/blob/main/COMPONENT_LIBRARY.md"><code>COMPONENT_LIBRARY.md</code></a>.</p>
+<h2>Theming, accessibility and i18n</h2>
+<div class="table-wrap"><table>
+    <thead><tr><th>Export</th><th>Highlights</th></tr></thead>
+    <tbody>
+        <tr><td><code>ThemeManagerV2</code></td><td>Design tokens per component, responsive typography and spacing, palette detection</td></tr>
+        <tr><td><code>AccessibilityManager</code></td><td>Focus outlines, a hint bar and audio cues</td></tr>
+        <tr><td><code>I18nSystem</code></td><td>Translations, plural rules and text direction</td></tr>
+        <tr><td><code>AnimationSystem</code>, <code>AudioSystem</code></td><td>Keyframe animations with easing, and terminal bell cues</td></tr>
+        <tr><td><code>ThemingUtils</code></td><td>Helpers that tie the three together</td></tr>
+    </tbody>
+</table></div>
+<p><code>examples/theming-accessibility-demo.ts</code> shows them working together.</p>
+<p>More detail is in <a href="https://github.com/berkormanli/emir/blob/main/COMPONENT_LIBRARY.md"><code>COMPONENT_LIBRARY.md</code></a>, and every export is listed in the <a href="api.html#export-index">export index</a>.</p>

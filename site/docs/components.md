@@ -1,0 +1,175 @@
+# Components
+
+The built-in components exported from the package root. Each one handles its own keys, focus and redraws.
+
+> **Note:** Most of these run in the [playground](https://emir.pulsarsoftwares.com/playground.html), using the library's own code, so you can try the keys before you write any.
+
+## Menu
+
+A list of items with optional nested submenus, separators, shortcuts and descriptions.
+
+```ts
+import { Menu } from 'emir';
+
+const menu = new Menu('nav', [
+    { id: 'file', label: 'File', subItems: [
+        { id: 'new', label: 'New' },
+        { id: 'recent', label: 'Recent', subItems: [{ id: 'a', label: 'a.txt' }] }
+    ] },
+    { id: 'sep', label: '', separator: true },
+    { id: 'quit', label: 'Quit', shortcut: 'Q', description: 'Leave the app' }
+], { title: 'Main', showDescriptions: true, maxVisibleItems: 10 });
+
+menu.setOnSelect((item) => console.log(item.id));
+```
+
+| Keys | Action |
+| --- | --- |
+| ↑ ↓ Home End PgUp PgDn | Move |
+| Enter / Space | Select, or open a submenu |
+| → | Open a submenu |
+| ← / Backspace / Esc | Back one level. Esc at the top level cancels. |
+| Shortcut letter | Select that item |
+
+The title row shows a breadcrumb (`Main › File › Recent`). The menu keeps the same size at every level, and long lists scroll.
+
+**Items** take `id`, `label`, and optionally `value`, `description`, `disabled`, `separator`, `shortcut`, `icon` and `subItems`.
+
+**Options:** `title`, `showBorder`, `borderStyle`, `showShortcuts`, `showIcons`, `showDescriptions`, `cycleSelection`, `autoFocus`, `showBreadcrumb`, `breadcrumbSeparator` and `maxVisibleItems`.
+
+**Navigating from code:** `openSubmenu(id)`, `navigateBack()`, `navigateToRoot()`, `navigateTo(['file', 'recent'])`, `getBreadcrumb()`, `getDepth()`, `addItem()` and `removeItem()`.
+
+## Form and fields
+
+```ts
+import { Form, TextInput, PasswordInput, NumberInput, SelectField, CheckboxField } from 'emir';
+
+const form = new Form('signup', [
+    new TextInput('name', 'Name', '', { required: true, placeholder: 'Your name' }),
+    new PasswordInput('password', 'Password', '', { minLength: 8 }),
+    new NumberInput('age', 'Age', 30, { min: 0, max: 150 }),
+    new SelectField('editor', 'Editor', ['Vim', 'Emacs', 'Helix'], 'Helix', { required: true }),
+    new CheckboxField('tos', 'Terms', false, { text: 'I accept the terms', required: true })
+], { title: 'Sign up', submitText: 'Save' });
+
+form.setOnSubmit((data) => console.log(data)); // { name, password, age, editor, tos }
+```
+
+- Tab and Shift+Tab move between fields. Enter moves on, and submits from the last field. Esc cancels.
+- Validation runs as you leave a field and on submit. Errors appear under the field, and the form won't submit until it is valid.
+- Custom rules go in `validation: [{ validate: (v) => ..., message: '...' }]`.
+
+### Field types
+
+| Field | Notes |
+| --- | --- |
+| `TextInput` | `required`, `placeholder`, length rules and custom validation |
+| `PasswordInput` | Masked text input with the same rules, such as `minLength` |
+| `NumberInput` | `min` and `max` |
+| `SelectField` | ↑/↓ change the value directly. Enter or Space opens the list, where arrows and page keys move, typing a letter jumps to it, Enter picks and Esc closes. Options are strings or `{ label, value, disabled }`. |
+| `CheckboxField` | Space or x toggles it. With `required: true` it must be checked. |
+
+**Form options:** `title`, `showBorder`, `borderStyle`, `showLabels`, `labelPosition` (`'left'` or `'top'`), `submitText` and `cancelText`. To build your own field, extend `BaseFormField`.
+
+## Table
+
+```ts
+import { Table } from 'emir';
+
+const table = new Table('people', [
+    { key: 'name', header: 'Name', width: 20 },
+    { key: 'commits', header: 'Commits', align: 'right', color: (v) => v > 300 ? 2 : 7 }
+], rows, { selectable: true, sortable: true, alternateRowColor: true });
+
+table.setOnSelect((row) => console.log(row)); // Enter on a row
+```
+
+**Columns** take `key` and `header`, plus `width`, `align`, `format(value, row)`, `sortable`, `color` (a number or a function), `truncate` and `wrap`.
+
+**Options** include `borderStyle`, `showHeader`, `showRowNumbers`, `highlightHeader`, `alternateRowColor`, `pageSize`, `selectable`, `multiSelect`, `sortable`, `defaultSort`, `padding`, `minColumnWidth`, `maxColumnWidth` and `ellipsis`. The sorted column shows ▲ or ▼.
+
+## ProgressBar
+
+```ts
+import { ProgressBar } from 'emir';
+
+const bar = new ProgressBar('download', { width: 40, showPercentage: true, label: 'Downloading' });
+bar.setProgress(42);
+
+const spinner = new ProgressBar('wait', { indeterminate: true, style: 'spinner', label: 'Waiting' });
+```
+
+Styles are `bar`, `blocks`, `line`, `dots` and `spinner`. Other options: `total`, `showValue`, `showLabel`, `fillChar`, `emptyChar`, `barStart`, `barEnd`, `color` and `animationSpeed`.
+
+> **Warning:** Call `destroy()` on indeterminate bars you no longer show. It stops their animation timer.
+
+## Box, Flex and Grid
+
+```ts
+import { Box, Flex, Grid } from 'emir';
+
+const box = new Box('panel', { border: true, borderStyle: 'rounded', title: 'Panel', padding: [1, 2] });
+box.setContent('Plain text content');
+
+const row = new Flex('row', { direction: 'row', gap: 2, justifyContent: 'space-between', alignItems: 'center' });
+row.addFlexItem({ component: left, flexGrow: 1 });
+row.addFlexItem({ component: right, flexGrow: 2 });
+
+const grid = new Grid('grid', { columns: '1fr 2fr 20px', rows: 2, gap: 1 });
+grid.addGridItem({ component: header, column: 0, row: 0, columnSpan: 3 });
+```
+
+### Box
+
+`padding`, `margin`, `border`, `borderStyle` (`single`, `double`, `rounded`, `thick`, `none`), `title`, `titleAlign`, `horizontalAlign`, `verticalAlign`, `backgroundColor`, `content` and `overflow`. With `overflow: 'scroll'` a box scrolls with PgUp/PgDn, the arrow keys and the mouse wheel.
+
+### Flex
+
+Supports `direction` (including the `-reverse` variants), `flexWrap`, `gap`, `rowGap`, `columnGap`, `justifyContent` and `alignItems`. Items take `flexGrow`, `flexShrink`, `flexBasis`, `alignSelf`, `minSize` and `maxSize`.
+
+### Grid
+
+Tracks accept numbers, `fr`, `%` and fixed sizes. Items take `column`, `row`, `columnSpan`, `rowSpan`, `alignSelf` and `justifySelf`, and are auto-placed when you leave the position out.
+
+## Windows, modals and dialogs
+
+```ts
+import { Dialog } from 'emir';
+
+const dialog = new Dialog('confirm', {
+    type: 'confirm',
+    title: 'Delete file',
+    message: 'This cannot be undone.',
+    buttons: 'yes-no'  // 'ok' | 'ok-cancel' | 'yes-no' | 'yes-no-cancel' | 'retry-cancel' | custom
+});
+dialog.setOnResult((result) => console.log(result.buttonId)); // 'yes' | 'no'
+tui.setRootComponent(dialog);
+dialog.show();
+```
+
+- **Dialog** sizes itself to fit its message, input and buttons. `type: 'prompt'` adds a text input. Read it from `result.inputValue` and check it with `inputValidation`, which returns `true` or an error message. Other options: `defaultButton`, `cancelButton`, `inputPlaceholder`, `inputDefaultValue`, `icon` and `iconStyle`.
+- **Window** is a bordered box that can be `movable`, `resizable`, `closable`, `minimizable` and `maximizable`, with `minWidth`/`maxWidth` limits and `onClose`, `onMove`, `onResize` and focus callbacks.
+- **WindowManager** handles stacking, focus, Alt+Tab, modals and an optional taskbar, with `maxWindows`, `cascadeOffset`, `snapToGrid` and `gridSize`.
+- **Modal** draws a shaded overlay and takes all input while it is shown. It supports `escapeToClose` and `clickOutsideToClose`.
+
+## Charts
+
+```ts
+import { BarChart, LineChart, Sparkline } from 'emir';
+
+new BarChart('sales', [{ label: 'Q1', value: 12 }, { label: 'Q2', value: 18 }],
+    { title: 'Sales', showBarValues: true }, { width: 50, height: 15 });
+new LineChart('temp', points, { title: 'Temperature' }, { width: 60, height: 15 });
+new Sparkline('cpu', [3, 5, 2, 8, 6], { showMin: true, showMax: true }, 30);
+```
+
+- **BarChart** is vertical or horizontal (`orientation`), grouped or stacked (`groupedBars`, `stackedBars`, with series from `DataPoint.series`), and supports negative values around `baseValue`. Bars use eighth-block characters for smooth heights.
+- **LineChart** draws one or more series with axes, interpolation and point markers.
+- **Sparkline** fits a trend into one line, with `showMin`, `showMax`, `showFirst`, `showLast`, a `baseline`, a `prefix` and `suffix`, and `formatValue`.
+
+## More components
+
+Tab bars, trees, a command palette, date and color pickers, extra chart types and composite layouts are exported from `emir/experimental`. See [Experimental components](https://emir.pulsarsoftwares.com/docs/extended.html). To write your own, see [Custom components](https://emir.pulsarsoftwares.com/docs/custom-components.html).
+
+---
+Source: https://emir.pulsarsoftwares.com/docs/components.html

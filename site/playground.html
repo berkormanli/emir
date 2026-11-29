@@ -1,0 +1,349 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Playground · emir</title>
+<meta name="description" content="Try emir components in the browser: menus, forms, tables, dialogs, charts and layouts, running the real library code.">
+<link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+<link rel="alternate" type="text/plain" href="llms.txt" title="Documentation index for language models">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;700&family=Schibsted+Grotesk:wght@400;500;600;700;800&display=swap">
+<link rel="stylesheet" href="assets/site.css">
+</head>
+<body>
+<a class="skip-link" href="#main">Skip to content</a>
+<header class="topbar">
+    <div class="topbar__inner">
+        <a class="brand" href="index.html" aria-label="emir home"><span class="brand__prompt">$</span>emir<span class="brand__cursor" aria-hidden="true"></span></a>
+        <a class="topbar__version" href="docs/status.html" title="Early development: see Project status">v0.0.1 <span>early</span></a>
+        <nav class="topnav" aria-label="Site">
+            <a href="docs/index.html">Docs</a>
+            <a href="playground.html" aria-current="page">Playground</a>
+            <a href="docs/components.html" class="topnav__extra">Components</a>
+            <a href="docs/examples.html" class="topnav__extra">Examples</a>
+            <a href="https://github.com/berkormanli/emir">GitHub</a>
+        </nav>
+    </div>
+</header>
+<main id="main" class="pg" data-playground>
+    <div class="wrap">
+        <header class="pg__head">
+            <h1>Playground</h1>
+            <p class="section__lede">Real emir components, running in your browser. The library is bundled unchanged, your keystrokes go through the same input parser a terminal&rsquo;s do, and each frame is the component&rsquo;s own <code>render()</code> output. The code under the terminal is the code that draws it.</p>
+        </header>
+
+        <div class="pg__grid">
+            <nav class="pg__list" aria-label="Demos">
+                <h2>Components</h2>
+                <ul><li><button type="button" data-demo="menu" aria-pressed="false">Menu</button></li><li><button type="button" data-demo="form" aria-pressed="false">Form</button></li><li><button type="button" data-demo="table" aria-pressed="false">Table</button></li><li><button type="button" data-demo="dialog" aria-pressed="false">Dialog</button></li><li><button type="button" data-demo="prompt" aria-pressed="false">Prompt</button></li><li><button type="button" data-demo="progress" aria-pressed="false">ProgressBar</button></li><li><button type="button" data-demo="charts" aria-pressed="false">Charts</button></li></ul>
+                <h2>Layout</h2>
+                <ul><li><button type="button" data-demo="layout" aria-pressed="false">Flex and Box</button></li><li><button type="button" data-demo="custom" aria-pressed="false">Custom component</button></li></ul>
+                <h2>Experimental</h2>
+                <ul><li><button type="button" data-demo="palette" aria-pressed="false">CommandPalette</button></li><li><button type="button" data-demo="tree" aria-pressed="false">Tree</button></li></ul>
+            </nav>
+
+            <section class="pg__stage" aria-labelledby="pg-title">
+                <div class="term">
+                    <div class="term__bar">
+                        <span class="term__lights" aria-hidden="true"><i></i><i></i><i></i></span>
+                        <span class="term__title"><span id="pg-title" data-pg-title>Menu</span> <span class="badge badge--public" data-pg-badge>public</span></span>
+                        <button class="term__restart" type="button" data-pg-reset>Reset</button>
+                    </div>
+                    <pre class="term__screen pg__screen" tabindex="0" role="application" aria-roledescription="terminal" aria-describedby="pg-help" data-pg-screen>Loading the playground&hellip;</pre>
+                    <div class="term__hint" id="pg-help">Click the terminal, then use the keys listed. <kbd>Tab</kbd> leaves when the demo doesn&rsquo;t use it.</div>
+                </div>
+                <noscript><p class="callout callout--warn">The playground needs JavaScript. The <a href="docs/components.html">component docs</a> have the same examples as code.</p></noscript>
+                <p class="pg__blurb" data-pg-blurb></p>
+
+                <div class="pg__panels">
+                    <div>
+                        <h2>Keys</h2>
+                        <table class="pg__keys"><tbody data-pg-keys></tbody></table>
+                        <p class="pg__docs"><a data-pg-docs href="docs/components.html">Documentation</a> · <a href="docs/api.html#export-index">All exports</a></p>
+                    </div>
+                    <div>
+                        <div class="pg__loghead">
+                            <h2>Events</h2>
+                            <label><input type="checkbox" data-pg-keylog checked> Show keys</label>
+                        </div>
+                        <ol class="pg-log" data-pg-log aria-label="Event log, newest first"></ol>
+                        <div class="visually-hidden" aria-live="polite" data-pg-live></div>
+                    </div>
+                </div>
+            </section>
+        </div>
+
+        <section class="pg__source" aria-labelledby="pg-source">
+            <h2 id="pg-source">Source</h2>
+            <p class="pg__note"><code>log()</code> writes to the event panel. <code>onKey()</code> and <code>every()</code> stand in for <code>tui.onKey()</code> and a timer. In a real app you pass the returned component to <code>tui.setRootComponent()</code>.</p>
+            <div data-source="menu">
+<div class="codeblock"><pre><code class="language-ts"><span class="tok-k">export</span> <span class="tok-k">function</span> <span class="tok-f">menuDemo</span>({ log }: <span class="tok-t">DemoContext</span>) {
+    <span class="tok-k">const</span> menu = <span class="tok-k">new</span> <span class="tok-f">Menu</span>(<span class="tok-s">'main'</span>, [
+        { id: <span class="tok-s">'new'</span>, label: <span class="tok-s">'New file'</span>, shortcut: <span class="tok-s">'N'</span> },
+        { id: <span class="tok-s">'recent'</span>, label: <span class="tok-s">'Open recent'</span>, subItems: [
+            { id: <span class="tok-s">'notes'</span>, label: <span class="tok-s">'notes.md'</span> },
+            { id: <span class="tok-s">'todo'</span>, label: <span class="tok-s">'todo.txt'</span> },
+            { id: <span class="tok-s">'older'</span>, label: <span class="tok-s">'Older'</span>, subItems: [{ id: <span class="tok-s">'log'</span>, label: <span class="tok-s">'build.log'</span> }] }
+        ] },
+        { id: <span class="tok-s">'save'</span>, label: <span class="tok-s">'Save'</span>, shortcut: <span class="tok-s">'S'</span>, description: <span class="tok-s">'Write changes to disk'</span> },
+        { id: <span class="tok-s">'sep'</span>, label: <span class="tok-s">''</span>, separator: <span class="tok-k">true</span> },
+        { id: <span class="tok-s">'quit'</span>, label: <span class="tok-s">'Quit'</span>, shortcut: <span class="tok-s">'Q'</span> }
+    ], { title: <span class="tok-s">'File'</span>, showDescriptions: <span class="tok-k">true</span> });
+
+    menu.<span class="tok-f">setSize</span>({ width: <span class="tok-n">40</span>, height: <span class="tok-n">10</span> });
+    menu.<span class="tok-f">setOnSelect</span>((item) =&gt; <span class="tok-f">log</span>(<span class="tok-s">`selected "${item.id}"`</span>));
+    menu.<span class="tok-f">setOnNavigate</span>((path) =&gt; <span class="tok-f">log</span>(<span class="tok-s">`path: ${path.map((i) =&gt; i.label).join(' › ') || 'top level'}`</span>));
+    menu.<span class="tok-f">setOnCancel</span>(() =&gt; <span class="tok-f">log</span>(<span class="tok-s">'cancelled (Esc at the top level)'</span>));
+    <span class="tok-k">return</span> menu;
+}</code></pre><button class="copy" type="button" data-copy>Copy</button></div>
+            </div>
+            <div data-source="form" hidden>
+<div class="codeblock"><pre><code class="language-ts"><span class="tok-k">export</span> <span class="tok-k">function</span> <span class="tok-f">formDemo</span>({ log }: <span class="tok-t">DemoContext</span>) {
+    <span class="tok-k">const</span> form = <span class="tok-k">new</span> <span class="tok-f">Form</span>(<span class="tok-s">'signup'</span>, [
+        <span class="tok-k">new</span> <span class="tok-f">TextInput</span>(<span class="tok-s">'name'</span>, <span class="tok-s">'Name'</span>, <span class="tok-s">''</span>, { required: <span class="tok-k">true</span>, placeholder: <span class="tok-s">'Ada Lovelace'</span> }),
+        <span class="tok-k">new</span> <span class="tok-f">PasswordInput</span>(<span class="tok-s">'password'</span>, <span class="tok-s">'Password'</span>, <span class="tok-s">''</span>, { minLength: <span class="tok-n">8</span> }),
+        <span class="tok-k">new</span> <span class="tok-f">NumberInput</span>(<span class="tok-s">'age'</span>, <span class="tok-s">'Age'</span>, <span class="tok-n">36</span>, { min: <span class="tok-n">0</span>, max: <span class="tok-n">150</span> }),
+        <span class="tok-k">new</span> <span class="tok-f">SelectField</span>(<span class="tok-s">'editor'</span>, <span class="tok-s">'Editor'</span>, [<span class="tok-s">'Vim'</span>, <span class="tok-s">'Emacs'</span>, <span class="tok-s">'Helix'</span>, <span class="tok-s">'VS Code'</span>], <span class="tok-s">'Helix'</span>),
+        <span class="tok-k">new</span> <span class="tok-f">CheckboxField</span>(<span class="tok-s">'tos'</span>, <span class="tok-s">'Terms'</span>, <span class="tok-k">false</span>, { text: <span class="tok-s">'I accept the terms'</span>, required: <span class="tok-k">true</span> })
+    ], { title: <span class="tok-s">'Sign up'</span>, submitText: <span class="tok-s">'Save'</span> });
+
+    form.<span class="tok-f">setSize</span>({ width: <span class="tok-n">46</span>, height: <span class="tok-n">20</span> });
+    form.<span class="tok-f">setOnSubmit</span>((data) =&gt; <span class="tok-f">log</span>(<span class="tok-s">`submitted ${JSON.stringify({ ...data, password: '•'.repeat(String(data.password).length) })}`</span>));
+    form.<span class="tok-f">setOnCancel</span>(() =&gt; <span class="tok-f">log</span>(<span class="tok-s">'cancelled'</span>));
+    <span class="tok-k">return</span> form;
+}</code></pre><button class="copy" type="button" data-copy>Copy</button></div>
+            </div>
+            <div data-source="table" hidden>
+<div class="codeblock"><pre><code class="language-ts"><span class="tok-k">export</span> <span class="tok-k">function</span> <span class="tok-f">tableDemo</span>({ log, onKey }: <span class="tok-t">DemoContext</span>) {
+    <span class="tok-k">const</span> rows = [
+        { name: <span class="tok-s">'ada'</span>, language: <span class="tok-s">'TypeScript'</span>, commits: <span class="tok-n">412</span>, open: <span class="tok-n">3</span> },
+        { name: <span class="tok-s">'grace'</span>, language: <span class="tok-s">'Rust'</span>, commits: <span class="tok-n">318</span>, open: <span class="tok-n">0</span> },
+        { name: <span class="tok-s">'linus'</span>, language: <span class="tok-s">'C'</span>, commits: <span class="tok-n">97</span>, open: <span class="tok-n">12</span> },
+        { name: <span class="tok-s">'margaret'</span>, language: <span class="tok-s">'Go'</span>, commits: <span class="tok-n">256</span>, open: <span class="tok-n">1</span> },
+        { name: <span class="tok-s">'alan'</span>, language: <span class="tok-s">'Python'</span>, commits: <span class="tok-n">183</span>, open: <span class="tok-n">5</span> },
+        { name: <span class="tok-s">'barbara'</span>, language: <span class="tok-s">'Zig'</span>, commits: <span class="tok-n">74</span>, open: <span class="tok-n">2</span> }
+    ];
+    <span class="tok-k">const</span> table = <span class="tok-k">new</span> <span class="tok-f">Table</span>(<span class="tok-s">'people'</span>, [
+        { key: <span class="tok-s">'name'</span>, header: <span class="tok-s">'Name'</span>, width: <span class="tok-n">12</span> },
+        { key: <span class="tok-s">'language'</span>, header: <span class="tok-s">'Language'</span>, width: <span class="tok-n">12</span> },
+        { key: <span class="tok-s">'commits'</span>, header: <span class="tok-s">'Commits'</span>, align: <span class="tok-s">'right'</span>, width: <span class="tok-n">9</span> },
+        { key: <span class="tok-s">'open'</span>, header: <span class="tok-s">'Open'</span>, align: <span class="tok-s">'right'</span>, width: <span class="tok-n">6</span>, color: (v) =&gt; (v &gt; <span class="tok-n">4</span> ? <span class="tok-n">1</span> : <span class="tok-n">7</span>) }
+    ], rows, { selectable: <span class="tok-k">true</span>, sortable: <span class="tok-k">true</span> });
+
+    table.<span class="tok-f">setSize</span>({ width: <span class="tok-n">46</span>, height: <span class="tok-n">12</span> });
+    table.<span class="tok-f">setOnSelect</span>((row) =&gt; <span class="tok-f">log</span>(<span class="tok-s">`selected ${row.name} (${row.commits} commits)`</span>));
+
+    <span class="tok-c">// Sorting from code, bound to a shortcut like tui.onKey()</span>
+    <span class="tok-k">const</span> keys = [<span class="tok-s">'name'</span>, <span class="tok-s">'commits'</span>, <span class="tok-s">'open'</span>];
+    <span class="tok-k">let</span> sort = <span class="tok-n">0</span>;
+    <span class="tok-f">onKey</span>(<span class="tok-s">'s'</span>, () =&gt; {
+        sort = (sort + <span class="tok-n">1</span>) % keys.length;
+        table.<span class="tok-f">sortBy</span>(keys[sort], keys[sort] === <span class="tok-s">'name'</span> ? <span class="tok-s">'asc'</span> : <span class="tok-s">'desc'</span>);
+        <span class="tok-f">log</span>(<span class="tok-s">`sorted by ${keys[sort]}`</span>);
+    });
+    <span class="tok-k">return</span> table;
+}</code></pre><button class="copy" type="button" data-copy>Copy</button></div>
+            </div>
+            <div data-source="dialog" hidden>
+<div class="codeblock"><pre><code class="language-ts"><span class="tok-k">export</span> <span class="tok-k">function</span> <span class="tok-f">dialogDemo</span>({ log, size }: <span class="tok-t">DemoContext</span>) {
+    <span class="tok-k">const</span> dialog = <span class="tok-k">new</span> <span class="tok-f">Dialog</span>(<span class="tok-s">'confirm'</span>, {
+        <span class="tok-k">type</span>: <span class="tok-s">'confirm'</span>,
+        title: <span class="tok-s">'Delete branch'</span>,
+        message: <span class="tok-s">'Delete feature/playground? This cannot be undone.'</span>,
+        buttons: <span class="tok-s">'yes-no'</span>
+    });
+    dialog.<span class="tok-f">setOnResult</span>((result) =&gt; {
+        <span class="tok-f">log</span>(<span class="tok-s">`result: ${result.buttonId}`</span>);
+        dialog.<span class="tok-f">show</span>(); <span class="tok-c">// show it again so you can keep trying</span>
+    });
+    dialog.<span class="tok-f">updateScreenSize</span>(size); <span class="tok-c">// the TUI does this for you</span>
+    dialog.<span class="tok-f">show</span>();
+    <span class="tok-k">return</span> dialog;
+}</code></pre><button class="copy" type="button" data-copy>Copy</button></div>
+            </div>
+            <div data-source="prompt" hidden>
+<div class="codeblock"><pre><code class="language-ts"><span class="tok-k">export</span> <span class="tok-k">function</span> <span class="tok-f">promptDemo</span>({ log, size }: <span class="tok-t">DemoContext</span>) {
+    <span class="tok-k">const</span> dialog = <span class="tok-k">new</span> <span class="tok-f">Dialog</span>(<span class="tok-s">'rename'</span>, {
+        <span class="tok-k">type</span>: <span class="tok-s">'prompt'</span>,
+        title: <span class="tok-s">'Rename file'</span>,
+        message: <span class="tok-s">'New name for notes.md:'</span>,
+        inputDefaultValue: <span class="tok-s">'notes.md'</span>,
+        buttons: <span class="tok-s">'ok-cancel'</span>,
+        inputValidation: (value) =&gt; (/^[\w.-]+$/.<span class="tok-f">test</span>(value) ? <span class="tok-k">true</span> : <span class="tok-s">'Letters, digits, dots and dashes only'</span>)
+    });
+    dialog.<span class="tok-f">setOnResult</span>((result) =&gt; {
+        <span class="tok-f">log</span>(result.buttonId === <span class="tok-s">'ok'</span> ? <span class="tok-s">`renamed to "${result.inputValue}"`</span> : <span class="tok-s">'cancelled'</span>);
+        dialog.<span class="tok-f">show</span>();
+    });
+    dialog.<span class="tok-f">updateScreenSize</span>(size);
+    dialog.<span class="tok-f">show</span>();
+    <span class="tok-k">return</span> dialog;
+}</code></pre><button class="copy" type="button" data-copy>Copy</button></div>
+            </div>
+            <div data-source="progress" hidden>
+<div class="codeblock"><pre><code class="language-ts"><span class="tok-k">export</span> <span class="tok-k">function</span> <span class="tok-f">progressDemo</span>({ onKey, every, log }: <span class="tok-t">DemoContext</span>) {
+    <span class="tok-k">const</span> styles = [<span class="tok-s">'bar'</span>, <span class="tok-s">'blocks'</span>, <span class="tok-s">'line'</span>, <span class="tok-s">'dots'</span>] <span class="tok-k">as</span> <span class="tok-k">const</span>;
+    <span class="tok-k">const</span> bars = styles.<span class="tok-f">map</span>((style) =&gt; <span class="tok-k">new</span> <span class="tok-f">ProgressBar</span>(style, { style, width: <span class="tok-n">44</span>, showPercentage: <span class="tok-k">true</span>, label: style.<span class="tok-f">padEnd</span>(<span class="tok-n">7</span>) }));
+    <span class="tok-k">const</span> spinner = <span class="tok-k">new</span> <span class="tok-f">ProgressBar</span>(<span class="tok-s">'spinner'</span>, { indeterminate: <span class="tok-k">true</span>, style: <span class="tok-s">'spinner'</span>, label: <span class="tok-s">'Waiting for the build'</span> });
+
+    <span class="tok-k">let</span> progress = <span class="tok-n">35</span>;
+    <span class="tok-k">const</span> update = () =&gt; bars.<span class="tok-f">forEach</span>((bar) =&gt; bar.<span class="tok-f">setProgress</span>(progress));
+    <span class="tok-f">update</span>();
+    <span class="tok-f">onKey</span>(<span class="tok-s">'right'</span>, () =&gt; { progress = <span class="tok-t">Math</span>.<span class="tok-f">min</span>(<span class="tok-n">100</span>, progress + <span class="tok-n">5</span>); <span class="tok-f">update</span>(); });
+    <span class="tok-f">onKey</span>(<span class="tok-s">'left'</span>, () =&gt; { progress = <span class="tok-t">Math</span>.<span class="tok-f">max</span>(<span class="tok-n">0</span>, progress - <span class="tok-n">5</span>); <span class="tok-f">update</span>(); });
+    <span class="tok-f">every</span>(<span class="tok-n">400</span>, () =&gt; { <span class="tok-k">if</span> (progress === <span class="tok-n">100</span>) <span class="tok-f">log</span>(<span class="tok-s">'done'</span>); });
+
+    <span class="tok-k">const</span> column = <span class="tok-k">new</span> <span class="tok-f">Flex</span>(<span class="tok-s">'bars'</span>, { direction: <span class="tok-s">'column'</span>, gap: <span class="tok-n">1</span> });
+    [...bars, spinner].<span class="tok-f">forEach</span>((component) =&gt; column.<span class="tok-f">addFlexItem</span>({ component }));
+    column.<span class="tok-f">setSize</span>({ width: <span class="tok-n">60</span>, height: <span class="tok-n">9</span> });
+    <span class="tok-k">return</span> column;
+}</code></pre><button class="copy" type="button" data-copy>Copy</button></div>
+            </div>
+            <div data-source="charts" hidden>
+<div class="codeblock"><pre><code class="language-ts"><span class="tok-k">export</span> <span class="tok-k">function</span> <span class="tok-f">chartsDemo</span>({ every, size }: <span class="tok-t">DemoContext</span>) {
+    <span class="tok-k">const</span> bars = <span class="tok-k">new</span> <span class="tok-f">BarChart</span>(<span class="tok-s">'sales'</span>, [
+        { label: <span class="tok-s">'Q1'</span>, value: <span class="tok-n">12</span> }, { label: <span class="tok-s">'Q2'</span>, value: <span class="tok-n">18</span> }, { label: <span class="tok-s">'Q3'</span>, value: <span class="tok-n">9</span> }, { label: <span class="tok-s">'Q4'</span>, value: <span class="tok-n">15</span> }
+    ], { title: <span class="tok-s">'Sales'</span>, showBarValues: <span class="tok-k">true</span> }, { width: <span class="tok-n">34</span>, height: <span class="tok-n">13</span> });
+
+    <span class="tok-k">const</span> line = <span class="tok-k">new</span> <span class="tok-f">LineChart</span>(<span class="tok-s">'latency'</span>, [
+        { label: <span class="tok-s">'Mon'</span>, value: <span class="tok-n">120</span> }, { label: <span class="tok-s">'Tue'</span>, value: <span class="tok-n">95</span> }, { label: <span class="tok-s">'Wed'</span>, value: <span class="tok-n">140</span> },
+        { label: <span class="tok-s">'Thu'</span>, value: <span class="tok-n">80</span> }, { label: <span class="tok-s">'Fri'</span>, value: <span class="tok-n">110</span> }
+    ], { title: <span class="tok-s">'Latency (ms)'</span>, interpolation: <span class="tok-s">'linear'</span>, showGrid: <span class="tok-k">false</span> }, { width: <span class="tok-n">38</span>, height: <span class="tok-n">13</span> });
+
+    <span class="tok-c">// A live sparkline: new data, markDirty(), next frame</span>
+    <span class="tok-k">const</span> cpu = [<span class="tok-n">3</span>, <span class="tok-n">5</span>, <span class="tok-n">2</span>, <span class="tok-n">8</span>, <span class="tok-n">6</span>, <span class="tok-n">4</span>, <span class="tok-n">5</span>, <span class="tok-n">7</span>, <span class="tok-n">3</span>, <span class="tok-n">2</span>, <span class="tok-n">4</span>, <span class="tok-n">6</span>, <span class="tok-n">8</span>, <span class="tok-n">5</span>, <span class="tok-n">3</span>];
+    <span class="tok-k">const</span> spark = <span class="tok-k">new</span> <span class="tok-f">Sparkline</span>(<span class="tok-s">'cpu'</span>, cpu, { showMin: <span class="tok-k">true</span>, showMax: <span class="tok-k">true</span>, prefix: <span class="tok-s">'cpu '</span> }, <span class="tok-n">60</span>);
+    <span class="tok-f">every</span>(<span class="tok-n">700</span>, () =&gt; {
+        cpu.<span class="tok-f">push</span>(<span class="tok-t">Math</span>.<span class="tok-f">round</span>(<span class="tok-n">1</span> + <span class="tok-t">Math</span>.<span class="tok-f">random</span>() * <span class="tok-n">8</span>));
+        cpu.<span class="tok-f">shift</span>();
+        spark.<span class="tok-f">setData</span>(cpu);
+    });
+
+    <span class="tok-k">const</span> grid = <span class="tok-k">new</span> <span class="tok-f">Grid</span>(<span class="tok-s">'dashboard'</span>, { columns: <span class="tok-s">'1fr 1fr'</span>, rows: <span class="tok-s">'13 2'</span>, gap: <span class="tok-n">1</span> });
+    grid.<span class="tok-f">addGridItem</span>({ component: bars, column: <span class="tok-n">0</span>, row: <span class="tok-n">0</span> });
+    grid.<span class="tok-f">addGridItem</span>({ component: line, column: <span class="tok-n">1</span>, row: <span class="tok-n">0</span> });
+    grid.<span class="tok-f">addGridItem</span>({ component: spark, column: <span class="tok-n">0</span>, row: <span class="tok-n">1</span>, columnSpan: <span class="tok-n">2</span> });
+    grid.<span class="tok-f">setSize</span>({ width: size.width, height: <span class="tok-n">16</span> });
+    <span class="tok-k">return</span> grid;
+}</code></pre><button class="copy" type="button" data-copy>Copy</button></div>
+            </div>
+            <div data-source="layout" hidden>
+<div class="codeblock"><pre><code class="language-ts"><span class="tok-k">export</span> <span class="tok-k">function</span> <span class="tok-f">layoutDemo</span>({ onKey, log, size }: <span class="tok-t">DemoContext</span>) {
+    <span class="tok-k">const</span> panel = (id: string, title: string, text: string) =&gt; {
+        <span class="tok-k">const</span> box = <span class="tok-k">new</span> <span class="tok-f">Box</span>(id, { border: <span class="tok-k">true</span>, borderStyle: <span class="tok-s">'rounded'</span>, title, padding: [<span class="tok-n">0</span>, <span class="tok-n">1</span>] });
+        box.<span class="tok-f">setContent</span>(text);
+        <span class="tok-k">return</span> box;
+    };
+    <span class="tok-k">const</span> layout = <span class="tok-k">new</span> <span class="tok-f">Flex</span>(<span class="tok-s">'layout'</span>, { direction: <span class="tok-s">'row'</span>, gap: <span class="tok-n">1</span> });
+    layout.<span class="tok-f">addFlexItem</span>({ component: <span class="tok-f">panel</span>(<span class="tok-s">'nav'</span>, <span class="tok-s">'nav'</span>, <span class="tok-s">'flexGrow: 1'</span>), flexGrow: <span class="tok-n">1</span> });
+    layout.<span class="tok-f">addFlexItem</span>({ component: <span class="tok-f">panel</span>(<span class="tok-s">'main'</span>, <span class="tok-s">'content'</span>, <span class="tok-s">'flexGrow: 2'</span>), flexGrow: <span class="tok-n">2</span> });
+    layout.<span class="tok-f">addFlexItem</span>({ component: <span class="tok-f">panel</span>(<span class="tok-s">'side'</span>, <span class="tok-s">'aside'</span>, <span class="tok-s">'basis 14'</span>), flexBasis: <span class="tok-n">14</span> });
+    layout.<span class="tok-f">setSize</span>({ width: size.width, height: size.height });
+
+    <span class="tok-k">let</span> column = <span class="tok-k">false</span>;
+    <span class="tok-f">onKey</span>(<span class="tok-s">'d'</span>, () =&gt; {
+        column = !column;
+        layout.<span class="tok-f">setFlexOptions</span>({ direction: column ? <span class="tok-s">'column'</span> : <span class="tok-s">'row'</span> });
+        <span class="tok-f">log</span>(<span class="tok-s">`direction: ${column ? 'column' : 'row'}`</span>);
+    });
+    <span class="tok-k">let</span> gap = <span class="tok-n">1</span>;
+    <span class="tok-f">onKey</span>(<span class="tok-s">'+'</span>, () =&gt; { gap = <span class="tok-t">Math</span>.<span class="tok-f">min</span>(<span class="tok-n">6</span>, gap + <span class="tok-n">1</span>); layout.<span class="tok-f">setFlexOptions</span>({ gap }); <span class="tok-f">log</span>(<span class="tok-s">`gap: ${gap}`</span>); });
+    <span class="tok-f">onKey</span>(<span class="tok-s">'-'</span>, () =&gt; { gap = <span class="tok-t">Math</span>.<span class="tok-f">max</span>(<span class="tok-n">0</span>, gap - <span class="tok-n">1</span>); layout.<span class="tok-f">setFlexOptions</span>({ gap }); <span class="tok-f">log</span>(<span class="tok-s">`gap: ${gap}`</span>); });
+    <span class="tok-k">return</span> layout;
+}</code></pre><button class="copy" type="button" data-copy>Copy</button></div>
+            </div>
+            <div data-source="custom" hidden>
+<div class="codeblock"><pre><code class="language-ts"><span class="tok-k">export</span> <span class="tok-k">function</span> <span class="tok-f">customDemo</span>({ onKey, log, size }: <span class="tok-t">DemoContext</span>) {
+    <span class="tok-c">// Checklist is the component from examples/custom-component.ts</span>
+    <span class="tok-k">const</span> today = <span class="tok-k">new</span> <span class="tok-f">Checklist</span>(<span class="tok-s">'today'</span>, <span class="tok-s">'Today'</span>, [
+        { label: <span class="tok-s">'Write the release notes'</span>, done: <span class="tok-k">false</span> },
+        { label: <span class="tok-s">'Review the open pull request'</span>, done: <span class="tok-k">true</span> },
+        { label: <span class="tok-s">'Reply to issue reports'</span>, done: <span class="tok-k">false</span> }
+    ]);
+    <span class="tok-k">const</span> later = <span class="tok-k">new</span> <span class="tok-f">Checklist</span>(<span class="tok-s">'later'</span>, <span class="tok-s">'Later'</span>, [
+        { label: <span class="tok-s">'Profile the diff renderer'</span>, done: <span class="tok-k">false</span> },
+        { label: <span class="tok-s">'Add a Windows CI job'</span>, done: <span class="tok-k">false</span> }
+    ]);
+    <span class="tok-k">for</span> (<span class="tok-k">const</span> list <span class="tok-k">of</span> [today, later]) {
+        list.<span class="tok-f">setOnChange</span>((items) =&gt; <span class="tok-f">log</span>(<span class="tok-s">`${list.id}: ${items.filter((i) =&gt; i.done).length}/${items.length} done`</span>));
+    }
+
+    <span class="tok-k">const</span> layout = <span class="tok-k">new</span> <span class="tok-f">Flex</span>(<span class="tok-s">'layout'</span>, { direction: <span class="tok-s">'row'</span>, gap: <span class="tok-n">2</span> });
+    layout.<span class="tok-f">addFlexItem</span>({ component: today, flexGrow: <span class="tok-n">1</span> });
+    layout.<span class="tok-f">addFlexItem</span>({ component: later, flexGrow: <span class="tok-n">1</span> });
+    layout.<span class="tok-f">setSize</span>({ width: size.width, height: <span class="tok-n">8</span> });
+
+    <span class="tok-c">// Containers don't move focus between their children: the app does</span>
+    <span class="tok-k">const</span> lists = [today, later];
+    <span class="tok-k">let</span> active = <span class="tok-n">0</span>;
+    today.<span class="tok-f">focus</span>();
+    <span class="tok-f">onKey</span>(<span class="tok-s">'tab'</span>, () =&gt; {
+        lists[active].<span class="tok-f">blur</span>();
+        active = (active + <span class="tok-n">1</span>) % lists.length;
+        lists[active].<span class="tok-f">focus</span>();
+    });
+    <span class="tok-k">return</span> layout;
+}</code></pre><button class="copy" type="button" data-copy>Copy</button></div>
+            </div>
+            <div data-source="palette" hidden>
+<div class="codeblock"><pre><code class="language-ts"><span class="tok-k">export</span> <span class="tok-k">function</span> <span class="tok-f">paletteDemo</span>({ log }: <span class="tok-t">DemoContext</span>) {
+    <span class="tok-k">const</span> palette = <span class="tok-k">new</span> <span class="tok-f">CommandPalette</span>(<span class="tok-s">'palette'</span>, { x: <span class="tok-n">0</span>, y: <span class="tok-n">0</span> }, { width: <span class="tok-n">56</span>, height: <span class="tok-n">14</span> }, {
+        placeholder: <span class="tok-s">'Type a command…'</span>
+    });
+    <span class="tok-k">const</span> command = (id: string, title: string, category: string, shortcut?: string[]) =&gt;
+        ({ id, title, category, shortcut, action: () =&gt; <span class="tok-f">log</span>(<span class="tok-s">`ran "${title}"`</span>) });
+    palette.<span class="tok-f">registerCommands</span>([
+        <span class="tok-f">command</span>(<span class="tok-s">'open'</span>, <span class="tok-s">'Open file'</span>, <span class="tok-s">'File'</span>, [<span class="tok-s">'ctrl'</span>, <span class="tok-s">'o'</span>]),
+        <span class="tok-f">command</span>(<span class="tok-s">'save'</span>, <span class="tok-s">'Save all'</span>, <span class="tok-s">'File'</span>, [<span class="tok-s">'ctrl'</span>, <span class="tok-s">'s'</span>]),
+        <span class="tok-f">command</span>(<span class="tok-s">'theme'</span>, <span class="tok-s">'Toggle dark theme'</span>, <span class="tok-s">'View'</span>),
+        <span class="tok-f">command</span>(<span class="tok-s">'split'</span>, <span class="tok-s">'Split editor right'</span>, <span class="tok-s">'View'</span>, [<span class="tok-s">'ctrl'</span>, <span class="tok-s">'\\'</span>]),
+        <span class="tok-f">command</span>(<span class="tok-s">'deploy'</span>, <span class="tok-s">'Deploy to staging'</span>, <span class="tok-s">'Tasks'</span>),
+        <span class="tok-f">command</span>(<span class="tok-s">'test'</span>, <span class="tok-s">'Run tests'</span>, <span class="tok-s">'Tasks'</span>, [<span class="tok-s">'ctrl'</span>, <span class="tok-s">'t'</span>]),
+        <span class="tok-f">command</span>(<span class="tok-s">'logs'</span>, <span class="tok-s">'Show build logs'</span>, <span class="tok-s">'Tasks'</span>)
+    ]);
+    palette.<span class="tok-f">show</span>();
+    <span class="tok-k">return</span> palette;
+}</code></pre><button class="copy" type="button" data-copy>Copy</button></div>
+            </div>
+            <div data-source="tree" hidden>
+<div class="codeblock"><pre><code class="language-ts"><span class="tok-k">export</span> <span class="tok-k">function</span> <span class="tok-f">treeDemo</span>(_: <span class="tok-t">DemoContext</span>) {
+    <span class="tok-k">const</span> tree = <span class="tok-k">new</span> <span class="tok-f">Tree</span>(<span class="tok-s">'files'</span>, { x: <span class="tok-n">0</span>, y: <span class="tok-n">0</span> }, { width: <span class="tok-n">40</span>, height: <span class="tok-n">14</span> }, { showIcons: <span class="tok-k">true</span>, showLines: <span class="tok-k">true</span> });
+    tree.<span class="tok-f">setNodes</span>([
+        { id: <span class="tok-s">'src'</span>, label: <span class="tok-s">'src'</span>, expanded: <span class="tok-k">true</span>, children: [
+            { id: <span class="tok-s">'cli'</span>, label: <span class="tok-s">'cli.ts'</span> },
+            { id: <span class="tok-s">'tui'</span>, label: <span class="tok-s">'tui'</span>, children: [
+                { id: <span class="tok-s">'menu'</span>, label: <span class="tok-s">'menu.ts'</span> },
+                { id: <span class="tok-s">'form'</span>, label: <span class="tok-s">'form.ts'</span> },
+                { id: <span class="tok-s">'table'</span>, label: <span class="tok-s">'table.ts'</span> }
+            ] },
+            { id: <span class="tok-s">'index'</span>, label: <span class="tok-s">'index.ts'</span> }
+        ] },
+        { id: <span class="tok-s">'examples'</span>, label: <span class="tok-s">'examples'</span>, children: [{ id: <span class="tok-s">'hybrid'</span>, label: <span class="tok-s">'hybrid-cli-example.ts'</span> }] },
+        { id: <span class="tok-s">'readme'</span>, label: <span class="tok-s">'README.md'</span> }
+    ]);
+    <span class="tok-k">return</span> tree;
+}</code></pre><button class="copy" type="button" data-copy>Copy</button></div>
+            </div>
+        </section>
+    </div>
+</main>
+<footer class="footer">
+    <div class="wrap">
+        <span>emir is MIT licensed. Built for Bun, runs on Node 18+.</span>
+        <nav aria-label="Footer">
+            <a href="docs/index.html">Docs</a>
+            <a href="docs/status.html">Status</a>
+            <a href="docs/troubleshooting.html">Troubleshooting</a>
+            <a href="llms.txt">llms.txt</a>
+            <a href="https://github.com/berkormanli/emir">Source</a>
+            <a href="https://github.com/berkormanli/emir/issues">Issues</a>
+            <a href="https://github.com/berkormanli/emir/blob/main/LICENSE">License</a>
+        </nav>
+    </div>
+</footer>
+<script src="assets/site.js" defer></script>
+<script src="assets/playground.js" defer></script>
+</body>
+</html>

@@ -1,0 +1,60 @@
+# emir
+
+> Build command-line tools and full-screen terminal apps in TypeScript. One program can be both: run it with arguments for CLI output, or with -i for an interactive TUI that shares the same state. TypeScript, ES modules only, no runtime dependencies. Runs on Bun >=1.0 and Node >=18. Version 0.0.1, early development.
+
+Key facts:
+
+- Install with `bun add emir` or `npm install emir`. ES modules only: `require('emir')` fails.
+- Public API: `import { ... } from 'emir'` (198 exports). Pre-1.0, so minor releases may break it.
+- Experimental API: `import { ... } from 'emir/experimental'` (115 exports: TabBar, Tree, CommandPalette, DatePicker, LogViewer, Toast, SplitPane, extra charts, ThemeManagerV2, AccessibilityManager, I18nSystem). May change in any release.
+- Internal: everything else. Deep imports such as `emir/dist/...` are blocked by the package exports map. A class that exists in the GitHub source but is missing from api.json is internal; do not import it.
+- Check whether a name is exported in api.json (https://emir.pulsarsoftwares.com/api.json, also `node_modules/emir/api.json`).
+- The TUI needs a TTY on stdin and stdout. `tui.start()` rejects in CI, pipes and most sandboxes; `HybridCLI` falls back to CLI output there.
+- `new TUI(name, version, description, { exitProcess: false })` is needed if code must run after `await tui.run()`; the default exits the process on Ctrl+C or Escape.
+- Components extend `BaseComponent`: `render()` returns exactly `size.height` lines of `size.width` cells; `handleInput(event)` returns true only for events it used.
+
+## Start here
+
+- [Introduction](https://emir.pulsarsoftwares.com/docs/index.md): emir is a small TypeScript library for building command-line tools and full-screen terminal apps with Bun. It also runs on Node 18+ and has no runtime dependencies.
+- [Getting started](https://emir.pulsarsoftwares.com/docs/getting-started.md): Install emir, then build the same small tool three ways: as a command-line program, as a full-screen app and as a hybrid of both.
+- [Project status](https://emir.pulsarsoftwares.com/docs/status.md): emir is in early development. This page says what that means before you depend on it: which APIs are stable, what may change, and where it runs.
+
+## Guides
+
+- [Commands and options](https://emir.pulsarsoftwares.com/docs/cli.md): The CLI class dispatches to commands. Each command declares its options and receives the parsed arguments and option values.
+- [The TUI class](https://emir.pulsarsoftwares.com/docs/tui.md): TUI owns the terminal while your app runs. It sets up raw mode and the alternate screen, routes input to components, renders frames and puts everything back when it stops.
+- [Components](https://emir.pulsarsoftwares.com/docs/components.md): The built-in components exported from the package root. Each one handles its own keys, focus and redraws.
+- [Custom components](https://emir.pulsarsoftwares.com/docs/custom-components.md): Build a component from scratch: draw it, handle keys, show focus, follow resizes, clean up, and place it in a layout. The code on this page is examples/custom-component.ts, which is type-checked and tested.
+- [Keys, mouse and focus](https://emir.pulsarsoftwares.com/docs/input.md): Raw terminal input becomes structured InputEvents. Keys go to the focused component, shortcuts run first, and the mouse focuses whatever you click.
+- [Rendering](https://emir.pulsarsoftwares.com/docs/rendering.md): Components produce text, and the TUI turns it into terminal output. Choose between redrawing every frame and writing only what changed.
+- [Themes and terminals](https://emir.pulsarsoftwares.com/docs/themes.md): Four built-in themes, custom themes on top of them, and terminal detection that keeps apps readable from true-color terminals down to legacy consoles.
+- [Hybrid CLI/TUI apps](https://emir.pulsarsoftwares.com/docs/hybrid.md): HybridCLI is a CLI that can also run commands interactively. Scripts get plain commands, people get menus and forms, and both share the same state.
+
+## Going further
+
+- [Runtime core](https://emir.pulsarsoftwares.com/docs/runtime.md): A lower-level runtime for larger apps: task scheduling and animation, an event bus, a reactive state store, advanced input handling and diagnostics.
+- [Experimental components](https://emir.pulsarsoftwares.com/docs/extended.md): A wider set of widgets, exported from emir/experimental. They work today, but their names and options may change in any release.
+- [Examples](https://emir.pulsarsoftwares.com/docs/examples.md): Runnable demos in the repository. Clone it, run bun install, and start any of them from the repository root.
+- [Troubleshooting](https://emir.pulsarsoftwares.com/docs/troubleshooting.md): Answers to the problems people and coding agents run into most, with what emir does, why, and how to fix it.
+- [API reference](https://emir.pulsarsoftwares.com/docs/api.md): Every export, grouped by what it is for, with its stability. The tables at the end are generated from the sources, so they are always complete.
+- [For AI agents](https://emir.pulsarsoftwares.com/docs/agents.md): emir publishes its documentation and API in forms a coding agent can read without crawling the site, and it is a good fit for tools that both agents and people run.
+- [Development](https://emir.pulsarsoftwares.com/docs/development.md): Work on emir itself: run the tests, type-check, build the package and edit this site.
+
+## Machine-readable
+
+- [api.json](https://emir.pulsarsoftwares.com/api.json): every export of `emir` and `emir/experimental` with its kind and source module, plus internal modules. Generated from the TypeScript sources and checked by the test suite.
+- [capabilities.json](https://emir.pulsarsoftwares.com/capabilities.json): capabilities, the exports that provide each one, runtimes and known limitations.
+- [AGENTS.md](https://github.com/berkormanli/emir/blob/main/AGENTS.md): how to use emir correctly and how to work on its repository. Also ships at `node_modules/emir/AGENTS.md`.
+
+## Examples
+
+- [examples/hybrid-cli-example.ts](https://github.com/berkormanli/emir/blob/main/examples/hybrid-cli-example.ts): a task manager that is a CLI and, with -i, a TUI, sharing state.
+- [examples/custom-component.ts](https://github.com/berkormanli/emir/blob/main/examples/custom-component.ts): a complete custom component with input, focus, resize, cleanup and layout. Tested.
+- [examples/showcase.ts](https://github.com/berkormanli/emir/blob/main/examples/showcase.ts): most built-in components in one app.
+- [examples/tui-basic.ts](https://github.com/berkormanli/emir/blob/main/examples/tui-basic.ts): a first TUI with live updates and resize handling.
+
+## Optional
+
+- [llms-full.txt](https://emir.pulsarsoftwares.com/llms-full.txt): every docs page above in one file.
+- [Source code](https://github.com/berkormanli/emir): TypeScript sources, tests and examples.
+- [Playground](https://emir.pulsarsoftwares.com/playground.html): the real components running in the browser.

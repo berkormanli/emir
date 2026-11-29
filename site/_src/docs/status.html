@@ -1,0 +1,55 @@
+<!-- title: Project status | lede: emir is in early development. This page says what that means before you depend on it: which APIs are stable, what may change, and where it runs. -->
+
+<h2>At a glance</h2>
+<div class="table-wrap"><table>
+    <thead><tr><th></th><th></th></tr></thead>
+    <tbody>
+        <tr><td>Version</td><td><code>{{version}}</code></td></tr>
+        <tr><td>Development stage</td><td>Early development. The API is still settling.</td></tr>
+        <tr><td>API stability</td><td><code>emir</code> is public and documented. <code>emir/experimental</code> may change in any release. See <a href="#three-levels-of-api">below</a>.</td></tr>
+        <tr><td>Runtimes</td><td>Bun 1.0 or later, Node.js 18 or later</td></tr>
+        <tr><td>Module format</td><td>ES modules only. There is no CommonJS build.</td></tr>
+        <tr><td>Runtime dependencies</td><td>None</td></tr>
+        <tr><td>Browser</td><td>No. The TUI and terminal control need Node or Bun.</td></tr>
+        <tr><td>Continuous integration</td><td>Builds on Linux, macOS and Windows. Runs the test suite on Bun 1.0, 1.1 and the latest release.</td></tr>
+        <tr><td>License</td><td>MIT</td></tr>
+    </tbody>
+</table></div>
+
+<h2>Three levels of API</h2>
+<p>Every export has exactly one stability level. The import path tells you which.</p>
+<div class="table-wrap"><table>
+    <thead><tr><th>Level</th><th>Import from</th><th>What you can rely on</th></tr></thead>
+    <tbody>
+        <tr><td><span class="badge badge--public">public</span></td><td><code>emir</code></td><td>Documented and supported. Before 1.0, a minor release (0.1 to 0.2) can contain breaking changes, and they are listed in the release notes. Patch releases don't break it.</td></tr>
+        <tr><td><span class="badge badge--experimental">experimental</span></td><td><code>emir/experimental</code></td><td>Works and is tested, but names, options and behavior can change in any release, including a patch. Pin an exact version if you use it.</td></tr>
+        <tr><td><span class="badge badge--internal">internal</span></td><td>nowhere</td><td>Implementation details. The package <code>exports</code> map blocks deep imports such as <code>emir/dist/tui/tree.js</code>, so internal code can't be imported by accident.</td></tr>
+    </tbody>
+</table></div>
+<pre data-lang="ts">
+import { TUI, Menu, Form } from 'emir';                     // public
+import { TabBar, CommandPalette } from 'emir/experimental';   // experimental
+</pre>
+<p>When an experimental export becomes public, it moves to <code>emir</code> and stays available from <code>emir/experimental</code> for at least one more minor release, so you have time to change the import.</p>
+<p>A few experimental names are aliased so they can't be confused with root exports. For example the command palette's command type is <code>PaletteCommand</code>, because <code>Command</code> in <code>emir</code> is the CLI command class.</p>
+
+<h2>Checking an export</h2>
+<p><code>api.json</code> lists every export of both entry points, with its kind (<code>class</code>, <code>function</code>, <code>interface</code> and so on) and the module it comes from, plus the modules that are internal. It is generated from the TypeScript sources, and the test suite fails when it is out of date. It ships in the package and is published at <a href="../api.json"><code>/api.json</code></a>.</p>
+<pre data-lang="ts">
+import api from 'emir/api.json' with { type: 'json' };
+
+const where = (name: string) =>
+    api.entryPoints.find((entry) => entry.exports.some((e) => e.name === name))?.specifier ?? 'not exported';
+
+where('Menu');      // 'emir'
+where('TabBar');    // 'emir/experimental'
+where('TextUtils'); // 'not exported'
+</pre>
+<p>A shorter summary of what emir can do, which exports provide each capability, and its limitations is in <a href="../capabilities.json"><code>capabilities.json</code></a>.</p>
+
+<h2>Terminals</h2>
+<p>emir detects the terminal it runs in and adapts colors, Unicode and features. It recognizes Windows Terminal, ConEmu, VS Code, Windows 10+ consoles, iTerm, Apple Terminal, tmux, screen, mintty, the Linux console and xterm-compatible terminals such as kitty and Alacritty.</p>
+<p>Detection is covered by unit tests that simulate each environment, and the end-to-end tests drive real programs in a pseudo-terminal. There is no automated run inside each terminal emulator yet. If something looks wrong in yours, please <a href="https://github.com/berkormanli/emir/issues">open an issue</a> with the diagnostics from <a href="troubleshooting.html#reporting-a-problem">Troubleshooting</a>.</p>
+
+<h2>Known limitations</h2>
+<!-- caps:limitations -->

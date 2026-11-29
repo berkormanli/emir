@@ -6,21 +6,24 @@
 <title>Themes and terminals · emir docs</title>
 <meta name="description" content="Four built-in themes, custom themes on top of them, and terminal detection that keeps apps readable from true-color terminals down to legacy consoles.">
 <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
+<link rel="alternate" type="text/plain" href="../llms.txt" title="Documentation index for language models">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;700&family=Schibsted+Grotesk:wght@400;500;600;700;800&display=swap">
 <link rel="stylesheet" href="../assets/site.css">
+<link rel="alternate" type="text/markdown" href="themes.md" title="This page as Markdown">
 </head>
 <body>
 <a class="skip-link" href="#main">Skip to content</a>
 <header class="topbar topbar--docs">
     <div class="topbar__inner">
         <a class="brand" href="../index.html" aria-label="emir home"><span class="brand__prompt">$</span>emir<span class="brand__cursor" aria-hidden="true"></span></a>
-        <span class="topbar__version">v0.0.1</span>
+        <a class="topbar__version" href="../docs/status.html" title="Early development: see Project status">v0.0.1 <span>early</span></a>
         <nav class="topnav" aria-label="Site">
             <a href="../docs/index.html" aria-current="page">Docs</a>
-            <a href="../docs/components.html">Components</a>
-            <a href="../docs/examples.html">Examples</a>
+            <a href="../playground.html">Playground</a>
+            <a href="../docs/components.html" class="topnav__extra">Components</a>
+            <a href="../docs/examples.html" class="topnav__extra">Examples</a>
             <a href="https://github.com/berkormanli/emir">GitHub</a>
         </nav>
         <button class="menu-toggle" type="button" aria-expanded="false" aria-controls="sidebar" data-menu-toggle>Contents</button>
@@ -29,11 +32,11 @@
 <div class="docs">
     <nav class="sidebar" id="sidebar" aria-label="Documentation">
         <h2>Start here</h2>
-        <ul><li><a href="index.html">Introduction</a></li><li><a href="getting-started.html">Getting started</a></li></ul>
+        <ul><li><a href="index.html">Introduction</a></li><li><a href="getting-started.html">Getting started</a></li><li><a href="status.html">Project status</a></li></ul>
         <h2>Guides</h2>
-        <ul><li><a href="cli.html">Commands and options</a></li><li><a href="tui.html">The TUI class</a></li><li><a href="components.html">Components</a></li><li><a href="input.html">Keys, mouse and focus</a></li><li><a href="rendering.html">Rendering</a></li><li><a href="themes.html" aria-current="page">Themes and terminals</a></li><li><a href="hybrid.html">Hybrid CLI/TUI apps</a></li></ul>
+        <ul><li><a href="cli.html">Commands and options</a></li><li><a href="tui.html">The TUI class</a></li><li><a href="components.html">Components</a></li><li><a href="custom-components.html">Custom components</a></li><li><a href="input.html">Keys, mouse and focus</a></li><li><a href="rendering.html">Rendering</a></li><li><a href="themes.html" aria-current="page">Themes and terminals</a></li><li><a href="hybrid.html">Hybrid CLI/TUI apps</a></li></ul>
         <h2>Going further</h2>
-        <ul><li><a href="runtime.html">Runtime core</a></li><li><a href="extended.html">Extended components</a></li><li><a href="examples.html">Examples</a></li><li><a href="api.html">API overview</a></li><li><a href="development.html">Development</a></li></ul>
+        <ul><li><a href="runtime.html">Runtime core</a></li><li><a href="extended.html">Experimental components</a></li><li><a href="examples.html">Examples</a></li><li><a href="troubleshooting.html">Troubleshooting</a></li><li><a href="api.html">API reference</a></li><li><a href="agents.html">For AI agents</a></li><li><a href="development.html">Development</a></li></ul>
     </nav>
     <main class="article" id="main">
         <h1>Themes and terminals</h1>
@@ -86,12 +89,12 @@
 }</code></pre><button class="copy" type="button" data-copy>Copy</button></div>
 
 <h2 id="accessibility-and-i18n">Accessibility and i18n<a class="anchor" href="#accessibility-and-i18n" aria-label="Link to this section">#</a></h2>
-<p>The repository also contains theming, accessibility and internationalization modules (<code>src/tui/theme-v2.ts</code>, <code>accessibility.ts</code> and <code>i18n.ts</code>), demonstrated in <code>examples/theming-accessibility-demo.ts</code>. They aren't re-exported from the package root yet.</p>
+<p>A v2 theme manager with design tokens, an accessibility manager (focus outlines, hint bar, audio cues) and an internationalization system are exported from <code>emir/experimental</code> as <code>ThemeManagerV2</code>, <code>AccessibilityManager</code> and <code>I18nSystem</code>. See <a href="extended.html#theming-accessibility-and-i18n">Experimental components</a>.</p>
         <nav class="pager" aria-label="Previous and next page">
             <a href="rendering.html"><small>Previous</small>Rendering</a>
             <a class="pager__next" href="hybrid.html"><small>Next</small>Hybrid CLI/TUI apps</a>
         </nav>
-        <p class="edit"><a href="https://github.com/berkormanli/emir/edit/main/site/_src/docs/themes.html">Edit this page on GitHub</a></p>
+        <p class="edit"><a href="https://github.com/berkormanli/emir/edit/main/site/_src/docs/themes.html">Edit this page on GitHub</a> · <a href="themes.md">View as Markdown</a></p>
     </main>
     <aside class="toc" aria-label="On this page">
         <h2>On this page</h2>
@@ -103,7 +106,9 @@
         <span>emir is MIT licensed. Built for Bun, runs on Node 18+.</span>
         <nav aria-label="Footer">
             <a href="../docs/index.html">Docs</a>
-            <a href="../docs/getting-started.html">Getting started</a>
+            <a href="../docs/status.html">Status</a>
+            <a href="../docs/troubleshooting.html">Troubleshooting</a>
+            <a href="../llms.txt">llms.txt</a>
             <a href="https://github.com/berkormanli/emir">Source</a>
             <a href="https://github.com/berkormanli/emir/issues">Issues</a>
             <a href="https://github.com/berkormanli/emir/blob/main/LICENSE">License</a>

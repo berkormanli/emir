@@ -1,0 +1,136 @@
+{
+  "$comment": "Compact, machine-readable summary of what emir can do. Every export named here is checked against api.json by tests/api-surface.test.ts. For the full export list see api.json.",
+  "name": "emir",
+  "version": "0.0.1",
+  "description": "Build command-line tools and full-screen terminal apps in TypeScript. One program can be both: run it with arguments for CLI output, or with -i for an interactive TUI that shares the same state.",
+  "license": "MIT",
+  "homepage": "https://emir.pulsarsoftwares.com",
+  "repository": "https://github.com/berkormanli/emir",
+  "docs": {
+    "llms": "https://emir.pulsarsoftwares.com/llms.txt",
+    "llmsFull": "https://emir.pulsarsoftwares.com/llms-full.txt",
+    "api": "https://emir.pulsarsoftwares.com/api.json",
+    "agents": "https://github.com/berkormanli/emir/blob/main/AGENTS.md",
+    "troubleshooting": "https://emir.pulsarsoftwares.com/docs/troubleshooting.html"
+  },
+  "status": {
+    "stage": "early-development",
+    "apiStability": "experimental",
+    "semver": "0.x: breaking changes can happen in minor releases (0.1 -> 0.2) and are listed in the release notes. Exports from emir/experimental can change in any release."
+  },
+  "runtime": {
+    "bun": ">=1.0",
+    "node": ">=18",
+    "browser": false,
+    "moduleFormat": "esm",
+    "commonjs": false,
+    "runtimeDependencies": 0,
+    "typescript": ">=5.0 (peer dependency, for the type declarations)",
+    "ciPlatforms": ["linux", "macos", "windows"]
+  },
+  "entryPoints": {
+    "emir": { "stability": "public" },
+    "emir/experimental": { "stability": "experimental" },
+    "emir/api.json": { "stability": "public", "kind": "data" },
+    "emir/capabilities.json": { "stability": "public", "kind": "data" }
+  },
+  "capabilities": {
+    "cli": {
+      "summary": "Commands, short and long options, values, defaults, -- passthrough, generated help and version output.",
+      "public": ["CLI", "Command", "Option", "CommandAction"]
+    },
+    "tui": {
+      "summary": "Raw mode, alternate screen, cursor and mouse handling, restored on exit, SIGINT, SIGTERM and uncaught errors.",
+      "public": ["TUI", "TUIOptions", "BaseComponent"]
+    },
+    "hybrid": {
+      "summary": "One entry point that runs commands as a CLI, or interactively with -i. Both modes share one state map. Falls back to CLI output without a TTY.",
+      "public": ["HybridCLI", "TUICommand", "MenuCommand", "FormCommand", "TableCommand", "ProgressCommand", "WizardCommand", "ConfirmCommand", "FileSelectorCommand"]
+    },
+    "menus": {
+      "summary": "Nested submenus, breadcrumbs, shortcuts, scrolling.",
+      "public": ["Menu"],
+      "experimental": ["CommandPalette"]
+    },
+    "forms": {
+      "summary": "Text, password, number, select and checkbox fields with validation.",
+      "public": ["Form", "TextInput", "PasswordInput", "NumberInput", "SelectField", "CheckboxField", "BaseFormField"],
+      "experimental": ["EnhancedForm", "SchemaValidator", "DatePicker", "ColorPicker", "RichTextEditor"]
+    },
+    "tables": {
+      "summary": "Sortable, selectable tables; virtualized tables for large data sets.",
+      "public": ["Table", "VirtualizedTable"]
+    },
+    "dialogs": {
+      "summary": "Alert, confirm and prompt dialogs with button presets; modal overlays.",
+      "public": ["Dialog", "Modal"],
+      "experimental": ["Toast", "ToastManager"]
+    },
+    "progress": {
+      "summary": "Determinate and indeterminate progress bars in five styles.",
+      "public": ["ProgressBar"]
+    },
+    "charts": {
+      "summary": "Bar, line and sparkline charts drawn with Unicode block characters.",
+      "public": ["BarChart", "LineChart", "Sparkline", "Chart"],
+      "experimental": ["GaugeChart", "Heatmap", "ScatterChart", "StackedAreaChart", "StreamingChart"]
+    },
+    "layout": {
+      "summary": "Box, flexbox-style rows and columns, and grid tracks in fr, % and cells.",
+      "public": ["Box", "Flex", "Grid", "LayoutUtils", "AdvancedContainer"],
+      "experimental": ["SplitPane", "DashboardGrid"]
+    },
+    "windowManagement": {
+      "summary": "Movable, resizable windows with stacking, Alt+Tab and modals; snapping and tiling.",
+      "public": ["Window", "WindowManager", "EnhancedWindowManager"],
+      "experimental": ["TabbedWindow"]
+    },
+    "navigation": {
+      "summary": "Tab bars, accordions, breadcrumbs, status bars, sidebars and trees.",
+      "experimental": ["TabBar", "Accordion", "Breadcrumb", "StatusBar", "Sidebar", "Tree", "DraggableList"]
+    },
+    "logs": {
+      "summary": "Virtualized log views and a filterable log viewer.",
+      "public": ["VirtualizedLog", "VirtualizedList"],
+      "experimental": ["LogViewer"]
+    },
+    "input": {
+      "summary": "Keys with modifiers, pastes, split escape sequences, SGR mouse, global shortcuts, keymaps and macros.",
+      "public": ["InputManager", "parseInputSequence", "getMouseEvent", "normalizeKeyCombo", "eventToKeyCombo", "EnhancedInputManager"]
+    },
+    "focus": {
+      "summary": "Tab and Shift+Tab between top-level components, click to focus, programmatic focus.",
+      "public": ["FocusManager", "isFocusable", "RuntimeFocusManager"]
+    },
+    "differentialRendering": {
+      "summary": "renderMode 'diff' writes only changed cells; unchanged frames write nothing.",
+      "public": ["ScreenBuffer", "RenderEngine", "RenderBuffer", "FrameThrottler"]
+    },
+    "themes": {
+      "summary": "Light, Dark, High Contrast and Minimal themes, and custom themes on top of them.",
+      "public": ["ThemeManager", "LIGHT_THEME", "DARK_THEME", "HIGH_CONTRAST_THEME", "MINIMAL_THEME", "BORDER_CHARS"],
+      "experimental": ["ThemeManagerV2", "ThemingUtils"]
+    },
+    "terminalDetection": {
+      "summary": "Color depth (true color, 256, 16, none), Unicode, NO_COLOR and FORCE_COLOR, terminal kind, CI and TTY detection with ASCII fallback.",
+      "public": ["TerminalController", "AnsiUtils"]
+    },
+    "runtimeCore": {
+      "summary": "Scheduler with priorities and animations, event bus, reactive state store and diagnostics.",
+      "public": ["RuntimeCore", "Scheduler", "EventBus", "StateStore", "RuntimeDiagnostics"]
+    },
+    "accessibility": {
+      "summary": "Focus outlines, hint bars and audio cues; translation and plural rules; animations.",
+      "experimental": ["AccessibilityManager", "AudioSystem", "I18nSystem", "AnimationSystem"]
+    }
+  },
+  "limitations": [
+    "ES modules only. require('emir') does not work; use import, \"type\": \"module\", or .mjs/.mts files.",
+    "The TUI needs a TTY on both stdin and stdout and a TERM other than dumb or unknown. tui.start() rejects otherwise; HybridCLI falls back to CLI output.",
+    "Not a browser library. Component render() methods are pure string functions, but TUI and TerminalController need Node or Bun.",
+    "Mouse input is off by default (new TUI(..., { mouse: true })) and needs a terminal that reports SGR mouse events.",
+    "TUI focus moves between top-level components. Inside a Box, Flex or Grid, input goes to the child whose isFocused() is true; the container does not move focus between its children for you.",
+    "Ctrl+Z suspend is not available on Windows.",
+    "Deep imports such as 'emir/dist/tui/tree.js' are blocked by the package exports map."
+  ]
+}
