@@ -99,4 +99,144 @@ describe('LineChart', () => {
             expect(() => chart.render()).not.toThrow();
         });
     });
+    describe('Line shape and Y axis', () => {
+        const weekly: DataPoint[] = [120, 95, 140, 80, 110].map((value, i) => ({
+            label: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri'][i],
+            value
+        }));
+        const LINE_GLYPHS = new Set(['─', '│', '╭', '╮', '╰', '╯', '•']);
+
+        /** Plot rows: the text right of the Y axis, plus the axis cell and label. */
+        function parse(chart: LineChart) {
+            const lines = AnsiUtils.stripAnsi(chart.render()).split('\n');
+            const area = chart.getChartArea();
+            const axisX = area.x - 1;
+            const rows: { y: number; axis: string; label: string; plot: string[] }[] = [];
+            for (let y = area.y; y < area.y + area.height; y++) {
+                const chars = Array.from(lines[y]);
+                rows.push({
+                    y,
+                    axis: chars[axisX],
+                    label: chars.slice(0, axisX).join('').trim(),
+                    plot: chars.slice(area.x, area.x + area.width)
+                });
+            }
+            return { lines, rows };
+        }
+
+        /** Value each plot row stands for, from two labelled rows. */
+        function rowValues(rows: ReturnType<typeof parse>['rows']): number[] {
+            const labelled = rows.filter(r => r.label !== '');
+            const [a, b] = [labelled[0], labelled[labelled.length - 1]];
+            const perRow = (Number(a.label) - Number(b.label)) / (b.y - a.y);
+            return rows.map(r => Number(a.label) - (r.y - a.y) * perRow);
+        }
+
+        it.each(['linear', 'step', 'smooth'] as const)('connects every column of a %s line to the next', (interpolation) => {
+            const chart = new LineChart('line', weekly, { interpolation }, { width: 38, height: 13 });
+            const { rows } = parse(chart);
+            const width = rows[0].plot.length;
+            const occupied = (x: number) =>
+                rows.map((r, i) => (LINE_GLYPHS.has(r.plot[x]) ? i : -1)).filter(i => i >= 0);
+
+            const columns = Array.from({ length: width }, (_, x) => x).filter(x => occupied(x).length > 0);
+            const first = columns[0];
+            const last = columns[columns.length - 1];
+            expect(last - first).toBeGreaterThan(width / 2);
+
+            for (let x = first; x < last; x++) {
+                const here = occupied(x);
+                const next = occupied(x + 1);
+                expect(next.length, `column ${x + 1} is empty`).toBeGreaterThan(0);
+                expect(here.some(row => next.includes(row)), `gap between columns ${x} and ${x + 1}`).toBe(true);
+            }
+
+            const plain = rows.map(r => r.plot.join('')).join('\n');
+            expect(plain).toMatch(/[╮╯]/);
+            if (interpolation !== 'step') expect(plain).toMatch(/[╭╰]/);
+        });
+
+        it.each([
+            ['without a title', {}],
+            ['with a title', { title: 'Requests' }]
+        ])('puts each value on its nearest row (%s)', (_name, options) => {
+            const chart = new LineChart('line', weekly, options, { width: 38, height: 13 });
+            const { rows } = parse(chart);
+            const values = rowValues(rows);
+            const perRow = Math.abs(values[0] - values[1]);
+
+            const markers: { x: number; row: number }[] = [];
+            rows.forEach((r, row) => r.plot.forEach((ch, x) => ch === '•' && markers.push({ x, row })));
+            markers.sort((a, b) => a.x - b.x);
+            expect(markers).toHaveLength(weekly.length);
+
+            markers.forEach((marker, i) => {
+                expect(Math.abs(values[marker.row] - weekly[i].value)).toBeLessThanOrEqual(perRow / 2 + 1e-9);
+            });
+
+            // Every labelled row really stands for the value on its label
+            rows.forEach((r, i) => {
+                if (r.label) expect(Number(r.label)).toBeCloseTo(values[i], 6);
+            });
+        });
+
+        it('spaces Y ticks evenly and labels every tick row', () => {
+            const chart = new LineChart('line', weekly, { title: 'Requests' }, { width: 38, height: 13 });
+            const { rows } = parse(chart);
+            const tickRows = rows.map((r, i) => (r.axis === '┤' ? i : -1)).filter(i => i >= 0);
+            const gaps = new Set(tickRows.slice(1).map((row, i) => row - tickRows[i]));
+            expect(gaps.size).toBe(1);
+            expect(tickRows[0]).toBe(0);
+            expect(tickRows[tickRows.length - 1]).toBe(rows.length - 1);
+            for (const row of tickRows) {
+                expect(rows[row].label).not.toBe('');
+            }
+            // Six rows apart from the bottom: every row gets a label here
+            expect(rows.every(r => r.label !== '')).toBe(true);
+        });
+
+        it('draws grid lines only on tick rows', () => {
+            const chart = new LineChart('line', weekly, {}, { width: 38, height: 13 });
+            const { rows } = parse(chart);
+            for (const r of rows) {
+                if (r.plot.includes('·')) expect(r.axis).toBe('┤');
+            }
+        });
+
+        it('keeps step and smooth lines inside the plot', () => {
+            for (const interpolation of ['step', 'smooth'] as const) {
+                const chart = new LineChart('line', weekly, { interpolation }, { width: 38, height: 13 });
+                const lines = chart.render().split('\n');
+                expect(lines).toHaveLength(13);
+                lines.forEach(line => expect(AnsiUtils.visibleLength(line)).toBe(38));
+            }
+        });
+
+        it('labels fractional ticks exactly', () => {
+            const data = [0.2, 0.9, 0.35].map((value, i) => ({ label: `P${i}`, value }));
+            const chart = new LineChart('line', data, {}, { width: 30, height: 12 });
+            const { rows } = parse(chart);
+            const values = rowValues(rows);
+            rows.forEach((r, i) => {
+                if (r.label) expect(Number(r.label)).toBeCloseTo(values[i], 6);
+            });
+        });
+
+        it('respects explicit Y axis bounds', () => {
+            const chart = new LineChart('line', weekly, { yAxis: { min: 50, max: 150 } }, { width: 38, height: 13 });
+            expect(chart.getScale().minY).toBe(50);
+            expect(chart.getScale().maxY).toBe(150);
+        });
+
+        it('handles negative values', () => {
+            const data = [-5, 3, -2, 8].map((value, i) => ({ label: `P${i}`, value }));
+            const chart = new LineChart('line', data, {}, { width: 40, height: 12 });
+            const scale = chart.getScale();
+            expect(scale.minY).toBeLessThanOrEqual(-5);
+            expect(scale.maxY).toBeGreaterThanOrEqual(8);
+            const lines = chart.render().split('\n');
+            expect(lines).toHaveLength(12);
+            lines.forEach(line => expect(AnsiUtils.visibleLength(line)).toBe(40));
+        });
+    });
 });

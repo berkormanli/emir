@@ -460,7 +460,7 @@ export class Table extends BaseComponent {
     /**
      * Render data rows
      */
-    private renderDataRows(): string[] {
+    private renderDataRows(maxRows: number = Infinity): string[] {
         const lines: string[] = [];
         const chars = this.getBorderChars();
         
@@ -471,6 +471,17 @@ export class Table extends BaseComponent {
         if (this.options.pageSize > 0) {
             startRow = this.currentPage * this.options.pageSize;
             endRow = Math.min(startRow + this.options.pageSize, this.processedData.length);
+        }
+
+        // Only as many rows as fit, scrolled to keep the focused row visible
+        const visibleRows = Math.max(0, maxRows);
+        if (endRow - startRow > visibleRows) {
+            let first = startRow;
+            if (this.focusedRow >= first + visibleRows) {
+                first = this.focusedRow - visibleRows + 1;
+            }
+            startRow = Math.max(startRow, Math.min(first, endRow - visibleRows));
+            endRow = startRow + visibleRows;
         }
         
         // Render each row
@@ -711,17 +722,25 @@ export class Table extends BaseComponent {
      * Render the table
      */
     render(): string {
-        const lines: string[] = [];
-        
-        // Render header
-        lines.push(...this.renderHeader());
-        
-        // Render data rows
-        lines.push(...this.renderDataRows());
-        
-        // Render footer
-        lines.push(...this.renderFooter());
-        
-        return lines.join('\n');
+        const { width, height } = this.size;
+        const header = this.renderHeader();
+        const footer = this.renderFooter();
+        const rows = this.renderDataRows(height - header.length - footer.length);
+
+        // Exactly `height` lines of `width` columns
+        const lines = [...header, ...rows, ...footer].slice(0, Math.max(0, height));
+        while (lines.length < height) {
+            lines.push('');
+        }
+
+        return lines.map(line => AnsiUtils.fit(line, width)).join('\n');
+    }
+
+    /**
+     * Resize the table and recompute column widths.
+     */
+    setSize(size: Size): void {
+        super.setSize(size);
+        this.calculateColumnWidths();
     }
 }

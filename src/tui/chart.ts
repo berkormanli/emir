@@ -203,32 +203,54 @@ export abstract class Chart extends BaseComponent {
         let x = padding[3] + borderInset;
         let y = padding[0] + borderInset;
         let width = this.size.width - padding[1] - padding[3] - borderInset * 2;
-        let height = this.size.height - padding[0] - padding[2] - borderInset * 2;
 
-        // Title line plus a blank line
         if (this.options.title) {
             y += 2;
-            height -= 2;
         }
 
-        // Y axis labels plus the axis line
         if (this.options.yAxis.show) {
             const maxLabel = this.getMaxYLabelWidth();
             x += maxLabel + 2;
             width -= maxLabel + 2;
         }
 
-        // X axis line plus labels
-        if (this.options.xAxis.show) {
-            height -= 2;
+        return { x, y, width: Math.max(1, width), height: this.getPlotHeight() };
+    }
+
+    /**
+     * Number of rows in the plotting area. It does not depend on the scale,
+     * so `calculateScale()` can use it before the chart area exists.
+     */
+    protected getPlotHeight(): number {
+        const padding = this.normalizePadding(this.options.padding);
+        const borderInset = this.options.border ? 1 : 0;
+        let height = this.size.height - padding[0] - padding[2] - borderInset * 2;
+
+        if (this.options.title) height -= 2;
+        if (this.options.xAxis.show) height -= 2;
+        if (this.options.showLegend && this.series && this.series.size > 0) height -= 1;
+
+        return Math.max(1, height);
+    }
+
+    /**
+     * Y axis ticks, bottom to top. `offset` counts rows up from the bottom
+     * row of the plotting area.
+     */
+    protected getYTicks(): { value: number; offset: number }[] {
+        const ticks = this.options.yAxis.ticks || 5;
+        const range = this.scale.maxY - this.scale.minY;
+        const rows = this.getPlotHeight() - 1;
+        const result: { value: number; offset: number }[] = [];
+
+        for (let i = 0; i <= ticks; i++) {
+            result.push({
+                value: this.scale.minY + (range * i / ticks),
+                offset: Math.round((i / ticks) * rows)
+            });
         }
 
-        // Legend line
-        if (this.options.showLegend && this.series.size > 0) {
-            height -= 1;
-        }
-
-        return { x, y, width: Math.max(1, width), height: Math.max(1, height) };
+        return result;
     }
 
     /**
@@ -294,14 +316,9 @@ export abstract class Chart extends BaseComponent {
     protected getMaxYLabelWidth(): number {
         if (!this.options.yAxis.show) return 0;
 
-        const ticks = this.options.yAxis.ticks || 5;
-        const range = this.scale.maxY - this.scale.minY;
         let maxWidth = 0;
-
-        for (let i = 0; i <= ticks; i++) {
-            const value = this.scale.minY + (range * i / ticks);
-            const label = this.formatYValue(value);
-            maxWidth = Math.max(maxWidth, AnsiUtils.visibleLength(label));
+        for (const tick of this.getYTicks()) {
+            maxWidth = Math.max(maxWidth, AnsiUtils.visibleLength(this.formatYValue(tick.value)));
         }
 
         return maxWidth;
@@ -501,19 +518,15 @@ export abstract class Chart extends BaseComponent {
      * Draw the Y axis line, tick marks and value labels.
      */
     protected renderYAxis(buffer: string[][]): void {
-        const ticks = this.options.yAxis.ticks || 5;
-        const range = this.scale.maxY - this.scale.minY;
         const axisX = this.chartArea.x - 1;
 
         for (let y = this.chartArea.y; y < this.chartArea.y + this.chartArea.height; y++) {
             this.setCell(buffer, axisX, y, '│');
         }
 
-        for (let i = 0; i <= ticks; i++) {
-            const value = this.scale.minY + (range * i / ticks);
-            const label = this.formatYValue(value);
-            const y = this.chartArea.y + this.chartArea.height - 1 -
-                Math.round((i / ticks) * (this.chartArea.height - 1));
+        for (const tick of this.getYTicks()) {
+            const label = this.formatYValue(tick.value);
+            const y = this.chartArea.y + this.chartArea.height - 1 - tick.offset;
 
             this.setCell(buffer, axisX, y, '┤');
             const labelX = axisX - label.length - 1;

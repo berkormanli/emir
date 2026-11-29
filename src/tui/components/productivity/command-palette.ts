@@ -1,6 +1,7 @@
 import { BaseComponent } from '../../base-component';
 import { InputEvent, Position, Size } from '../../types';
 import { ThemeManager } from '../../theme';
+import { AnsiUtils } from '../../ansi-utils';
 
 export interface Command {
     id: string;
@@ -63,33 +64,40 @@ export class CommandPalette extends BaseComponent {
 
     registerCommand(command: Command): void {
         this.commands.push(command);
+        this.refreshResults();
     }
 
     registerCommands(commands: Command[]): void {
         this.commands.push(...commands);
+        this.refreshResults();
     }
 
     unregisterCommand(commandId: string): void {
         const index = this.commands.findIndex(cmd => cmd.id === commandId);
         if (index !== -1) {
             this.commands.splice(index, 1);
+            this.recentCommands = this.recentCommands.filter(cmd => cmd.id !== commandId);
+            this.refreshResults();
         }
     }
 
     show(): void {
         this.isShowing = true;
         this.searchQuery = '';
-        this.selectedIndex = 0;
-        this.searchResults = [];
         this.focus();
+        this.performSearch();
+        this.markDirty();
+    }
 
-        if (this.config.showRecent && this.recentCommands.length > 0) {
-            this.searchResults = this.recentCommands.map(cmd => ({
-                ...cmd,
-                score: 1000
-            }));
-        }
-
+    /**
+     * Re-run the current search while the palette is open, keeping the
+     * selection where possible.
+     */
+    private refreshResults(): void {
+        if (!this.isShowing) return;
+        const selected = this.selectedIndex;
+        this.performSearch();
+        this.selectedIndex = Math.max(0, Math.min(selected, this.searchResults.length - 1));
         this.markDirty();
     }
 
@@ -210,17 +218,13 @@ export class CommandPalette extends BaseComponent {
 
     private performSearch(): void {
         if (this.searchQuery.length === 0) {
-            if (this.config.showRecent && this.recentCommands.length > 0) {
-                this.searchResults = this.recentCommands.map(cmd => ({
-                    ...cmd,
-                    score: 1000
-                }));
-            } else {
-                this.searchResults = this.commands.slice(0, this.config.maxResults).map(cmd => ({
-                    ...cmd,
-                    score: 500
-                }));
-            }
+            // Recent commands first, then the rest in registration order
+            const recent = this.config.showRecent ? this.recentCommands : [];
+            const recentIds = new Set(recent.map(cmd => cmd.id));
+            this.searchResults = [
+                ...recent.map(cmd => ({ ...cmd, score: 1000 })),
+                ...this.commands.filter(cmd => !recentIds.has(cmd.id)).map(cmd => ({ ...cmd, score: 500 }))
+            ].slice(0, this.config.maxResults);
             this.selectedIndex = 0;
             return;
         }
@@ -333,16 +337,21 @@ export class CommandPalette extends BaseComponent {
     render(): string {
         if (!this.isShowing) return '';
 
-        const theme = this.theme.getCurrentTheme();
+        const { width, height } = this.size;
         const lines: string[] = [];
 
-        const searchLine = `${this.config.placeholder} ${this.searchQuery}_`;
-        lines.push(this.theme.applyColor(searchLine, 'textPrimary'));
+        // Prompt: the query with a cursor, or the placeholder while it is empty
+        const searchLine = this.searchQuery.length > 0
+            ? this.theme.applyColor(AnsiUtils.fit(`> ${this.searchQuery}_`, width), 'textPrimary')
+            : this.theme.applyColor('> ', 'textPrimary') +
+              this.theme.applyColor(AnsiUtils.fit(this.config.placeholder, Math.max(0, width - 2)), 'textDisabled');
+        lines.push(searchLine);
 
-        if (this.searchResults.length === 0 && this.searchQuery.length > 0) {
+        if (this.searchResults.length === 0) {
             lines.push('');
-            lines.push(this.theme.applyColor('  No commands found', 'textDisabled'));
-            return lines.slice(0, this.size.height).join('\n');
+            const message = this.searchQuery.length > 0 ? '  No commands found' : '  No commands';
+            lines.push(this.theme.applyColor(message, 'textDisabled'));
+            return this.fitToSize(lines);
         }
 
         let lastCategory = '';
@@ -351,15 +360,13 @@ export class CommandPalette extends BaseComponent {
             const command = this.searchResults[i];
             const isSelected = i === this.selectedIndex;
 
-            let line = '';
-
             if (this.config.showCategories && command.category && command.category !== lastCategory) {
                 if (i > 0) lines.push('');
                 lines.push(this.theme.applyColor(` ${command.category}`, 'muted'));
                 lastCategory = command.category;
             }
 
-            line += ' ';
+            let line = ' ';
 
             if (this.config.showShortcuts && command.shortcut) {
                 const shortcut = command.shortcut.join(' or ');
@@ -393,13 +400,13 @@ export class CommandPalette extends BaseComponent {
 
             if (command.description) {
                 const desc = ' - ' + command.description;
-                const maxLength = this.size.width - line.length - 2;
-                if (desc.length > maxLength) {
-                    line += this.theme.applyColor(desc.substring(0, maxLength - 3) + '...', 'textSecondary');
-                } else {
-                    line += this.theme.applyColor(desc, 'textSecondary');
+                const maxLength = width - AnsiUtils.visibleLength(line);
+                if (maxLength > 0) {
+                    line += this.theme.applyColor(AnsiUtils.truncate(desc, maxLength, '…'), 'textSecondary');
                 }
             }
+
+            line = AnsiUtils.fit(line, width);
 
             if (isSelected) {
                 line = this.theme.applyColor(line, 'primary');
@@ -408,9 +415,21 @@ export class CommandPalette extends BaseComponent {
 
             lines.push(line);
 
-            if (lines.length >= this.size.height) break;
+            if (lines.length >= height) break;
         }
 
-        return lines.join('\n');
+        return this.fitToSize(lines);
+    }
+
+    /**
+     * Exactly `size.height` lines of `size.width` columns.
+     */
+    private fitToSize(lines: string[]): string {
+        const { width, height } = this.size;
+        const result = lines.slice(0, Math.max(0, height)).map(line => AnsiUtils.fit(line, width));
+        while (result.length < height) {
+            result.push(' '.repeat(Math.max(0, width)));
+        }
+        return result.join('\n');
     }
 }

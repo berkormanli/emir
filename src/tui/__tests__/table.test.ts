@@ -549,7 +549,9 @@ describe('Table', () => {
             expect(rendered).toContain('ID');
             expect(rendered).toContain('Name');
             const lines = rendered.split('\n');
-            expect(lines.length).toBeLessThan(6); // Just header and borders
+            // Padded to the full size, but only the header and borders have content
+            expect(lines).toHaveLength(24);
+            expect(lines.filter(line => line.trim() !== '').length).toBeLessThan(6);
         });
 
         it('should truncate long text with ellipsis', () => {
@@ -723,9 +725,9 @@ describe('Table', () => {
 
         it('should handle zero-size table gracefully', () => {
             const table = new Table('zero', columns, data, {}, { width: 0, height: 0 });
-            const rendered = table.render();
-            
-            expect(rendered).toBeTruthy();
+            expect(() => table.render()).not.toThrow();
+            // Zero height means zero lines
+            expect(table.render()).toBe('');
         });
     });
 });

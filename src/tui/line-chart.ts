@@ -97,8 +97,117 @@ export class LineChart extends Chart {
      * X range covers the longest series rather than all points combined.
      */
     protected calculateScale(): ChartScale {
-        const scale = super.calculateScale();
-        return { ...scale, maxX: Math.max(this.getXLabels().length - 1, 1) };
+        const scale = { ...super.calculateScale(), maxX: Math.max(this.getXLabels().length - 1, 1) };
+        if (this.data.length === 0) return scale;
+
+        const rows = this.getPlotHeight() - 1;
+        if (rows < 1) return scale;
+
+        const values = this.data.map(d => d.value).filter(v => Number.isFinite(v));
+        if (values.length === 0) return scale;
+
+        const userMin = this.options.yAxis.min;
+        const userMax = this.options.yAxis.max;
+        if (userMin !== undefined && userMax !== undefined) return scale;
+
+        // Pick a "nice" value per tick so every tick lands exactly on a row
+        // and every row stands for an exact value.
+        const rowStep = this.getYTickRowStep();
+        const dataMin = Math.min(...values, 0);
+        const dataMax = Math.max(...values);
+
+        if (userMax !== undefined) {
+            // Only the top is fixed: keep it and the default bottom.
+            return { ...scale, minY: dataMin, maxY: userMax > dataMin ? userMax : dataMin + 1 };
+        }
+
+        const low = userMin ?? dataMin;
+        const range = Math.max(dataMax - low, 0) || Math.abs(low) || 1;
+        let step = LineChart.niceStep(range * rowStep / rows);
+
+        for (let attempt = 0; attempt < 20; attempt++) {
+            const minY = userMin ?? Math.floor(low / step) * step;
+            const maxY = minY + (step / rowStep) * rows;
+            if (maxY >= dataMax) {
+                return { ...scale, minY, maxY };
+            }
+            step = LineChart.niceStep(step * 1.0001);
+        }
+
+        return scale;
+    }
+
+    /**
+     * Smallest "nice" number (1, 1.5, 2, 2.5, 3, 4, 5, 6, 8 times a power of
+     * ten) that is at least `value`.
+     */
+    private static niceStep(value: number): number {
+        if (!(value > 0) || !Number.isFinite(value)) return 1;
+        const exponent = Math.floor(Math.log10(value));
+        const magnitude = Math.pow(10, exponent);
+        const fraction = value / magnitude;
+        for (const nice of [1, 1.5, 2, 2.5, 3, 4, 5, 6, 8, 10]) {
+            if (fraction <= nice + 1e-9) {
+                return LineChart.roundValue(nice * magnitude);
+            }
+        }
+        return 10 * magnitude;
+    }
+
+    /**
+     * Like the base format, but keeps up to two decimals so tick labels
+     * from steps such as 0.25 stay exact.
+     */
+    protected formatYValue(value: number): string {
+        if (this.options.yAxis.format || Math.abs(value) >= 1000 || value % 1 === 0) {
+            return super.formatYValue(value);
+        }
+        return String(Number(value.toFixed(2)));
+    }
+
+    /**
+     * Strip floating point noise (0.30000000000000004 -> 0.3).
+     */
+    private static roundValue(value: number): number {
+        return Number.parseFloat(value.toPrecision(12));
+    }
+
+    /**
+     * Rows between Y ticks. Chooses the spacing whose tick count is closest
+     * to `yAxis.ticks`, preferring spacings that put a tick on the top row.
+     */
+    private getYTickRowStep(): number {
+        const rows = this.getPlotHeight() - 1;
+        if (rows < 1) return 1;
+        const wanted = Math.max(1, this.options.yAxis.ticks || 5);
+
+        let best = 1;
+        let bestScore = Infinity;
+        for (let step = 1; step <= rows; step++) {
+            const score = Math.abs(Math.floor(rows / step) - wanted) + (rows % step === 0 ? 0 : 1.5);
+            if (score < bestScore) {
+                best = step;
+                bestScore = score;
+            }
+        }
+        return best;
+    }
+
+    /**
+     * Ticks sit on whole rows, evenly spaced, each labelled with the exact
+     * value of its row.
+     */
+    protected getYTicks(): { value: number; offset: number }[] {
+        const rows = this.getPlotHeight() - 1;
+        const { minY, maxY } = this.scale;
+        if (rows < 1) return [{ value: minY, offset: 0 }];
+
+        const rowStep = this.getYTickRowStep();
+        const ticks: { value: number; offset: number }[] = [];
+        for (let offset = 0; offset <= rows; offset += rowStep) {
+            ticks.push({ value: LineChart.roundValue(minY + (offset / rows) * (maxY - minY)), offset });
+        }
+        return ticks;
     }
 
     /**
@@ -110,34 +219,37 @@ export class LineChart extends Chart {
     }
 
     /**
-     * Get line characters based on style
+     * Line characters for the current style. `corners` are the turns a line
+     * makes when it changes row: `topLeft` joins down and right (╭),
+     * `topRight` left and down (╮), `bottomLeft` up and right (╰) and
+     * `bottomRight` left and up (╯).
      */
-    protected getLineChars(): { horizontal: string; vertical: string; diagonal: string[] } {
+    protected getLineChars(): {
+        horizontal: string;
+        vertical: string;
+        diagonal: string[];
+        corners: { topLeft: string; topRight: string; bottomLeft: string; bottomRight: string };
+    } {
+        const rounded = { topLeft: '╭', topRight: '╮', bottomLeft: '╰', bottomRight: '╯' };
         switch (this.lineOptions.lineStyle) {
             case 'dashed':
-                return {
-                    horizontal: '╌',
-                    vertical: '╎',
-                    diagonal: ['╱', '╲']
-                };
+                return { horizontal: '╌', vertical: '╎', diagonal: ['╱', '╲'], corners: rounded };
             case 'dotted':
                 return {
                     horizontal: '·',
                     vertical: '·',
-                    diagonal: ['·', '·']
+                    diagonal: ['·', '·'],
+                    corners: { topLeft: '·', topRight: '·', bottomLeft: '·', bottomRight: '·' }
                 };
             case 'double':
                 return {
                     horizontal: '═',
                     vertical: '║',
-                    diagonal: ['╱', '╲']
+                    diagonal: ['╱', '╲'],
+                    corners: { topLeft: '╔', topRight: '╗', bottomLeft: '╚', bottomRight: '╝' }
                 };
             default: // solid
-                return {
-                    horizontal: '─',
-                    vertical: '│',
-                    diagonal: ['╱', '╲']
-                };
+                return { horizontal: '─', vertical: '│', diagonal: ['╱', '╲'], corners: rounded };
         }
     }
 
@@ -158,257 +270,167 @@ export class LineChart extends Chart {
     }
 
     /**
-     * Draw line between two points
+     * Value of the series at every column between its first and last point,
+     * following the current interpolation. `points` holds each point's
+     * column and value, in order.
      */
-    protected drawLine(
-        buffer: string[][],
-        x1: number,
-        y1: number,
-        x2: number,
-        y2: number,
-        color: number,
-        seriesIndex: number
-    ): void {
-        const chars = this.getLineChars();
-        
-        // Bresenham's line algorithm
-        const dx = Math.abs(x2 - x1);
-        const dy = Math.abs(y2 - y1);
-        const sx = x1 < x2 ? 1 : -1;
-        const sy = y1 < y2 ? 1 : -1;
-        let err = dx - dy;
-        
-        let x = x1;
-        let y = y1;
-        
-        while (true) {
-            // Determine line character based on direction
-            let lineChar: string;
-            if (dx > dy * 2) {
-                lineChar = chars.horizontal;
-            } else if (dy > dx * 2) {
-                lineChar = chars.vertical;
-            } else {
-                lineChar = (sx * sy > 0) ? chars.diagonal[1] : chars.diagonal[0];
-            }
-            
-            // Draw point if within bounds
-            if (x >= this.chartArea.x && x < this.chartArea.x + this.chartArea.width &&
-                y >= this.chartArea.y && y < this.chartArea.y + this.chartArea.height) {
-                
-                // Store in line buffer for layering
-                if (!this.lineBuffer[y][x] || seriesIndex > 0) {
-                    this.lineBuffer[y][x] = AnsiUtils.setForegroundColor(color) + lineChar + AnsiUtils.reset();
-                }
-            }
-            
-            if (x === x2 && y === y2) break;
-            
-            const e2 = 2 * err;
-            if (e2 > -dy) {
-                err -= dy;
-                x += sx;
-            }
-            if (e2 < dx) {
-                err += dx;
-                y += sy;
-            }
+    protected interpolateColumns(points: { x: number; value: number }[]): Map<number, number> {
+        const columns = new Map<number, number>();
+        if (points.length === 0) return columns;
+        if (points.length === 1) {
+            columns.set(points[0].x, points[0].value);
+            return columns;
         }
-    }
 
-    /**
-     * Draw smooth curve using cubic bezier interpolation
-     */
-    protected drawSmoothLine(
-        buffer: string[][],
-        points: { x: number; y: number }[],
-        color: number,
-        seriesIndex: number
-    ): void {
-        if (points.length < 2) return;
-        
         const tension = this.lineOptions.tension;
-        
-        for (let i = 0; i < points.length - 1; i++) {
-            const p0 = points[Math.max(0, i - 1)];
+        const last = points.length - 1;
+        const tangent = (i: number) =>
+            tension * (points[Math.min(i + 1, last)].value - points[Math.max(i - 1, 0)].value);
+
+        for (let i = 0; i < last; i++) {
             const p1 = points[i];
             const p2 = points[i + 1];
-            const p3 = points[Math.min(points.length - 1, i + 2)];
-            
-            // Calculate control points
-            const cp1x = p1.x + (p2.x - p0.x) * tension;
-            const cp1y = p1.y + (p2.y - p0.y) * tension;
-            const cp2x = p2.x - (p3.x - p1.x) * tension;
-            const cp2y = p2.y - (p3.y - p1.y) * tension;
-            
-            // Draw bezier curve using line segments
-            const steps = Math.max(Math.abs(p2.x - p1.x), Math.abs(p2.y - p1.y));
-            let prevX = p1.x;
-            let prevY = p1.y;
-            
-            for (let t = 1; t <= steps; t++) {
-                const s = t / steps;
-                const s2 = s * s;
-                const s3 = s2 * s;
-                
-                // Cubic bezier formula
-                const x = Math.round(
-                    (1 - s) * (1 - s) * (1 - s) * p1.x +
-                    3 * (1 - s) * (1 - s) * s * cp1x +
-                    3 * (1 - s) * s2 * cp2x +
-                    s3 * p2.x
-                );
-                
-                const y = Math.round(
-                    (1 - s) * (1 - s) * (1 - s) * p1.y +
-                    3 * (1 - s) * (1 - s) * s * cp1y +
-                    3 * (1 - s) * s2 * cp2y +
-                    s3 * p2.y
-                );
-                
-                this.drawLine(buffer, prevX, prevY, x, y, color, seriesIndex);
-                prevX = x;
-                prevY = y;
+            const span = p2.x - p1.x;
+            columns.set(p1.x, p1.value);
+            if (span <= 0) continue;
+
+            const m1 = tangent(i);
+            const m2 = tangent(i + 1);
+            for (let x = p1.x + 1; x <= p2.x; x++) {
+                const t = (x - p1.x) / span;
+                let value: number;
+                switch (this.lineOptions.interpolation) {
+                    case 'step':
+                        value = x < p2.x ? p1.value : p2.value;
+                        break;
+                    case 'smooth': {
+                        // Cubic Hermite (cardinal spline) through the points
+                        const t2 = t * t;
+                        const t3 = t2 * t;
+                        value =
+                            (2 * t3 - 3 * t2 + 1) * p1.value +
+                            (t3 - 2 * t2 + t) * m1 +
+                            (-2 * t3 + 3 * t2) * p2.value +
+                            (t3 - t2) * m2;
+                        break;
+                    }
+                    default: // linear
+                        value = p1.value + (p2.value - p1.value) * t;
+                }
+                columns.set(x, value);
             }
         }
+
+        return columns;
     }
 
     /**
-     * Draw step line
+     * Row for a value, clamped to the plotting area.
      */
-    protected drawStepLine(
-        buffer: string[][],
-        points: { x: number; y: number }[],
-        color: number,
-        seriesIndex: number
-    ): void {
+    protected valueToRow(value: number): number {
+        const row = this.mapToChart(0, value).y;
+        return Math.max(this.chartArea.y, Math.min(this.chartArea.y + this.chartArea.height - 1, row));
+    }
+
+    /**
+     * Draw one series as a connected line: one row per column, joined by
+     * corners and vertical runs wherever the row changes.
+     */
+    protected drawSeriesLine(rows: Map<number, number>, color: number, seriesIndex: number): void {
         const chars = this.getLineChars();
-        
-        for (let i = 0; i < points.length - 1; i++) {
-            const p1 = points[i];
-            const p2 = points[i + 1];
-            
-            // Draw horizontal line to next x position
-            for (let x = p1.x; x !== p2.x; x += (p2.x > p1.x ? 1 : -1)) {
-                if (x >= this.chartArea.x && x < this.chartArea.x + this.chartArea.width &&
-                    p1.y >= this.chartArea.y && p1.y < this.chartArea.y + this.chartArea.height) {
-                    if (!this.lineBuffer[p1.y][x] || seriesIndex > 0) {
-                        this.lineBuffer[p1.y][x] = AnsiUtils.setForegroundColor(color) + chars.horizontal + AnsiUtils.reset();
-                    }
-                }
+        const put = (x: number, y: number, char: string) => {
+            if (x < this.chartArea.x || x >= this.chartArea.x + this.chartArea.width) return;
+            if (y < this.chartArea.y || y >= this.chartArea.y + this.chartArea.height) return;
+            if (!this.lineBuffer[y][x] || seriesIndex > 0) {
+                this.lineBuffer[y][x] = AnsiUtils.setForegroundColor(color) + char + AnsiUtils.reset();
             }
-            
-            // Draw vertical line to next y position
-            const startY = Math.min(p1.y, p2.y);
-            const endY = Math.max(p1.y, p2.y);
-            for (let y = startY; y <= endY; y++) {
-                if (p2.x >= this.chartArea.x && p2.x < this.chartArea.x + this.chartArea.width &&
-                    y >= this.chartArea.y && y < this.chartArea.y + this.chartArea.height) {
-                    if (!this.lineBuffer[y][p2.x] || seriesIndex > 0) {
-                        this.lineBuffer[y][p2.x] = AnsiUtils.setForegroundColor(color) + chars.vertical + AnsiUtils.reset();
-                    }
-                }
+        };
+
+        const columns = Array.from(rows.keys()).sort((a, b) => a - b);
+        let prevRow: number | undefined;
+        for (const x of columns) {
+            const row = rows.get(x)!;
+            if (prevRow === undefined || prevRow === row) {
+                put(x, row, chars.horizontal);
+            } else if (row < prevRow) {
+                // Rising: come in from the left, turn up, then turn right
+                put(x, prevRow, chars.corners.bottomRight);
+                for (let y = row + 1; y < prevRow; y++) put(x, y, chars.vertical);
+                put(x, row, chars.corners.topLeft);
+            } else {
+                // Falling: come in from the left, turn down, then turn right
+                put(x, prevRow, chars.corners.topRight);
+                for (let y = prevRow + 1; y < row; y++) put(x, y, chars.vertical);
+                put(x, row, chars.corners.bottomLeft);
             }
+            prevRow = row;
         }
     }
 
     /**
-     * Fill area under line
+     * Fill the cells below the line in every column it covers.
      */
     protected fillAreaUnderLine(
         buffer: string[][],
-        points: { x: number; y: number }[],
+        rows: Map<number, number>,
         color: number,
         opacity: number
     ): void {
-        // Use different fill characters based on opacity
         const fillChars = ['░', '▒', '▓'];
-        const fillChar = fillChars[Math.min(2, Math.floor(opacity * 3))];
-        
-        // Create a map of y values for each x
-        const yValues = new Map<number, number>();
-        for (const point of points) {
-            yValues.set(point.x, point.y);
-        }
-        
-        // Fill from line to bottom
-        for (let x = this.chartArea.x; x < this.chartArea.x + this.chartArea.width; x++) {
-            const lineY = yValues.get(x);
-            if (lineY !== undefined) {
-                for (let y = lineY + 1; y < this.chartArea.y + this.chartArea.height; y++) {
-                    if (!this.lineBuffer[y][x]) {
-                        buffer[y][x] = AnsiUtils.setForegroundColor(color) + fillChar + AnsiUtils.reset();
-                    }
+        const fillChar = fillChars[Math.max(0, Math.min(2, Math.floor(opacity * 3)))];
+        const bottom = this.chartArea.y + this.chartArea.height;
+
+        rows.forEach((lineY, x) => {
+            if (x < this.chartArea.x || x >= this.chartArea.x + this.chartArea.width) return;
+            for (let y = lineY + 1; y < bottom; y++) {
+                if (!this.lineBuffer[y][x]) {
+                    buffer[y][x] = AnsiUtils.setForegroundColor(color) + fillChar + AnsiUtils.reset();
                 }
             }
-        }
+        });
     }
 
     /**
      * Render lines for all series
      */
     protected renderLines(buffer: string[][]): void {
-        // Fresh line buffer sized to the current chart
         this.lineBuffer = [];
         for (let y = 0; y < this.size.height; y++) {
             this.lineBuffer[y] = new Array(Math.max(0, this.size.width)).fill(null);
         }
-        
+
         let seriesIndex = 0;
-        this.series.forEach((seriesData, seriesName) => {
+        this.series.forEach(seriesData => {
             const color = this.getSeriesColor(seriesIndex);
-            
-            // Map data points to chart coordinates (series data keeps insertion order)
-            const chartPoints: { x: number; y: number }[] = [];
-            seriesData.forEach((point, index) => {
-                const coords = this.mapToChart(index, point.value);
-                chartPoints.push(coords);
-            });
-            
-            // Fill area if enabled (do this before drawing lines)
-            if (this.lineOptions.fillArea && chartPoints.length > 1) {
-                this.fillAreaUnderLine(buffer, chartPoints, color, this.lineOptions.fillOpacity);
-            }
-            
-            // Draw lines based on interpolation
-            if (chartPoints.length > 1) {
-                switch (this.lineOptions.interpolation) {
-                    case 'smooth':
-                        this.drawSmoothLine(buffer, chartPoints, color, seriesIndex);
-                        break;
-                    case 'step':
-                        this.drawStepLine(buffer, chartPoints, color, seriesIndex);
-                        break;
-                    default: // linear
-                        for (let i = 0; i < chartPoints.length - 1; i++) {
-                            this.drawLine(
-                                buffer,
-                                chartPoints[i].x,
-                                chartPoints[i].y,
-                                chartPoints[i + 1].x,
-                                chartPoints[i + 1].y,
-                                color,
-                                seriesIndex
-                            );
-                        }
+
+            const points = seriesData
+                .map((point, index) => ({ x: this.mapToChart(index, 0).x, value: point.value }))
+                .filter(point => Number.isFinite(point.value));
+
+            const rows = new Map<number, number>();
+            this.interpolateColumns(points).forEach((value, x) => rows.set(x, this.valueToRow(value)));
+
+            if (points.length > 1) {
+                this.drawSeriesLine(rows, color, seriesIndex);
+                if (this.lineOptions.fillArea) {
+                    this.fillAreaUnderLine(buffer, rows, color, this.lineOptions.fillOpacity);
                 }
             }
-            
-            // Draw points if enabled
+
             if (this.lineOptions.showPoints && this.lineOptions.pointMarker !== 'none') {
                 const markerChar = this.getPointMarkerChar(this.lineOptions.pointMarker);
-                chartPoints.forEach(point => {
-                    if (point.x >= this.chartArea.x && point.x < this.chartArea.x + this.chartArea.width &&
-                        point.y >= this.chartArea.y && point.y < this.chartArea.y + this.chartArea.height) {
-                        this.lineBuffer[point.y][point.x] = AnsiUtils.setForegroundColor(color) + markerChar + AnsiUtils.reset();
+                points.forEach(point => {
+                    const x = point.x;
+                    const y = this.valueToRow(point.value);
+                    if (x >= this.chartArea.x && x < this.chartArea.x + this.chartArea.width) {
+                        this.lineBuffer[y][x] = AnsiUtils.setForegroundColor(color) + markerChar + AnsiUtils.reset();
                     }
                 });
             }
-            
+
             seriesIndex++;
         });
-        
-        // Copy line buffer to main buffer
+
         for (let y = 0; y < this.size.height; y++) {
             for (let x = 0; x < this.size.width; x++) {
                 const cell = this.lineBuffer[y][x];
@@ -437,15 +459,15 @@ export class LineChart extends Chart {
     }
 
     /**
-     * Render grid lines
+     * Dotted grid lines on the Y tick rows above the bottom one.
      */
     protected renderGridLines(buffer: string[][]): void {
         const gridChar = '·';
-        const ticks = this.options.yAxis?.ticks || 5;
-        
-        // Horizontal grid lines
-        for (let i = 1; i < ticks; i++) {
-            const y = this.chartArea.y + Math.round((i / ticks) * this.chartArea.height);
+        const bottom = this.chartArea.y + this.chartArea.height - 1;
+
+        for (const tick of this.getYTicks()) {
+            if (tick.offset === 0) continue;
+            const y = bottom - tick.offset;
             if (y < 0 || y >= buffer.length) continue;
             for (let x = this.chartArea.x; x < this.chartArea.x + this.chartArea.width; x++) {
                 if (buffer[y][x] === ' ') {
