@@ -529,7 +529,7 @@ export class AnimationSystem extends EventEmitter {
     }
 
     // Apply color effects
-    if (state.backgroundColor !== 0) {
+    if (typeof state.backgroundColor === 'number' && state.backgroundColor !== 0) {
       output = AnsiUtils.colorText(output, state.backgroundColor);
     }
 

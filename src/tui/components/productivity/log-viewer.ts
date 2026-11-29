@@ -1,6 +1,6 @@
 import { BaseComponent } from '../../base-component';
 import { InputEvent, Position, Size } from '../../types';
-import { ThemeManager } from '../../theme';
+import { ThemeManager, type ColorScheme } from '../../theme';
 
 export enum LogLevel {
     DEBUG = 0,
@@ -236,7 +236,16 @@ export class LogViewer extends BaseComponent {
         }
     }
 
-    private getLevelColor(level: LogLevel): string {
+    /**
+     * Copy text to the system clipboard when the runtime exposes the
+     * Clipboard API (`navigator.clipboard`); a no-op otherwise.
+     */
+    private writeToClipboard(text: string): void {
+        const nav = (globalThis as { navigator?: { clipboard?: { writeText(data: string): Promise<void> } } }).navigator;
+        nav?.clipboard?.writeText(text).catch(() => {});
+    }
+
+    private getLevelColor(level: LogLevel): keyof ColorScheme {
         switch (level) {
             case LogLevel.DEBUG: return 'muted';
             case LogLevel.INFO: return 'info';
@@ -260,7 +269,7 @@ export class LogViewer extends BaseComponent {
 
         while (index !== -1) {
             result += text.substring(lastEnd, index);
-            result += theme.applyColor(
+            result += this.theme.applyColor(
                 text.substring(index, index + this.searchTerm.length),
                 'warning'
             );
@@ -307,14 +316,14 @@ export class LogViewer extends BaseComponent {
 
                 case 'c':
                     if (input.ctrl) {
-                        navigator.clipboard.writeText(this.copySelected());
+                        this.writeToClipboard(this.copySelected());
                         return true;
                     }
                     break;
 
                 case 'e':
                     if (input.ctrl) {
-                        navigator.clipboard.writeText(this.exportLogs());
+                        this.writeToClipboard(this.exportLogs());
                         return true;
                     }
                     break;
@@ -451,7 +460,7 @@ export class LogViewer extends BaseComponent {
 
         if (this.isSearching) {
             const searchLine = `Search: ${this.searchTerm}_`;
-            lines.push(theme.applyColor(searchLine, 'warning'));
+            lines.push(this.theme.applyColor(searchLine, 'warning'));
         }
 
         let currentLine = 0;
@@ -471,7 +480,7 @@ export class LogViewer extends BaseComponent {
                     for (const line of wrappedLines) {
                         if (currentLine >= this.scrollOffset && lines.length < this.size.height) {
                             if (isSelected) {
-                                lines.push(theme.applyColor(line, 'selection'));
+                                lines.push(this.theme.applyColor(line, 'selection'));
                             } else {
                                 lines.push(line);
                             }
@@ -484,7 +493,7 @@ export class LogViewer extends BaseComponent {
                     for (const line of entryLines) {
                         if (currentLine >= this.scrollOffset && lines.length < this.size.height) {
                             if (isSelected) {
-                                lines.push(theme.applyColor(line, 'selection'));
+                                lines.push(this.theme.applyColor(line, 'selection'));
                             } else {
                                 lines.push(line);
                             }

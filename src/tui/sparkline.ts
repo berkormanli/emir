@@ -1,5 +1,4 @@
 import { BaseComponent } from './base-component';
-import { Size } from './types';
 import { AnsiUtils } from './ansi-utils';
 
 /**
@@ -32,9 +31,9 @@ export interface SparklineOptions {
 export class Sparkline extends BaseComponent {
     private data: number[];
     private options: Required<SparklineOptions>;
-    private min: number;
-    private max: number;
-    private range: number;
+    private min: number = 0;
+    private max: number = 1;
+    private range: number = 1;
 
     constructor(
         id: string,
@@ -43,7 +42,8 @@ export class Sparkline extends BaseComponent {
         width: number = 20
     ) {
         super(id);
-        this.data = data;
+        // Copy so that later additions never mutate the caller's array
+        this.data = [...data];
         this.size = { width, height: 1 };
         
         this.options = {
@@ -84,7 +84,7 @@ export class Sparkline extends BaseComponent {
      * Set data
      */
     setData(data: number[]): void {
-        this.data = data;
+        this.data = [...data];
         this.updateStats();
         this.markDirty();
     }
@@ -108,8 +108,9 @@ export class Sparkline extends BaseComponent {
      * Get Unicode block character for height
      */
     private getBlockChar(height: number): string {
-        const blocks = [' ', '▁', '▂', '▃', '▄', '▅', '▆', '▇', '█'];
-        const index = Math.min(8, Math.max(0, Math.round(height * 8)));
+        // The lowest value still shows as the smallest block so the line stays visible
+        const blocks = ['▁', '▂', '▃', '▄', '▅', '▆', '▇', '█'];
+        const index = Math.min(7, Math.max(0, Math.round(height * 7)));
         return blocks[index];
     }
 
@@ -154,7 +155,7 @@ export class Sparkline extends BaseComponent {
         }
         
         // Calculate available width for sparkline
-        let availableWidth = this.size.width - this.options.prefix.length - this.options.suffix.length;
+        let availableWidth = this.size.width - AnsiUtils.visibleLength(this.options.prefix) - AnsiUtils.visibleLength(this.options.suffix);
         
         // Reserve space for labels if needed
         if (this.options.showFirst || this.options.showLast) {
@@ -220,7 +221,7 @@ export class Sparkline extends BaseComponent {
         }
         
         // Calculate available width
-        const availableWidth = this.size.width - this.options.prefix.length - this.options.suffix.length;
+        const availableWidth = this.size.width - AnsiUtils.visibleLength(this.options.prefix) - AnsiUtils.visibleLength(this.options.suffix);
         
         // Sample data
         const sparkData = this.resampleData(availableWidth);
@@ -256,7 +257,7 @@ export class Sparkline extends BaseComponent {
         }
         
         // Calculate available width
-        const availableWidth = this.size.width - this.options.prefix.length - this.options.suffix.length;
+        const availableWidth = this.size.width - AnsiUtils.visibleLength(this.options.prefix) - AnsiUtils.visibleLength(this.options.suffix);
         
         // Sample data (use half width for braille)
         const sparkData = this.resampleData(availableWidth * 2);
@@ -294,7 +295,7 @@ export class Sparkline extends BaseComponent {
         }
         
         // Calculate available width
-        const availableWidth = this.size.width - this.options.prefix.length - this.options.suffix.length;
+        const availableWidth = this.size.width - AnsiUtils.visibleLength(this.options.prefix) - AnsiUtils.visibleLength(this.options.suffix);
         
         // Sample data
         const sparkData = this.resampleData(availableWidth);
@@ -323,8 +324,10 @@ export class Sparkline extends BaseComponent {
      * Resample data to fit width
      */
     private resampleData(targetWidth: number): number[] {
-        if (this.data.length === 0) return [];
+        if (this.data.length === 0 || targetWidth <= 0) return [];
         if (this.data.length === targetWidth) return [...this.data];
+        if (targetWidth === 1) return [this.data[this.data.length - 1]];
+        if (this.data.length === 1) return new Array(targetWidth).fill(this.data[0]);
         
         const result: number[] = [];
         

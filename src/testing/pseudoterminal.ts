@@ -4,6 +4,8 @@
 
 import { EventEmitter } from 'node:events';
 import { Writable, Readable } from 'node:stream';
+import type { ChildProcess } from 'node:child_process';
+import type { Interface } from 'node:readline';
 
 // Bun-compatible process spawning
 const getProcessSpawner = () => {
@@ -17,7 +19,7 @@ const getProcessSpawner = () => {
                     stderr: proc.stderr,
                     stdin: proc.stdin,
                     pid: proc.pid,
-                    kill: (signal?: string) => proc.kill(signal || 'SIGTERM'),
+                    kill: (signal?: NodeJS.Signals | number) => proc.kill(signal || 'SIGTERM'),
                     on: (event: string, handler: Function) => {
                         if (event === 'exit') {
                             proc.exited.then((code) => handler(code));
@@ -25,7 +27,7 @@ const getProcessSpawner = () => {
                     },
                     once: (event: string, handler: Function) => {
                         if (event === 'exit') {
-                            proc.exited.then(handler);
+                            proc.exited.then((code) => handler(code));
                         }
                     }
                 };
@@ -303,7 +305,7 @@ export class PseudoTerminal extends EventEmitter {
     /**
      * Kill the process
      */
-    kill(signal?: string): void {
+    kill(signal?: NodeJS.Signals | number): void {
         if (this.process) {
             this.process.kill(signal);
         }

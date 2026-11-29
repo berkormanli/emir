@@ -2,6 +2,24 @@ import { BaseComponent } from '../../base-component';
 import { InputEvent, Position, Size, Component } from '../../types';
 import { ThemeManager } from '../../theme';
 
+/** Position a child component; uses BaseComponent's setter (which marks it dirty) when available. */
+function setChildPosition(component: Component, position: Position): void {
+    if (component instanceof BaseComponent) {
+        component.setPosition(position);
+    } else {
+        component.position = position;
+    }
+}
+
+/** Resize a child component; uses BaseComponent's setter (which marks it dirty) when available. */
+function setChildSize(component: Component, size: Size): void {
+    if (component instanceof BaseComponent) {
+        component.setSize(size);
+    } else {
+        component.size = size;
+    }
+}
+
 export interface SplitPaneConfig {
     orientation?: 'horizontal' | 'vertical';
     splitRatio?: number;
@@ -108,17 +126,17 @@ export class SplitPane extends BaseComponent {
                              Math.floor(this.size.width * this.splitRatio);
             const secondWidth = this.size.width - firstWidth;
 
-            this.firstPane.setSize({
+            setChildSize(this.firstPane, {
                 width: Math.max(1, firstWidth),
                 height: this.size.height
             });
 
-            this.secondPane.setSize({
+            setChildSize(this.secondPane, {
                 width: Math.max(1, secondWidth),
                 height: this.size.height
             });
 
-            this.secondPane.setPosition({
+            setChildPosition(this.secondPane, {
                 x: this.position.x + firstWidth,
                 y: this.position.y
             });
@@ -128,17 +146,17 @@ export class SplitPane extends BaseComponent {
                               Math.floor(this.size.height * this.splitRatio);
             const secondHeight = this.size.height - firstHeight;
 
-            this.firstPane.setSize({
+            setChildSize(this.firstPane, {
                 width: this.size.width,
                 height: Math.max(1, firstHeight)
             });
 
-            this.secondPane.setSize({
+            setChildSize(this.secondPane, {
                 width: this.size.width,
                 height: Math.max(1, secondHeight)
             });
 
-            this.secondPane.setPosition({
+            setChildPosition(this.secondPane, {
                 x: this.position.x,
                 y: this.position.y + firstHeight
             });
@@ -307,7 +325,7 @@ export class SplitPane extends BaseComponent {
 
             if (this.config.showHandles && !this.firstPaneCollapsed && !this.secondPaneCollapsed) {
                 const handleChar = this.isResizing ? '║' : '│';
-                line += theme.applyColor(handleChar, 'border');
+                line += this.theme.applyColor(handleChar, 'border');
             }
 
             if (this.secondPane && !this.secondPaneCollapsed) {
@@ -349,7 +367,7 @@ export class SplitPane extends BaseComponent {
                 lines.push(line.padEnd(this.size.width));
             } else if (y === firstHeight && this.config.showHandles && !this.firstPaneCollapsed && !this.secondPaneCollapsed) {
                 const handleChar = this.isResizing ? '═' : '─';
-                const handleLine = theme.applyColor(handleChar.repeat(this.size.width), 'border');
+                const handleLine = this.theme.applyColor(handleChar.repeat(this.size.width), 'border');
                 lines.push(handleLine);
             } else if (y > firstHeight && this.secondPane && !this.secondPaneCollapsed) {
                 const secondY = y - firstHeight - (this.config.showHandles ? 1 : 0);

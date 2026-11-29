@@ -117,6 +117,24 @@ export interface Theme {
 }
 
 /**
+ * Overrides for `createCustomTheme`: any subset of a theme, including
+ * partial color schemes, borders, spacing and typography.
+ */
+export interface ThemeOverrides {
+    description?: string;
+    colors?: Partial<ColorScheme>;
+    borders?: Partial<BorderStyle>;
+    spacing?: {
+        padding?: Partial<Theme['spacing']['padding']>;
+        margin?: Partial<Theme['spacing']['margin']>;
+        gap?: number;
+    };
+    typography?: { [K in keyof Theme['typography']]?: Partial<Typography> };
+    shadows?: boolean;
+    animations?: boolean;
+}
+
+/**
  * Predefined border character sets
  */
 export const BORDER_CHARS: Record<string, BorderChars> = {
@@ -171,6 +189,19 @@ export const BORDER_CHARS: Record<string, BorderChars> = {
         rightT: '┫',
         topT: '┳',
         bottomT: '┻'
+    },
+    ascii: {
+        topLeft: '+',
+        topRight: '+',
+        bottomLeft: '+',
+        bottomRight: '+',
+        horizontal: '-',
+        vertical: '|',
+        cross: '+',
+        leftT: '+',
+        rightT: '+',
+        topT: '+',
+        bottomT: '+'
     },
     none: {
         topLeft: '',
@@ -543,11 +574,13 @@ export class ThemeManager {
     private currentTheme: Theme;
     private themes: Map<string, Theme>;
     private colorCapabilities: number;
+    private unicodeSupported: boolean;
 
     private constructor() {
         this.currentTheme = DARK_THEME;
         this.themes = new Map();
         this.colorCapabilities = this.detectColorCapabilities();
+        this.unicodeSupported = true;
         
         // Register default themes
         this.registerTheme(LIGHT_THEME);
@@ -570,9 +603,26 @@ export class ThemeManager {
      * Detect terminal color capabilities
      */
     private detectColorCapabilities(): number {
+        const env: Record<string, string | undefined> = (typeof process !== 'undefined' && process.env) || {};
+
+        // NO_COLOR (https://no-color.org) disables color output entirely
+        if (env.NO_COLOR !== undefined && env.NO_COLOR !== '') {
+            return 0;
+        }
+
+        // FORCE_COLOR=0..3 overrides detection
+        const force = env.FORCE_COLOR;
+        if (force !== undefined && force !== '') {
+            const level = force === 'true' ? 1 : parseInt(force, 10);
+            if (level === 0) return 0;
+            if (level === 2) return 256;
+            if (level >= 3) return 16777216;
+            return 16;
+        }
+
         // Check for color support environment variables
-        const colorterm = process.env.COLORTERM;
-        const term = process.env.TERM || '';
+        const colorterm = env.COLORTERM;
+        const term = env.TERM || '';
         
         if (colorterm === 'truecolor' || colorterm === '24bit') {
             return 16777216; // 24-bit color
@@ -595,6 +645,29 @@ export class ThemeManager {
      */
     getColorCapabilities(): number {
         return this.colorCapabilities;
+    }
+
+    /**
+     * Tell the theme manager what the terminal supports, so styling degrades
+     * gracefully: with `colors: 0` no color codes are emitted, and with
+     * `unicode: false` borders fall back to ASCII characters.
+     *
+     * `TUI.start()` calls this with the detected terminal capabilities.
+     */
+    setCapabilities(capabilities: { colors?: number; unicode?: boolean }): void {
+        if (capabilities.colors !== undefined) {
+            this.colorCapabilities = capabilities.colors;
+        }
+        if (capabilities.unicode !== undefined) {
+            this.unicodeSupported = capabilities.unicode;
+        }
+    }
+
+    /**
+     * Whether Unicode box-drawing characters are used for borders.
+     */
+    isUnicodeSupported(): boolean {
+        return this.unicodeSupported;
     }
 
     /**
@@ -645,6 +718,9 @@ export class ThemeManager {
      * Apply color to text based on theme
      */
     applyColor(text: string, colorKey: keyof ColorScheme): string {
+        if (this.colorCapabilities === 0) {
+            return text;
+        }
         const color = this.currentTheme.colors[colorKey];
         return AnsiUtils.colorText(text, color);
     }
@@ -689,6 +765,9 @@ export class ThemeManager {
      */
     getBorderChars(): BorderChars {
         const borderStyle = this.currentTheme.borders;
+        if (!this.unicodeSupported && borderStyle.type !== 'none') {
+            return BORDER_CHARS.ascii;
+        }
         if (borderStyle.chars) {
             return borderStyle.chars;
         }
@@ -700,7 +779,7 @@ export class ThemeManager {
      */
     applyBorderColor(char: string): string {
         const color = this.currentTheme.borders.color;
-        if (color !== undefined) {
+        if (color !== undefined && this.colorCapabilities !== 0) {
             return AnsiUtils.colorText(char, color);
         }
         return char;
@@ -737,7 +816,7 @@ export class ThemeManager {
     /**
      * Create a custom theme based on an existing one
      */
-    createCustomTheme(name: string, baseTheme: string, overrides: Partial<Theme>): Theme {
+    createCustomTheme(name: string, baseTheme: string, overrides: ThemeOverrides): Theme {
         const base = this.themes.get(baseTheme);
         if (!base) {
             throw new Error(`Base theme '${baseTheme}' not found`);

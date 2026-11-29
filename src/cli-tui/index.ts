@@ -9,7 +9,8 @@ export {
     HybridCLI, 
     TUICommand,
     type CLIMode,
-    type HybridCLIOptions 
+    type HybridCLIOptions,
+    type HybridContext
 } from './hybrid-cli';
 
 export {

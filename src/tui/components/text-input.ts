@@ -1,6 +1,15 @@
 import { BaseComponent } from '../base-component';
 import { InputEvent, Position, Size, ValidationState } from '../types';
 import { ThemeManager } from '../theme';
+import { AnsiUtils } from '../ansi-utils';
+
+/** Small ANSI styling helpers shared by the input components. */
+const ansi = {
+    dim: (text: string): string => AnsiUtils.dim() + text + AnsiUtils.reset(),
+    italic: (text: string): string => AnsiUtils.italic() + text + AnsiUtils.reset(),
+    color: (text: string, color: number): string => AnsiUtils.colorText(text, color),
+    bgColor: (text: string, color: number): string => AnsiUtils.colorText(text, undefined, color)
+};
 
 export interface TextInputOptions {
     placeholder?: string;
@@ -19,6 +28,7 @@ export class TextInput extends BaseComponent {
     private cursorPosition: number = 0;
     private scrollOffset: number = 0;
     private selection: { start: number; end: number } | null = null;
+    private readonly ansi = ansi;
 
     constructor(id: string, options: TextInputOptions = {}) {
         super(id);
@@ -31,10 +41,15 @@ export class TextInput extends BaseComponent {
             multiline: options.multiline || false,
             readonly: options.readonly || false,
             disabled: options.disabled || false,
-            validator: options.validator || (() => ({ valid: true }))
+            validator: options.validator || (() => ({ valid: true, errors: [], warnings: [] }))
         };
 
         this.value = this.options.defaultValue;
+        this.size = this.getDefaultSize();
+    }
+
+    private get hasFocus(): boolean {
+        return this.state.focused;
     }
 
     getValue(): string {
@@ -105,8 +120,8 @@ export class TextInput extends BaseComponent {
         this.setSelection(0, this.value.length);
     }
 
-    protected override onRender(): string {
-        const theme = ThemeManager.getCurrentTheme();
+    render(): string {
+        const theme = ThemeManager.getInstance().getCurrentTheme();
         const displayValue = this.options.password ? '•'.repeat(this.value.length) : this.value;
 
         let content: string;
@@ -147,78 +162,78 @@ export class TextInput extends BaseComponent {
 
         // Add border if focused
         if (this.hasFocus) {
-            content = theme.borders.single.chars ?
-                `${theme.borders.single.chars.horizontal}${content}${theme.borders.single.chars.horizontal}` :
+            content = theme.borders.chars ?
+                `${theme.borders.chars.horizontal}${content}${theme.borders.chars.horizontal}` :
                 `[${content}]`;
         }
 
         return content;
     }
 
-    protected override getDefaultSize(): Size {
+    protected getDefaultSize(): Size {
         return {
             width: Math.max(20, this.options.placeholder.length + 2),
             height: this.options.multiline ? 5 : 1
         };
     }
 
-    protected override processInput(event: InputEvent): boolean {
+    handleInput(event: InputEvent): boolean {
         if (this.options.readonly || this.options.disabled) {
             return false;
         }
 
-        switch (event.type) {
-            case 'keydown':
-                switch (event.key) {
-                    case 'backspace':
-                        this.deleteText('backward');
-                        return true;
-                    case 'delete':
-                        this.deleteText('forward');
-                        return true;
-                    case 'left':
-                        this.moveCursor(-1);
-                        return true;
-                    case 'right':
-                        this.moveCursor(1);
-                        return true;
-                    case 'home':
-                        this.cursorPosition = 0;
-                        this.clearSelection();
-                        this.markDirty();
-                        return true;
-                    case 'end':
-                        this.cursorPosition = this.value.length;
-                        this.clearSelection();
-                        this.markDirty();
-                        return true;
-                    case 'a':
-                        if (event.ctrl) {
-                            this.selectAll();
-                            return true;
-                        }
-                        break;
-                    case 'c':
-                        if (event.ctrl && this.selection) {
-                            // Copy to clipboard (implementation dependent)
-                            return true;
-                        }
-                        break;
-                    case 'v':
-                        if (event.ctrl) {
-                            // Paste from clipboard (implementation dependent)
-                            return true;
-                        }
-                        break;
-                }
-                break;
+        if (event.type !== 'key' || !event.key) {
+            return false;
+        }
 
-            case 'keypress':
-                if (event.char && this.value.length < this.options.maxLength) {
-                    this.insertText(event.char);
+        switch (event.key) {
+            case 'backspace':
+                this.deleteText('backward');
+                return true;
+            case 'delete':
+                this.deleteText('forward');
+                return true;
+            case 'left':
+                this.moveCursor(-1);
+                return true;
+            case 'right':
+                this.moveCursor(1);
+                return true;
+            case 'home':
+                this.cursorPosition = 0;
+                this.clearSelection();
+                this.markDirty();
+                return true;
+            case 'end':
+                this.cursorPosition = this.value.length;
+                this.clearSelection();
+                this.markDirty();
+                return true;
+            case 'a':
+                if (event.ctrl) {
+                    this.selectAll();
                     return true;
                 }
                 break;
+            case 'c':
+                if (event.ctrl && this.selection) {
+                    // Copy to clipboard (implementation dependent)
+                    return true;
+                }
+                break;
+            case 'v':
+                if (event.ctrl) {
+                    // Paste from clipboard (implementation dependent)
+                    return true;
+                }
+                break;
+        }
+
+        // Printable character
+        const char = event.key === 'space' ? ' ' : event.key;
+        if ([...char].length === 1 && !event.ctrl && !event.alt && this.value.length < this.options.maxLength) {
+            this.insertText(char);
+            return true;
         }
 
         return false;

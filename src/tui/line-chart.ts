@@ -1,5 +1,6 @@
-import { Chart, ChartOptions, DataPoint } from './chart';
-import { Size } from './types';
+import { Chart } from './chart';
+import type { ChartOptions, DataPoint, ChartScale } from './chart';
+import type { Size } from './types';
 import { AnsiUtils } from './ansi-utils';
 
 /**
@@ -21,6 +22,7 @@ export type PointMarker = 'none' | 'dot' | 'circle' | 'square' | 'triangle' | 'd
  * Line chart options
  */
 export interface LineChartOptions extends ChartOptions {
+    /** How points are joined: straight lines, steps, or a smoothed curve. */
     interpolation?: LineInterpolation;
     lineStyle?: LineStyle;
     showPoints?: boolean;
@@ -29,14 +31,32 @@ export interface LineChartOptions extends ChartOptions {
     fillOpacity?: number;
     connectNulls?: boolean;
     tension?: number; // For smooth interpolation
+    /** Draw dotted horizontal grid lines at Y ticks (default `true`). */
+    showGrid?: boolean;
 }
 
 /**
- * Line chart component
+ * Line-specific options after defaults are applied.
+ */
+interface ResolvedLineOptions {
+    interpolation: LineInterpolation;
+    lineStyle: LineStyle;
+    showPoints: boolean;
+    pointMarker: PointMarker;
+    fillArea: boolean;
+    fillOpacity: number;
+    connectNulls: boolean;
+    tension: number;
+    showGrid: boolean;
+}
+
+/**
+ * Line chart component. Each series is drawn as its own line; points are
+ * placed by their index within the series.
  */
 export class LineChart extends Chart {
-    protected lineOptions: Required<LineChartOptions>;
-    private lineBuffer: (string | null)[][];
+    protected lineOptions: ResolvedLineOptions;
+    private lineBuffer: (string | null)[][] = [];
 
     constructor(
         id: string,
@@ -47,7 +67,6 @@ export class LineChart extends Chart {
         super(id, data, options, size);
         
         this.lineOptions = {
-            ...this.options,
             interpolation: options.interpolation || 'linear',
             lineStyle: options.lineStyle || 'solid',
             showPoints: options.showPoints ?? true,
@@ -55,14 +74,39 @@ export class LineChart extends Chart {
             fillArea: options.fillArea ?? false,
             fillOpacity: options.fillOpacity ?? 0.3,
             connectNulls: options.connectNulls ?? false,
-            tension: options.tension ?? 0.4
+            tension: options.tension ?? 0.4,
+            showGrid: options.showGrid ?? true
         };
-        
-        // Initialize line buffer
-        this.lineBuffer = [];
-        for (let y = 0; y < this.size.height; y++) {
-            this.lineBuffer[y] = new Array(this.size.width).fill(null);
+    }
+
+    /**
+     * Labels of the longest series, used for the X axis.
+     */
+    protected getXLabels(): string[] {
+        if (!this.series || this.series.size <= 1) {
+            return super.getXLabels();
         }
+        let longest: DataPoint[] = [];
+        this.series.forEach(points => {
+            if (points.length > longest.length) longest = points;
+        });
+        return longest.map(p => p.label);
+    }
+
+    /**
+     * X range covers the longest series rather than all points combined.
+     */
+    protected calculateScale(): ChartScale {
+        const scale = super.calculateScale();
+        return { ...scale, maxX: Math.max(this.getXLabels().length - 1, 1) };
+    }
+
+    /**
+     * Update line-specific options.
+     */
+    setLineOptions(options: Partial<ResolvedLineOptions>): void {
+        this.lineOptions = { ...this.lineOptions, ...options };
+        this.markDirty();
     }
 
     /**
@@ -304,27 +348,19 @@ export class LineChart extends Chart {
      * Render lines for all series
      */
     protected renderLines(buffer: string[][]): void {
-        // Clear line buffer
+        // Fresh line buffer sized to the current chart
+        this.lineBuffer = [];
         for (let y = 0; y < this.size.height; y++) {
-            for (let x = 0; x < this.size.width; x++) {
-                this.lineBuffer[y][x] = null;
-            }
+            this.lineBuffer[y] = new Array(Math.max(0, this.size.width)).fill(null);
         }
         
         let seriesIndex = 0;
         this.series.forEach((seriesData, seriesName) => {
             const color = this.getSeriesColor(seriesIndex);
             
-            // Sort data by x position (label order)
-            const sortedData = [...seriesData].sort((a, b) => {
-                const aIndex = this.data.indexOf(a);
-                const bIndex = this.data.indexOf(b);
-                return aIndex - bIndex;
-            });
-            
-            // Map data points to chart coordinates
+            // Map data points to chart coordinates (series data keeps insertion order)
             const chartPoints: { x: number; y: number }[] = [];
-            sortedData.forEach((point, index) => {
+            seriesData.forEach((point, index) => {
                 const coords = this.mapToChart(index, point.value);
                 chartPoints.push(coords);
             });
@@ -375,8 +411,9 @@ export class LineChart extends Chart {
         // Copy line buffer to main buffer
         for (let y = 0; y < this.size.height; y++) {
             for (let x = 0; x < this.size.width; x++) {
-                if (this.lineBuffer[y][x]) {
-                    buffer[y][x] = this.lineBuffer[y][x];
+                const cell = this.lineBuffer[y][x];
+                if (cell) {
+                    buffer[y][x] = cell;
                 }
             }
         }
@@ -391,11 +428,11 @@ export class LineChart extends Chart {
         // Render lines
         this.renderLines(buffer);
         
-        // Add grid lines if desired (optional, could be added to options)
-        if (this.options.yAxis?.show) {
+        if (this.options.yAxis.show && this.lineOptions.showGrid) {
             this.renderGridLines(buffer);
         }
         
+        this.markClean();
         return this.bufferToString(buffer);
     }
 
@@ -409,6 +446,7 @@ export class LineChart extends Chart {
         // Horizontal grid lines
         for (let i = 1; i < ticks; i++) {
             const y = this.chartArea.y + Math.round((i / ticks) * this.chartArea.height);
+            if (y < 0 || y >= buffer.length) continue;
             for (let x = this.chartArea.x; x < this.chartArea.x + this.chartArea.width; x++) {
                 if (buffer[y][x] === ' ') {
                     buffer[y][x] = gridChar;

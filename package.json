@@ -3,18 +3,23 @@
   "version": "0.0.1",
   "description": "A small, lightweight CLI building library written for Bun, with Bun.",
   "main": "dist/index.js",
+  "types": "dist/index.d.ts",
   "type": "module",
   "files": [
-    "dist/*.js"
+    "dist"
   ],
   "scripts": {
-    "build": "bun build --target=bun ./src/index.ts --outfile=dist/index.js",
+    "build": "bun build --target=node ./src/index.ts --outfile=dist/index.js && bun run build:declaration",
+    "build:declaration": "tsc --emitDeclarationOnly --project tsconfig.types.json",
+    "postbuild": "rimraf tsconfig.types.tsbuildinfo",
     "test": "vitest run",
     "test:watch": "vitest",
+    "typecheck": "tsc --noEmit -p tsconfig.json && tsc -p tsconfig.examples.json",
+    "bench": "vitest run tests/perf",
     "test:unit": "vitest run tests/**/*.test.ts",
     "test:e2e": "bun scripts/run-e2e-tests.ts",
     "test:ci": "bun run test && bun run test:e2e",
-    "test:benchmark": "vitest run tests/benchmarks/",
+    "test:benchmark": "bun run build && vitest run tests/benchmarks/",
     "demo:runtime": "bun examples/runtime-demo.ts",
     "docs:build": "typedoc && bun run docs:generate-examples",
     "docs:generate-examples": "bun scripts/generate-examples.ts",
@@ -27,5 +32,22 @@
     "rimraf": "^6.0.1",
     "typedoc": "^0.26.0",
     "vitest": "^1.0.0"
-  }
+  },
+  "peerDependencies": {
+    "typescript": "^5.0.0"
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "keywords": [
+    "cli",
+    "tui",
+    "terminal",
+    "bun",
+    "command-line",
+    "interactive"
+  ]
 }

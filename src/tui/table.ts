@@ -1,5 +1,5 @@
 import { BaseComponent } from './base-component';
-import { Size, InputEvent } from './types';
+import type { Size, InputEvent } from './types';
 import { AnsiUtils } from './ansi-utils';
 
 /**
@@ -52,12 +52,20 @@ export interface TableOptions {
 }
 
 /**
+ * Table options after defaults are applied.
+ */
+type ResolvedTableOptions = Required<Omit<TableOptions, 'defaultSort'>> & {
+    defaultSort: { column: string; direction: SortDirection } | null;
+};
+
+/**
  * Table component for displaying tabular data
  */
 export class Table extends BaseComponent {
     private columns: TableColumn[];
     private data: any[];
-    private options: Required<TableOptions>;
+    private options: ResolvedTableOptions;
+    private onSelect?: (row: any, index: number) => void;
     private currentPage: number;
     private selectedRows: Set<number>;
     private focusedRow: number;
@@ -115,6 +123,21 @@ export class Table extends BaseComponent {
         
         this.processData();
         this.calculateColumnWidths();
+    }
+
+    /**
+     * Register a callback fired when the user presses Enter on a row.
+     * Receives the row object and its index in the (sorted) data.
+     */
+    setOnSelect(callback: (row: any, index: number) => void): void {
+        this.onSelect = callback;
+    }
+
+    /**
+     * Index of the row under the keyboard cursor.
+     */
+    getFocusedRow(): number {
+        return this.focusedRow;
     }
 
     /**
@@ -239,11 +262,11 @@ export class Table extends BaseComponent {
             
             flexColumns.forEach(index => {
                 // Calculate based on content
-                let maxWidth = this.columns[index].header.length;
+                let maxWidth = AnsiUtils.visibleLength(this.columns[index].header);
                 
                 this.processedData.forEach(row => {
                     const value = this.formatCellValue(row[this.columns[index].key], row, this.columns[index]);
-                    maxWidth = Math.max(maxWidth, value.length);
+                    maxWidth = Math.max(maxWidth, AnsiUtils.visibleLength(value));
                 });
                 
                 this.columnWidths[index] = Math.max(
@@ -484,7 +507,9 @@ export class Table extends BaseComponent {
                 
                 // Apply row highlighting
                 let cellContent = aligned;
-                if (this.selectedRows.has(rowIndex) && this.options.selectable) {
+                if (this.options.selectable && this.state.focused && rowIndex === this.focusedRow) {
+                    cellContent = AnsiUtils.reverse() + cellContent + AnsiUtils.reset();
+                } else if (this.selectedRows.has(rowIndex) && this.options.selectable) {
                     cellContent = AnsiUtils.setBackgroundColor(this.options.selectedRowColor) + cellContent + AnsiUtils.reset();
                 } else if (this.options.alternateRowColor && rowIndex % 2 === 0) {
                     if (this.options.evenRowColor > 0) {
@@ -546,8 +571,8 @@ export class Table extends BaseComponent {
      * Align text within width
      */
     private alignText(text: string, width: number, align: 'left' | 'center' | 'right'): string {
-        const padding = width - text.length;
-        if (padding <= 0) return text.substring(0, width);
+        const padding = width - AnsiUtils.visibleLength(text);
+        if (padding <= 0) return AnsiUtils.truncate(text, width);
         
         switch (align) {
             case 'center':
@@ -565,12 +590,12 @@ export class Table extends BaseComponent {
      * Truncate text to fit width
      */
     private truncateText(text: string, width: number): string {
-        if (text.length <= width) return text;
+        if (AnsiUtils.visibleLength(text) <= width) return text;
         
-        const ellipsisLen = this.options.ellipsis.length;
+        const ellipsisLen = AnsiUtils.visibleLength(this.options.ellipsis);
         if (width <= ellipsisLen) return this.options.ellipsis.substring(0, width);
         
-        return text.substring(0, width - ellipsisLen) + this.options.ellipsis;
+        return AnsiUtils.truncate(text, width, this.options.ellipsis);
     }
 
     /**
@@ -610,6 +635,9 @@ export class Table extends BaseComponent {
                     } else {
                         this.selectedRows.clear();
                         this.selectedRows.add(this.focusedRow);
+                    }
+                    if (input.key === 'enter' && this.onSelect && this.processedData[this.focusedRow] !== undefined) {
+                        this.onSelect(this.processedData[this.focusedRow], this.focusedRow);
                     }
                     this.markDirty();
                     return true;

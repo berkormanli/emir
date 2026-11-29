@@ -70,6 +70,7 @@ export class EnhancedInputManager {
         this.listening = false;
         this.inputBuffer = '';
         this.currentSequence = [];
+        this.keymaps = new Map();
         this.keymapStack = [];
         this.macros = new Map();
         this.recordingMacro = null;

@@ -1,6 +1,6 @@
 import { BaseComponent } from '../../base-component';
 import { InputEvent, Position, Size } from '../../types';
-import { ThemeManager } from '../../theme';
+import { ThemeManager, type ColorScheme } from '../../theme';
 
 export enum ToastType {
     SUCCESS = 'success',
@@ -41,7 +41,7 @@ export class ToastManager {
     private toasts: ToastMessage[] = [];
     private config: Required<ToastConfig>;
     private toastComponents: Map<string, Toast> = new Map();
-    private timers: Map<string, NodeJS.Timeout> = new Map();
+    private timers: Map<string, ReturnType<typeof setTimeout>> = new Map();
 
     private constructor(config: ToastConfig = {}) {
         this.config = {
@@ -195,7 +195,8 @@ export class ToastManager {
 
 export class Toast extends BaseComponent {
     private manager: ToastManager;
-    private currentToasts: ToastMessage[] = [];
+    private currentToasts: readonly ToastMessage[] = [];
+    private theme: ThemeManager;
     private animationFrame: number | null = null;
 
     constructor(
@@ -204,6 +205,7 @@ export class Toast extends BaseComponent {
         size: Size
     ) {
         super(id, position, size);
+        this.theme = ThemeManager.getInstance();
         this.manager = ToastManager.getInstance();
         this.manager.registerComponent(this);
         this.update();
@@ -368,7 +370,7 @@ export class Toast extends BaseComponent {
         return lines;
     }
 
-    private getToastColor(type: ToastType): string {
+    private getToastColor(type: ToastType): keyof ColorScheme {
         switch (type) {
             case ToastType.SUCCESS: return 'success';
             case ToastType.ERROR: return 'error';
@@ -379,7 +381,7 @@ export class Toast extends BaseComponent {
         }
     }
 
-    private getToastForegroundColor(type: ToastType): string {
+    private getToastForegroundColor(type: ToastType): keyof ColorScheme {
         switch (type) {
             case ToastType.ERROR:
             case ToastType.SUCCESS:

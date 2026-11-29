@@ -6,8 +6,16 @@
  * accessibility support, and responsive design capabilities.
  */
 
+import { ThemeManagerV2 } from './theme-v2.js';
+import { TextUtils } from './text-utils.js';
+import { AccessibilityManager } from './accessibility.js';
+import { AudioSystem } from './audio-system.js';
+import { AnimationSystem } from './animation-system.js';
+import { I18nSystem } from './i18n.js';
+
 // Core theming system
 export {
+  ThemeManagerV2,
   ThemeManagerV2 as ThemeManager,
   type EnhancedTheme,
   type ColorScheme,
@@ -26,7 +34,7 @@ export {
   TextUtils,
   type TextSegment,
   type LayoutOptions,
-  type BidiProperty
+  BidiProperty
 } from './text-utils.js';
 
 // Accessibility features
@@ -200,29 +208,5 @@ export default {
   AnimationSystem,
   I18nSystem,
   TextUtils,
-  ThemingUtils
-};
-
-// Convenience re-exports
-export {
-  // Main classes
-  ThemeManagerV2,
-  AccessibilityManager,
-  AudioSystem,
-  AnimationSystem,
-  I18nSystem,
-  TextUtils,
-
-  // Core types
-  EnhancedTheme,
-  ColorScheme,
-  ComponentTokens,
-  AccessibilityConfig,
-  Locale,
-  AnimationType,
-  AnimationConfig as AnimationConfigType,
-  PaletteDetection,
-
-  // Utilities
   ThemingUtils
 };

@@ -380,8 +380,10 @@ describe('TUI', () => {
             // Simulate regular input
             inputHandler(Buffer.from('a'));
 
-            expect(component1.handleInput).toHaveBeenCalledWith('a');
-            expect(component2.handleInput).toHaveBeenCalledWith('a');
+            // Components receive parsed input events, not raw strings
+            const expected = { type: 'key', key: 'a', ctrl: false, alt: false, shift: false };
+            expect(component1.handleInput).toHaveBeenCalledWith(expected);
+            expect(component2.handleInput).toHaveBeenCalledWith(expected);
         });
 
         it('should not handle input when not running', async () => {

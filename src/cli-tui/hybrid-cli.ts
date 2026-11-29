@@ -1,12 +1,15 @@
-import { CLI, Command, type Option } from '../index';
-import { TUI } from '../tui/tui';
-import { Menu, MenuItem } from '../tui/menu';
-import { Form, FormData } from '../tui/form';
-import { Dialog, DialogResult } from '../tui/dialog';
+import { CLI, Command } from '../cli';
+import { TUI, type TUIOptions } from '../tui/tui';
+import { Menu, type MenuItem } from '../tui/menu';
+import { Dialog, type DialogOptions, type DialogResult } from '../tui/dialog';
 import { TerminalController } from '../tui/terminal-controller';
+import { ThemeManager, type Theme } from '../tui/theme';
 
 /**
- * Mode of operation for the hybrid CLI
+ * Mode of operation for the hybrid CLI.
+ * - `cli`: plain command-line behaviour; TUI only with `-i`.
+ * - `tui`: commands with a TUI version run interactively.
+ * - `auto`: interactive when both stdin and stdout are terminals.
  */
 export type CLIMode = 'cli' | 'tui' | 'auto';
 
@@ -17,7 +20,26 @@ export interface HybridCLIOptions {
     defaultMode?: CLIMode;
     allowModeSwitch?: boolean;
     tuiEnabled?: boolean;
+    /** Keep CLI output visible: do not switch to the alternate screen for TUIs. */
     preserveCliOutput?: boolean;
+    /** Theme used by every TUI the CLI opens, for consistent branding. */
+    theme?: Theme | string;
+    /** Wait for Enter after a CLI command run from the interactive menu (default true). */
+    pauseAfterCommand?: boolean;
+}
+
+/**
+ * Context passed to TUI commands so they can share state with the rest of
+ * the application and open TUIs with the CLI's settings.
+ */
+export interface HybridContext {
+    cli: HybridCLI;
+    /** Application state shared between CLI and TUI runs. */
+    state: Map<string, any>;
+    /** Mode the command was launched in. */
+    mode: CLIMode;
+    /** Create a TUI configured like the CLI (theme, screen handling). */
+    createTUI(name?: string, options?: TUIOptions): TUI;
 }
 
 /**
@@ -32,13 +54,28 @@ interface CLIState {
 }
 
 /**
- * Hybrid CLI class that supports both traditional CLI and TUI modes
+ * Hybrid CLI class that supports both traditional CLI and TUI modes.
+ *
+ * ```ts
+ * const cli = new HybridCLI('tool', '1.0.0', 'My tool');
+ * cli.addHybridCommand(
+ *     new Command('config', 'Edit config', (args, opts) => { ... }),
+ *     new FormCommand('config', 'Edit config', fields, data => { ... })
+ * );
+ * await cli.parseAsync(process.argv.slice(2));
+ * // `tool config --name x` runs the CLI action; `tool -i` opens a menu;
+ * // `tool -i config` opens the form.
+ * ```
  */
 export class HybridCLI extends CLI {
-    private options: Required<HybridCLIOptions>;
+    private options: Required<Omit<HybridCLIOptions, 'theme'>> & { theme?: Theme | string };
     private state: CLIState;
     private tuiCommands: Map<string, TUICommand>;
     private globalInteractiveFlag: boolean;
+    private sharedState: Map<string, any>;
+    private pending: Promise<void> = Promise.resolve();
+    /** TUIs created through `createTUI`, to know whether one is on screen. */
+    private createdTUIs = new Set<TUI>();
 
     constructor(
         name: string,
@@ -47,12 +84,14 @@ export class HybridCLI extends CLI {
         options: HybridCLIOptions = {}
     ) {
         super(name, version, description);
-        
+
         this.options = {
             defaultMode: options.defaultMode ?? 'cli',
             allowModeSwitch: options.allowModeSwitch ?? true,
             tuiEnabled: options.tuiEnabled ?? true,
-            preserveCliOutput: options.preserveCliOutput ?? false
+            preserveCliOutput: options.preserveCliOutput ?? false,
+            pauseAfterCommand: options.pauseAfterCommand ?? true,
+            theme: options.theme
         };
 
         this.state = {
@@ -65,6 +104,7 @@ export class HybridCLI extends CLI {
 
         this.tuiCommands = new Map();
         this.globalInteractiveFlag = false;
+        this.sharedState = new Map();
 
         // Add global interactive flag
         this.addGlobalOption({
@@ -73,6 +113,10 @@ export class HybridCLI extends CLI {
             description: 'Launch in interactive TUI mode'
         });
     }
+
+    // ------------------------------------------------------------------
+    // Mode and state
+    // ------------------------------------------------------------------
 
     /**
      * Get current mode
@@ -105,55 +149,189 @@ export class HybridCLI extends CLI {
     }
 
     /**
+     * Whether a TUI is currently on screen.
+     */
+    isTUIActive(): boolean {
+        return this.state.tuiActive;
+    }
+
+    /**
+     * Application state shared by CLI actions and TUI commands. It survives
+     * switching between modes, so a value set in one TUI command can be read
+     * by a later CLI command and vice versa.
+     */
+    getSharedState(): Map<string, any> {
+        return this.sharedState;
+    }
+
+    /**
+     * Read a shared state value.
+     */
+    getStateValue<T = any>(key: string, defaultValue?: T): T | undefined {
+        return this.sharedState.has(key) ? this.sharedState.get(key) : defaultValue;
+    }
+
+    /**
+     * Store a shared state value.
+     */
+    setStateValue(key: string, value: any): void {
+        this.sharedState.set(key, value);
+    }
+
+    /**
+     * Whether interactive UI should be used in the current mode and terminal.
+     */
+    private shouldUseTUI(): boolean {
+        if (!this.options.tuiEnabled) return false;
+        const isTTY = !!(process.stdout?.isTTY && process.stdin?.isTTY);
+        if (this.state.currentMode === 'tui') return isTTY;
+        if (this.state.currentMode === 'auto') return isTTY;
+        return false;
+    }
+
+    /**
+     * Create a TUI that uses the CLI's theme and screen settings and does
+     * not exit the process on Ctrl+C or Escape.
+     */
+    createTUI(name: string = this.name, options: TUIOptions = {}): TUI {
+        const tui = new TUI(name, this.version, this.description, {
+            exitProcess: false,
+            alternateScreen: !this.options.preserveCliOutput,
+            theme: this.options.theme,
+            ...options
+        });
+        this.createdTUIs.add(tui);
+        tui.onStop?.(() => this.createdTUIs.delete(tui));
+        return tui;
+    }
+
+    /**
+     * Whether a TUI opened by this CLI is currently running. Dialogs are only
+     * shown as their own TUI when none is, so they never stack.
+     */
+    isTUIRunning(): boolean {
+        for (const tui of this.createdTUIs) {
+            if (tui.isRunning?.()) return true;
+        }
+        return false;
+    }
+
+    private createContext(mode: CLIMode): HybridContext {
+        return {
+            cli: this,
+            state: this.sharedState,
+            mode,
+            createTUI: (name?: string, options?: TUIOptions) => this.createTUI(name, options)
+        };
+    }
+
+    // ------------------------------------------------------------------
+    // Commands
+    // ------------------------------------------------------------------
+
+    /**
      * Add a command with optional TUI support
      */
     addHybridCommand(command: Command, tuiCommand?: TUICommand): void {
         this.addCommand(command);
-        
+
         if (tuiCommand) {
             this.tuiCommands.set(command.name, tuiCommand);
         }
     }
 
     /**
-     * Parse arguments with hybrid mode support
+     * The TUI version of a command, if registered.
+     */
+    getTUICommand(name: string): TUICommand | undefined {
+        return this.tuiCommands.get(name);
+    }
+
+    /**
+     * Parse arguments with hybrid mode support.
+     *
+     * Synchronous CLI commands run before this returns. Interactive work
+     * (menus, TUI commands) continues asynchronously; use `parseAsync` to
+     * wait for it.
      */
     parse(args: string[]): void {
+        const result = this.dispatch(args);
+        if (result && typeof (result as Promise<void>).then === 'function') {
+            this.pending = (result as Promise<void>).catch(error => {
+                this.exitTUIMode();
+                console.error(error instanceof Error ? error.message : error);
+                if (typeof process !== 'undefined') process.exitCode = 1;
+            });
+        }
+    }
+
+    /**
+     * Parse arguments and wait until the command (CLI or TUI) has finished.
+     */
+    async parseAsync(args: string[]): Promise<void> {
+        try {
+            await this.dispatch(args);
+        } finally {
+            this.exitTUIMode();
+        }
+    }
+
+    /**
+     * Resolves when work started by the last `parse()` call has finished.
+     */
+    whenIdle(): Promise<void> {
+        return this.pending;
+    }
+
+    private dispatch(args: string[]): void | Promise<void> {
         // Check for global interactive flag
         this.globalInteractiveFlag = args.includes('-i') || args.includes('--interactive');
-        
+
         if (this.globalInteractiveFlag && this.options.tuiEnabled) {
             // Remove the interactive flag from args
             args = args.filter(arg => arg !== '-i' && arg !== '--interactive');
-            
+
             // Switch to TUI mode for this execution
             const previousMode = this.state.currentMode;
             this.state.currentMode = 'tui';
-            
-            // Check if we should launch interactive menu or specific command
-            if (args.length === 0 || !this.commands.find(cmd => cmd.name === args[0])) {
-                // Launch interactive command menu
-                this.launchInteractiveMenu();
-            } else {
-                // Execute specific command in TUI mode
-                this.executeHybridCommand(args);
+            const restore = () => { this.state.currentMode = previousMode; };
+
+            let result: void | Promise<void>;
+            try {
+                if (args.length === 0 || !this.getCommand(args[0])) {
+                    // Launch interactive command menu
+                    result = this.launchInteractiveMenu();
+                } else {
+                    // Execute specific command in TUI mode
+                    result = this.executeHybridCommand(args);
+                }
+            } catch (error) {
+                restore();
+                throw error;
             }
-            
-            // Restore previous mode
-            this.state.currentMode = previousMode;
-        } else {
-            // Normal CLI execution
-            super.parse(args);
+
+            if (result && typeof (result as Promise<void>).then === 'function') {
+                return (result as Promise<void>).finally(restore);
+            }
+            restore();
+            return result;
         }
+
+        if (this.state.currentMode !== 'cli' && args.length > 0 && this.getCommand(args[0])) {
+            return this.executeHybridCommand(args);
+        }
+
+        // Normal CLI execution
+        return super.parse(args);
     }
 
     /**
      * Execute a command in hybrid mode
      */
-    private executeHybridCommand(args: string[]): void {
+    private executeHybridCommand(args: string[]): void | Promise<void> {
         const [commandName, ...commandArgs] = args;
-        const command = this.commands.find(cmd => cmd.name === commandName);
-        
+        const command = this.getCommand(commandName);
+
         if (!command) {
             console.log(`Unknown command: ${commandName}`);
             this.showHelp();
@@ -161,29 +339,32 @@ export class HybridCLI extends CLI {
         }
 
         const tuiCommand = this.tuiCommands.get(commandName);
-        
-        if (this.state.currentMode === 'tui' && tuiCommand) {
-            // Execute in TUI mode
-            this.enterTUIMode();
-            tuiCommand.execute(commandArgs, this.state.terminalController!);
+        const mode = this.state.currentMode;
+        const interactive = mode === 'tui' || (mode === 'auto' && !!process.stdout?.isTTY && !!process.stdin?.isTTY);
+
+        if (interactive && tuiCommand && !commandArgs.includes('-h') && !commandArgs.includes('--help')) {
+            return this.runTUICommand(tuiCommand, commandArgs);
+        }
+
+        // Execute in CLI mode
+        return command.parseArgs(commandArgs);
+    }
+
+    /**
+     * Run a TUI command with this CLI's context.
+     */
+    async runTUICommand(tuiCommand: TUICommand, args: string[] = []): Promise<void> {
+        this.enterTUIMode();
+        try {
+            await tuiCommand.execute(args, this.state.terminalController!, this.createContext(this.state.currentMode));
+        } finally {
             this.exitTUIMode();
-        } else if (this.state.currentMode === 'auto') {
-            // Auto-detect based on TTY and command support
-            if (process.stdout.isTTY && tuiCommand) {
-                this.enterTUIMode();
-                tuiCommand.execute(commandArgs, this.state.terminalController!);
-                this.exitTUIMode();
-            } else {
-                command.parseArgs(commandArgs);
-            }
-        } else {
-            // Execute in CLI mode
-            command.parseArgs(commandArgs);
         }
     }
 
     /**
-     * Launch interactive command menu
+     * Show a menu of all commands and run the chosen one, returning to the
+     * menu afterwards until the user picks Exit or presses Escape.
      */
     private async launchInteractiveMenu(): Promise<void> {
         if (!this.options.tuiEnabled) {
@@ -191,20 +372,46 @@ export class HybridCLI extends CLI {
             return;
         }
 
-        this.enterTUIMode();
+        const terminal = new TerminalController();
+        if (!terminal.isTUISupported()) {
+            // Non-interactive environment: show regular help instead
+            const reason = terminal.getUnsupportedReason();
+            console.error(`Interactive mode is not available${reason ? `: ${reason}` : ''}.`);
+            this.showHelp();
+            return;
+        }
 
-        const tui = new TUI(this.name, this.version, this.description);
+        let lastCommand: string | undefined;
+
+        while (true) {
+            const choice = await this.showCommandMenu(lastCommand);
+            if (!choice) break;
+            lastCommand = choice.name;
+
+            const tuiCommand = this.tuiCommands.get(choice.name);
+            if (tuiCommand) {
+                await this.runTUICommand(tuiCommand, []);
+            } else {
+                await this.runCLICommandFromMenu(choice);
+            }
+        }
+    }
+
+    /**
+     * Show the command menu once. Resolves with the chosen command, or null
+     * for Exit / Escape / Ctrl+C.
+     */
+    private showCommandMenu(selectedName?: string): Promise<Command | null> {
+        const tui = this.createTUI();
         this.state.currentTUI = tui;
 
-        // Create menu items from available commands
         const menuItems: MenuItem[] = this.commands.map(cmd => ({
             id: cmd.name,
             label: cmd.name,
             description: cmd.description,
             value: cmd
         }));
-
-        // Add exit option
+        menuItems.push({ id: '__separator', label: '', separator: true });
         menuItems.push({
             id: 'exit',
             label: 'Exit',
@@ -212,91 +419,87 @@ export class HybridCLI extends CLI {
             value: null
         });
 
-        const menu = new Menu(
-            'main-menu',
-            menuItems, // Pass items directly
-            {
-                title: `${this.name} - Interactive Mode`,
-                showBorder: true
-            }
-        );
-
-        menu.setOnSelect((item) => {
-            if (item.id === 'exit') {
-                tui.stop();
-                return;
-            }
-
-            const command = item.value as Command;
-            const tuiCommand = this.tuiCommands.get(command.name);
-
-            if (tuiCommand) {
-                // Execute TUI version
-                tuiCommand.execute([], this.state.terminalController!);
-            } else {
-                // Fall back to CLI version with a dialog
-                this.showCommandDialog(command);
-            }
+        const menu = new Menu('main-menu', menuItems, {
+            title: `${this.name} - Interactive Mode`,
+            showBorder: true,
+            showDescriptions: true,
+            showShortcuts: false
         });
+        if (selectedName) {
+            const index = menuItems.findIndex(item => item.id === selectedName);
+            if (index !== -1) menu.setSelectedIndex(index);
+        }
 
-        tui.addComponent(menu);
-        
+        return new Promise<Command | null>((resolve, reject) => {
+            let choice: Command | null = null;
+
+            menu.setOnSelect((item) => {
+                choice = item.id === 'exit' ? null : (item.value as Command);
+                tui.stop();
+            });
+            menu.setOnCancel(() => {
+                choice = null;
+                tui.stop();
+            });
+
+            tui.setRootComponent(menu);
+            this.state.tuiActive = true;
+            tui.run().then(() => {
+                this.state.tuiActive = false;
+                this.state.currentTUI = null;
+                resolve(choice);
+            }, (error) => {
+                this.state.tuiActive = false;
+                this.state.currentTUI = null;
+                reject(error);
+            });
+        });
+    }
+
+    /**
+     * Run a plain CLI command from the interactive menu: leave the TUI, let
+     * the command print normally, then wait for Enter before returning.
+     */
+    private async runCLICommandFromMenu(command: Command): Promise<void> {
+        const confirmed = await this.showDialog({
+            type: 'confirm',
+            title: command.name,
+            message: `Run "${command.name}"?\n\n${command.description}`,
+            buttons: 'ok-cancel'
+        });
+        if (confirmed.buttonId !== 'ok') return;
+
+        console.log(`\n$ ${this.name} ${command.name}\n`);
         try {
-            await tui.start();
-        } finally {
-            this.exitTUIMode();
+            await command.parseArgs([]);
+        } catch (error) {
+            console.error(error instanceof Error ? error.message : error);
+        }
+
+        if (this.options.pauseAfterCommand && process.stdin?.isTTY) {
+            await this.readLine('\nPress Enter to return to the menu...');
         }
     }
 
-    /**
-     * Show a dialog for CLI command execution
-     */
-    private async showCommandDialog(command: Command): Promise<void> {
-        const dialog = new Dialog('command-dialog', {
-            type: 'confirm',
-            title: command.name,
-            message: `Execute "${command.name}"?\n\n${command.description}`,
-            buttons: 'ok-cancel'
-        });
-
-        const tui = new TUI('dialog', '1.0.0', 'Dialog');
-        tui.addComponent(dialog);
-
-        dialog.setOnResult((result: DialogResult) => {
-            if (result.buttonId === 'ok') {
-                // Exit TUI temporarily to run CLI command
-                this.exitTUIMode();
-                command.parseArgs([]);
-                this.enterTUIMode();
-            }
-            tui.stop();
-        });
-
-        await tui.start();
-    }
+    // ------------------------------------------------------------------
+    // Terminal mode tracking
+    // ------------------------------------------------------------------
 
     /**
-     * Enter TUI mode
+     * Enter TUI mode. Terminal setup itself is done by each TUI; this tracks
+     * the mode and provides a terminal controller to TUI commands.
      */
     private enterTUIMode(): void {
         if (this.state.tuiActive) return;
 
-        // Save current terminal state
         if (this.options.preserveCliOutput) {
-            // TODO: Capture current screen content
             this.state.previousOutput = [];
         }
 
-        // Initialize terminal controller
         this.state.terminalController = new TerminalController();
-        
-        // Enter alternate screen if supported
-        if (this.state.terminalController.capabilities.alternateScreen) {
-            this.state.terminalController.enterAlternateScreen();
+        if (this.options.theme) {
+            ThemeManager.getInstance().setTheme(this.options.theme);
         }
-
-        this.state.terminalController.hideCursor();
-        this.state.terminalController.clearScreen();
         this.state.tuiActive = true;
     }
 
@@ -326,97 +529,92 @@ export class HybridCLI extends CLI {
         this.state.tuiActive = false;
     }
 
+    // ------------------------------------------------------------------
+    // Dialogs (TUI with a plain-text fallback)
+    // ------------------------------------------------------------------
+
     /**
-     * Create a confirmation dialog in TUI mode
+     * Show a dialog in its own TUI and resolve with the result.
+     * Ctrl+C or Escape resolve as cancelled.
      */
-    async confirm(message: string, title: string = 'Confirm'): Promise<boolean> {
-        if (this.state.currentMode !== 'tui' || !this.state.tuiActive) {
-            // Fall back to CLI mode (would need readline-sync or similar)
-            console.log(`${title}: ${message} (y/n)`);
-            // For now, return true as placeholder
-            return true;
-        }
+    async showDialog(options: DialogOptions): Promise<DialogResult> {
+        const tui = this.createTUI(options.title ?? 'dialog', { exitOnEscape: false });
+        const dialog = new Dialog('hybrid-dialog', { overlay: false, ...options });
 
-        return new Promise((resolve) => {
-            const dialog = new Dialog('confirm-dialog', {
-                type: 'confirm',
-                title,
-                message,
-                buttons: 'yes-no'
-            });
-
-            const tui = new TUI('confirm', '1.0.0', 'Confirmation');
-            tui.addComponent(dialog);
-
-            dialog.setOnResult((result: DialogResult) => {
-                resolve(result.buttonId === 'yes');
+        return new Promise<DialogResult>((resolve, reject) => {
+            let result: DialogResult = { buttonId: 'cancel', cancelled: true };
+            dialog.setOnResult((r) => {
+                result = r;
                 tui.stop();
             });
-
-            tui.start();
+            tui.setRootComponent(dialog);
+            dialog.show();
+            tui.run().then(() => resolve(result), reject);
         });
     }
 
     /**
-     * Create a prompt dialog in TUI mode
+     * Read one line from stdin (used for the plain-text fallbacks).
      */
-    async prompt(message: string, title: string = 'Input', defaultValue?: string): Promise<string | null> {
-        if (this.state.currentMode !== 'tui' || !this.state.tuiActive) {
-            // Fall back to CLI mode
-            console.log(`${title}: ${message}`);
-            // For now, return default value as placeholder
-            return defaultValue || null;
+    private async readLine(question: string): Promise<string | null> {
+        if (!process.stdin?.isTTY) return null;
+        const readline = await import('node:readline/promises');
+        const rl = readline.createInterface({ input: process.stdin, output: process.stdout });
+        try {
+            return await rl.question(question);
+        } finally {
+            rl.close();
+        }
+    }
+
+    /**
+     * Ask a yes/no question. Uses a TUI dialog in interactive mode, a text
+     * prompt otherwise. Without a terminal to ask, resolves to `defaultValue`.
+     */
+    async confirm(message: string, title: string = 'Confirm', defaultValue: boolean = true): Promise<boolean> {
+        if (this.shouldUseTUI() && !this.isTUIRunning()) {
+            const result = await this.showDialog({ type: 'confirm', title, message, buttons: 'yes-no' });
+            return result.buttonId === 'yes';
         }
 
-        return new Promise((resolve) => {
-            const dialog = new Dialog('prompt-dialog', {
+        console.log(`${title}: ${message} (y/n)`);
+        const answer = await this.readLine('> ');
+        if (answer === null || answer.trim() === '') return defaultValue;
+        return /^y(es)?$/i.test(answer.trim());
+    }
+
+    /**
+     * Ask for a line of text. Resolves to null if cancelled; without a
+     * terminal to ask, resolves to `defaultValue` (or null).
+     */
+    async prompt(message: string, title: string = 'Input', defaultValue?: string): Promise<string | null> {
+        if (this.shouldUseTUI() && !this.isTUIRunning()) {
+            const result = await this.showDialog({
                 type: 'prompt',
                 title,
                 message,
                 inputDefaultValue: defaultValue,
                 buttons: 'ok-cancel'
             });
+            return result.buttonId === 'ok' ? (result.inputValue ?? '') : null;
+        }
 
-            const tui = new TUI('prompt', '1.0.0', 'Prompt');
-            tui.addComponent(dialog);
-
-            dialog.setOnResult((result: DialogResult) => {
-                resolve(result.buttonId === 'ok' ? result.inputValue || null : null);
-                tui.stop();
-            });
-
-            tui.start();
-        });
+        console.log(`${title}: ${message}`);
+        const answer = await this.readLine(defaultValue ? `[${defaultValue}] > ` : '> ');
+        if (answer === null) return defaultValue || null;
+        return answer === '' ? (defaultValue ?? '') : answer;
     }
 
     /**
-     * Show alert in TUI mode
+     * Show a message and wait for acknowledgement in interactive mode.
      */
     async alert(message: string, title: string = 'Alert'): Promise<void> {
-        if (this.state.currentMode !== 'tui' || !this.state.tuiActive) {
-            // Fall back to CLI mode
-            console.log(`${title}: ${message}`);
+        if (this.shouldUseTUI() && !this.isTUIRunning()) {
+            await this.showDialog({ type: 'alert', title, message, buttons: 'ok' });
             return;
         }
 
-        return new Promise((resolve) => {
-            const dialog = new Dialog('alert-dialog', {
-                type: 'alert',
-                title,
-                message,
-                buttons: 'ok'
-            });
-
-            const tui = new TUI('alert', '1.0.0', 'Alert');
-            tui.addComponent(dialog);
-
-            dialog.setOnResult(() => {
-                resolve();
-                tui.stop();
-            });
-
-            tui.start();
-        });
+        console.log(`${title}: ${message}`);
     }
 
     /**
@@ -428,7 +626,7 @@ export class HybridCLI extends CLI {
 }
 
 /**
- * Base class for TUI commands
+ * Base class for TUI commands: the interactive version of a CLI command.
  */
 export abstract class TUICommand {
     name: string;
@@ -440,7 +638,16 @@ export abstract class TUICommand {
     }
 
     /**
-     * Execute the command in TUI mode
+     * Create the TUI this command runs in. Uses the hybrid CLI's settings
+     * when run through one, and does not exit the process on Ctrl+C/Escape.
      */
-    abstract execute(args: string[], terminal: TerminalController): Promise<void> | void;
+    protected createTUI(context?: HybridContext, options: TUIOptions = {}): TUI {
+        if (context) return context.createTUI(this.name, options);
+        return new TUI(this.name, '1.0.0', this.description, { exitProcess: false, ...options });
+    }
+
+    /**
+     * Execute the command in TUI mode. Resolve when the interaction is done.
+     */
+    abstract execute(args: string[], terminal: TerminalController, context?: HybridContext): Promise<void> | void;
 }

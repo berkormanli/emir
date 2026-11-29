@@ -67,7 +67,7 @@ const RTL_SCRIPTS = new Set([
 /**
  * Character bidi properties
  */
-enum BidiProperty {
+export enum BidiProperty {
     L = 'L',      // Left-to-Right
     R = 'R',      // Right-to-Left
     AL = 'AL',    // Arabic Letter
@@ -540,7 +540,9 @@ export class TextUtils {
      */
     static applyBidiLayout(text: string, baseDirection: 'ltr' | 'rtl' | 'auto' = 'auto'): string {
         if (baseDirection === 'auto') {
-            baseDirection = this.detectTextDirection(text);
+            const detected = this.detectTextDirection(text);
+            // Text without strong directional characters is laid out LTR
+            baseDirection = detected === 'neutral' ? 'ltr' : detected;
         }
 
         const segments = this.segmentText(text);

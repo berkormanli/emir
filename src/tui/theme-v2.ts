@@ -913,7 +913,10 @@ export class ThemeManagerV2 extends EventEmitter {
         // Apply color if specified
         if (colorKey) {
             const color = this.currentTheme.colors[colorKey];
-            result = AnsiUtils.colorText(result, color);
+            // Skip non-color entries such as the `highContrast` flag
+            if (typeof color === 'number') {
+                result = AnsiUtils.colorText(result, color);
+            }
         }
 
         // Reset at the end

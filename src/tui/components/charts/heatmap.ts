@@ -1,6 +1,6 @@
 import { BaseComponent } from '../../base-component';
 import { InputEvent, Position, Size } from '../../types';
-import { ThemeManager } from '../../theme';
+import { ThemeManager, type ColorScheme } from '../../theme';
 
 export interface HeatmapDataPoint {
     x: number;
@@ -235,10 +235,10 @@ export class Heatmap extends BaseComponent {
                         char = '▓';
                     }
 
-                    line += theme.applyColor(char, color);
+                    line += this.colorize(char, color);
 
                     if (this.config.showGrid && (x + 1) % this.config.cellWidth === 0 && x + 1 < chartWidth) {
-                        line += theme.applyColor('│', 'border');
+                        line += this.colorize('│', 'border');
                     }
                 } else {
                     line += ' ';
@@ -273,11 +273,11 @@ export class Heatmap extends BaseComponent {
         const color = this.getColorForValue(value);
         const char = '█';
 
-        let scaleLine = theme.applyColor(char, color);
+        let scaleLine = this.colorize(char, color);
 
         if (this.config.scaleLabels && y % Math.ceil(this.size.height / 5) === 0) {
             const label = Math.round(value).toString();
-            scaleLine += ' ' + theme.applyColor(label.padStart(3), 'textSecondary');
+            scaleLine += ' ' + this.colorize(label.padStart(3), 'textSecondary');
         }
 
         return scaleLine.padEnd(4, ' ');
@@ -294,7 +294,7 @@ export class Heatmap extends BaseComponent {
             }
         }
 
-        return theme.applyColor(labels, 'textSecondary');
+        return this.colorize(labels, 'textSecondary');
     }
 
     private renderTooltip(): string {
@@ -308,6 +308,18 @@ export class Heatmap extends BaseComponent {
             tooltip += ' - ' + dataPoint.label;
         }
 
-        return theme.applyColor(tooltip, 'textPrimary');
+        return this.colorize(tooltip, 'textPrimary');
+    }
+
+    /**
+     * Color text with a theme color given by name (e.g. 'primary', 'error').
+     * Names that are not keys of the theme's color scheme leave the text uncolored.
+     */
+    private colorize(text: string, color: string): string {
+        const colors = this.theme.getCurrentTheme().colors;
+        if (Object.prototype.hasOwnProperty.call(colors, color)) {
+            return this.theme.applyColor(text, color as keyof ColorScheme);
+        }
+        return text;
     }
 }

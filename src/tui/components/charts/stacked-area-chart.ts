@@ -1,6 +1,6 @@
 import { BaseComponent } from '../../base-component';
 import { InputEvent, Position, Size } from '../../types';
-import { ThemeManager } from '../../theme';
+import { ThemeManager, type ColorScheme } from '../../theme';
 
 export interface DataPoint {
     x: number | string;
@@ -223,9 +223,9 @@ export class StackedAreaChart extends BaseComponent {
                 if (y < this.config.padding || y >= this.size.height - this.config.padding ||
                     x < this.config.padding || x >= this.size.width - this.config.padding) {
                     if (this.config.showGrid && this.shouldDrawGridLine(x, y)) {
-                        line += this.theme.applyColor('·', 'muted');
+                        line += this.colorize('·', 'muted');
                     } else if (this.shouldDrawAxis(x, y)) {
-                        line += this.theme.applyColor('│', 'border');
+                        line += this.colorize('│', 'border');
                     } else {
                         line += ' ';
                     }
@@ -317,9 +317,9 @@ export class StackedAreaChart extends BaseComponent {
                     const normalizedY = seriesY / this.maxY;
 
                     if (Math.abs(relativeY - (1 - normalizedY)) < 0.02) {
-                        return this.theme.applyColor('●', color);
+                        return this.colorize('●', color);
                     } else if (relativeY > (1 - normalizedY) && i === this.series.length - 1) {
-                        return this.theme.applyColor('█', color);
+                        return this.colorize('█', color);
                     }
                 }
             }
@@ -346,11 +346,11 @@ export class StackedAreaChart extends BaseComponent {
                         const normalizedY = seriesY / this.maxY;
 
                         if (Math.abs(y / this.maxY - normalizedY) < 0.02) {
-                            return this.theme.applyColor('●', color);
+                            return this.colorize('●', color);
                         } else if (this.config.area && y / this.maxY <= normalizedY) {
                             const intensity = Math.floor((1 - y / this.maxY) * 4);
                             const chars = [' ', '░', '▒', '▓', '█'];
-                            return this.theme.applyColor(chars[intensity], color);
+                            return this.colorize(chars[intensity], color);
                         }
                     }
                 }
@@ -374,7 +374,7 @@ export class StackedAreaChart extends BaseComponent {
             const color = series.color ?? this.getSeriesColor(i);
 
             if (i > 0) legend += '  ';
-            legend += this.theme.applyColor('●', color) + ' ' + series.name;
+            legend += this.colorize('●', color) + ' ' + series.name;
         }
 
         return legend;
@@ -387,10 +387,22 @@ export class StackedAreaChart extends BaseComponent {
         const series = this.series.find(s => s.name === this.hoveredPoint!.series);
         const color = series?.color ?? this.getSeriesColor(this.series.findIndex(s => s.name === this.hoveredPoint!.series));
 
-        let tooltip = this.theme.applyColor('▲', color) + ' ';
+        let tooltip = this.colorize('▲', color) + ' ';
         tooltip += this.hoveredPoint.series;
         tooltip += ': (' + this.hoveredPoint.point.x + ', ' + this.hoveredPoint.point.y + ')';
 
         return tooltip;
+    }
+
+    /**
+     * Color text with a theme color given by name (e.g. 'primary', 'error').
+     * Names that are not keys of the theme's color scheme leave the text uncolored.
+     */
+    private colorize(text: string, color: string): string {
+        const colors = this.theme.getCurrentTheme().colors;
+        if (Object.prototype.hasOwnProperty.call(colors, color)) {
+            return this.theme.applyColor(text, color as keyof ColorScheme);
+        }
+        return text;
     }
 }

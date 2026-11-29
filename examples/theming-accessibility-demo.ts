@@ -7,7 +7,8 @@
 
 import {
   ThemeManagerV2,
-  EnhancedTheme
+  EnhancedTheme,
+  type ColorScheme
 } from '../src/tui/theme-v2.js';
 import {
   AccessibilityManager
@@ -540,6 +541,11 @@ class ThemedTUIDemo {
       this.onThemeChanged(event);
     });
 
+    // Animated theme switches apply the new theme when the transition ends
+    this.themeManager.on('themeTransitionComplete', () => {
+      this.render();
+    });
+
     // Accessibility events
     this.accessibilityManager.on('focusChanged', (focus) => {
       this.onFocusChanged(focus);
@@ -558,6 +564,7 @@ class ThemedTUIDemo {
     switch (key) {
       case 'q':
       case 'Q':
+      case '\u0003': // Ctrl+C (raw mode delivers it as input, not SIGINT)
         this.exit();
         break;
 
@@ -789,6 +796,14 @@ class ThemedTUIDemo {
   }
 
   /**
+   * Color text with a color from the current theme
+   */
+  private applyColor(text: string, colorKey: keyof ColorScheme): string {
+    const color = this.themeManager.getCurrentTheme().colors[colorKey];
+    return typeof color === 'number' ? AnsiUtils.colorText(text, color) : text;
+  }
+
+  /**
    * Main render function
    */
   private render(): void {
@@ -812,22 +827,23 @@ class ThemedTUIDemo {
    */
   private renderHeader(): void {
     const theme = this.themeManager.getCurrentTheme();
+    const size = this.terminalController.getTerminalSize();
 
     // Draw header with theme colors
     process.stdout.write(AnsiUtils.moveCursor(1, 1));
-    process.stdout.write(this.themeManager.applyColor('╔', 'border'));
-    process.stdout.write(this.themeManager.applyColor('═'.repeat(size.width - 2), 'border'));
-    process.stdout.write(this.themeManager.applyColor('╗', 'border'));
+    process.stdout.write(this.applyColor('╔', 'border'));
+    process.stdout.write(this.applyColor('═'.repeat(size.width - 2), 'border'));
+    process.stdout.write(this.applyColor('╗', 'border'));
 
     process.stdout.write(AnsiUtils.moveCursor(1, 2));
-    process.stdout.write(this.themeManager.applyColor('║', 'border'));
+    process.stdout.write(this.applyColor('║', 'border'));
     process.stdout.write(this.themeManager.applyThemeToText(' TUI Theming & Accessibility Demo ', 'heading'));
-    process.stdout.write(this.themeManager.applyColor('║', 'border'));
+    process.stdout.write(this.applyColor('║', 'border'));
 
     process.stdout.write(AnsiUtils.moveCursor(1, 3));
-    process.stdout.write(this.themeManager.applyColor('╚', 'border'));
-    process.stdout.write(this.themeManager.applyColor('═'.repeat(size.width - 2), 'border'));
-    process.stdout.write(this.themeManager.applyColor('╝', 'border'));
+    process.stdout.write(this.applyColor('╚', 'border'));
+    process.stdout.write(this.applyColor('═'.repeat(size.width - 2), 'border'));
+    process.stdout.write(this.applyColor('╝', 'border'));
 
     process.stdout.write('\n');
   }
@@ -851,10 +867,9 @@ class ThemedTUIDemo {
     process.stdout.write(' ');
 
     // Show color palette preview
-    const colors = ['primary', 'success', 'warning', 'error', 'info'];
+    const colors: Array<keyof ColorScheme> = ['primary', 'success', 'warning', 'error', 'info'];
     colors.forEach(colorKey => {
-      const color = theme.colors[colorKey as keyof typeof theme.colors] as number;
-      process.stdout.write(this.themeManager.applyColor('█', colorKey));
+      process.stdout.write(this.applyColor('█', colorKey));
     });
     process.stdout.write('\n');
   }
@@ -948,9 +963,9 @@ class ThemedTUIDemo {
 
     // Draw border
     process.stdout.write(AnsiUtils.moveCursor(1, size.height - 1));
-    process.stdout.write(this.themeManager.applyColor('╚', 'border'));
-    process.stdout.write(this.themeManager.applyColor('═'.repeat(size.width - 2), 'border'));
-    process.stdout.write(this.themeManager.applyColor('╝', 'border'));
+    process.stdout.write(this.applyColor('╚', 'border'));
+    process.stdout.write(this.applyColor('═'.repeat(size.width - 2), 'border'));
+    process.stdout.write(this.applyColor('╝', 'border'));
   }
 
   /**

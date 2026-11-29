@@ -1,6 +1,8 @@
 import { BaseComponent } from './base-component';
-import { InputEvent, Position, Size, ValidationState } from './types';
+import type { InputEvent, Position, Size, ValidationState } from './types';
 import { AnsiUtils } from './ansi-utils';
+import { ThemeManager } from './theme';
+import { getMouseEvent } from './input-manager';
 
 /**
  * Form field types
@@ -38,6 +40,11 @@ export interface FormField {
     render(width: number, focused: boolean): string;
     focus(): void;
     blur(): void;
+    /**
+     * Return true to receive keys the form would otherwise use itself
+     * (Enter, Escape, Tab), e.g. while a dropdown list is open.
+     */
+    wantsKey?(input: InputEvent): boolean;
 }
 
 /**
@@ -248,20 +255,22 @@ export class TextInput extends BaseFormField {
                 }
                 return true;
 
-            default:
-                // Handle regular character input
-                if (input.key && input.key.length === 1 && !input.ctrl && !input.alt) {
+            default: {
+                // Handle regular character input ('space' is reported by name)
+                const char = input.key === 'space' ? ' ' : input.key;
+                if (char && [...char].length === 1 && !input.ctrl && !input.alt) {
                     if (!this.maxLength || currentValue.length < this.maxLength) {
                         const newValue = 
                             currentValue.slice(0, this.cursorPosition) +
-                            input.key +
+                            char +
                             currentValue.slice(this.cursorPosition);
                         this.value = newValue;
-                        this.cursorPosition++;
+                        this.cursorPosition += char.length;
                     }
                     return true;
                 }
                 return false;
+            }
         }
     }
 
@@ -276,8 +285,11 @@ export class TextInput extends BaseFormField {
         // Calculate field width
         const fieldWidth = width - 2; // Account for borders/padding
         
-        // Prepare field value
+        // Prepare field value (masked for password fields)
         let displayValue = String(this.value || '');
+        if (this.type === 'password' && displayValue) {
+            displayValue = '•'.repeat([...displayValue].length);
+        }
         if (!displayValue && this.placeholder && !focused) {
             displayValue = this.placeholder;
         }
@@ -299,7 +311,7 @@ export class TextInput extends BaseFormField {
         }
         
         // Pad to width
-        const paddedValue = displayValue + ' '.repeat(Math.max(0, fieldWidth - displayValue.length));
+        const paddedValue = displayValue + ' '.repeat(Math.max(0, fieldWidth - AnsiUtils.visibleLength(displayValue)));
         
         // Apply styling
         let fieldLine = '';
@@ -377,7 +389,7 @@ export class NumberInput extends BaseFormField {
         switch (input.key) {
             case 'up':
                 const upValue = Number(this.value) + this.step!;
-                if (!this.max || upValue <= this.max) {
+                if (this.max === undefined || upValue <= this.max) {
                     this.value = this.decimals ? 
                         Number(upValue.toFixed(this.decimals)) : 
                         Math.floor(upValue);
@@ -505,7 +517,7 @@ export class NumberInput extends BaseFormField {
         }
         
         // Pad to width
-        const paddedValue = displayValue + ' '.repeat(Math.max(0, fieldWidth - displayValue.length));
+        const paddedValue = displayValue + ' '.repeat(Math.max(0, fieldWidth - AnsiUtils.visibleLength(displayValue)));
         
         // Apply styling
         let fieldLine = '';
@@ -550,6 +562,429 @@ export class NumberInput extends BaseFormField {
 }
 
 /**
+ * Text input that masks its value.
+ */
+export class PasswordInput extends TextInput {
+    constructor(
+        name: string,
+        label: string,
+        defaultValue: string = '',
+        options: Partial<TextInput> = {}
+    ) {
+        super(name, label, defaultValue, options);
+        this.type = 'password';
+    }
+}
+
+/**
+ * An option of a `SelectField`.
+ */
+export interface SelectOption {
+    label: string;
+    value: any;
+    disabled?: boolean;
+}
+
+/**
+ * Options for `SelectField`.
+ */
+export interface SelectFieldOptions extends Partial<FormField> {
+    /** Rows shown while the list is open (default 5). */
+    maxVisibleOptions?: number;
+    /** Text shown when nothing is selected. */
+    placeholder?: string;
+}
+
+/**
+ * Dropdown-style selection field.
+ *
+ * Closed, it shows the chosen option; Up/Down change the choice directly.
+ * Enter or Space opens the list, where Up/Down/Home/End/PageUp/PageDown move,
+ * typing a letter jumps to the next option starting with it, Enter or Space
+ * picks, and Escape closes without changing the value.
+ */
+export class SelectField extends BaseFormField {
+    options: SelectOption[];
+    maxVisibleOptions: number;
+    private open: boolean;
+    private highlightIndex: number;
+    private scrollTop: number;
+
+    constructor(
+        name: string,
+        label: string,
+        options: Array<SelectOption | string>,
+        defaultValue?: any,
+        fieldOptions: SelectFieldOptions = {}
+    ) {
+        const normalized = options.map(option =>
+            typeof option === 'string' ? { label: option, value: option } : option
+        );
+        super(name, label, 'select', defaultValue ?? null, fieldOptions);
+        this.options = normalized;
+        this.maxVisibleOptions = Math.max(1, fieldOptions.maxVisibleOptions ?? 5);
+        this.open = false;
+        this.highlightIndex = Math.max(0, this.getSelectedIndex());
+        this.scrollTop = 0;
+    }
+
+    /**
+     * Index of the option whose value equals the field value, or -1.
+     */
+    getSelectedIndex(): number {
+        return this.options.findIndex(option => option.value === this.value);
+    }
+
+    /**
+     * The selected option, if any.
+     */
+    getSelectedOption(): SelectOption | undefined {
+        return this.options[this.getSelectedIndex()];
+    }
+
+    /**
+     * Replace the available options. The value is kept if it still exists.
+     */
+    setOptions(options: Array<SelectOption | string>): void {
+        this.options = options.map(option =>
+            typeof option === 'string' ? { label: option, value: option } : option
+        );
+        if (this.getSelectedIndex() === -1) {
+            this.value = null;
+        }
+        this.highlightIndex = Math.max(0, this.getSelectedIndex());
+    }
+
+    /**
+     * Select the option at `index` (ignored for disabled options).
+     */
+    selectIndex(index: number): void {
+        const option = this.options[index];
+        if (option && !option.disabled && !this.disabled) {
+            this.value = option.value;
+            this.highlightIndex = index;
+            this.error = undefined;
+        }
+    }
+
+    /**
+     * Whether the option list is open.
+     */
+    isOpen(): boolean {
+        return this.open;
+    }
+
+    /**
+     * Open the option list.
+     */
+    openList(): void {
+        if (this.disabled || this.options.length === 0) return;
+        this.open = true;
+        this.highlightIndex = Math.max(0, this.getSelectedIndex());
+        this.ensureHighlightVisible();
+    }
+
+    /**
+     * Close the option list.
+     */
+    closeList(): void {
+        this.open = false;
+    }
+
+    wantsKey(input: InputEvent): boolean {
+        // Enter opens and closes the list; Tab moves on to the next field
+        if (input.key === 'enter') return true;
+        return this.open && (input.key === 'escape' || input.key === 'tab');
+    }
+
+    private step(from: number, direction: 1 | -1): number {
+        let index = from;
+        for (let i = 0; i < this.options.length; i++) {
+            index += direction;
+            if (index < 0 || index >= this.options.length) return from;
+            if (!this.options[index].disabled) return index;
+        }
+        return from;
+    }
+
+    private ensureHighlightVisible(): void {
+        if (this.highlightIndex < this.scrollTop) {
+            this.scrollTop = this.highlightIndex;
+        } else if (this.highlightIndex >= this.scrollTop + this.maxVisibleOptions) {
+            this.scrollTop = this.highlightIndex - this.maxVisibleOptions + 1;
+        }
+    }
+
+    handleInput(input: InputEvent): boolean {
+        if (this.disabled) return false;
+
+        if (input.type === 'mouse') {
+            const mouse = getMouseEvent(input);
+            if (mouse?.action === 'scroll') {
+                const direction = mouse.button === 'wheel-up' ? -1 : 1;
+                if (this.open) {
+                    this.highlightIndex = this.step(this.highlightIndex, direction);
+                    this.ensureHighlightVisible();
+                } else {
+                    this.selectIndex(this.step(Math.max(0, this.getSelectedIndex()), direction));
+                }
+                return true;
+            }
+            return false;
+        }
+
+        if (input.type !== 'key') return false;
+
+        if (!this.open) {
+            switch (input.key) {
+                case 'enter':
+                case 'space':
+                    this.openList();
+                    return true;
+                case 'up':
+                case 'left': {
+                    const current = this.getSelectedIndex();
+                    this.selectIndex(current === -1 ? this.step(-1, 1) : this.step(current, -1));
+                    return true;
+                }
+                case 'down':
+                case 'right': {
+                    const current = this.getSelectedIndex();
+                    this.selectIndex(this.step(current, 1));
+                    return true;
+                }
+                default:
+                    if (this.jumpToLetter(input)) {
+                        this.selectIndex(this.highlightIndex);
+                        return true;
+                    }
+                    return false;
+            }
+        }
+
+        switch (input.key) {
+            case 'up':
+                this.highlightIndex = this.step(this.highlightIndex, -1);
+                break;
+            case 'down':
+                this.highlightIndex = this.step(this.highlightIndex, 1);
+                break;
+            case 'home':
+                this.highlightIndex = this.step(-1, 1);
+                break;
+            case 'end':
+                this.highlightIndex = this.step(this.options.length, -1);
+                break;
+            case 'pageup':
+                for (let i = 0; i < this.maxVisibleOptions; i++) this.highlightIndex = this.step(this.highlightIndex, -1);
+                break;
+            case 'pagedown':
+                for (let i = 0; i < this.maxVisibleOptions; i++) this.highlightIndex = this.step(this.highlightIndex, 1);
+                break;
+            case 'enter':
+            case 'space':
+                this.selectIndex(this.highlightIndex);
+                this.closeList();
+                return true;
+            case 'escape':
+            case 'tab':
+                this.closeList();
+                return input.key === 'escape';
+            default:
+                if (!this.jumpToLetter(input)) return false;
+        }
+        this.ensureHighlightVisible();
+        return true;
+    }
+
+    private jumpToLetter(input: InputEvent): boolean {
+        if (!input.key || input.key.length !== 1 || input.ctrl || input.alt) return false;
+        const letter = input.key.toLowerCase();
+        const start = this.open ? this.highlightIndex : Math.max(0, this.getSelectedIndex());
+        for (let i = 1; i <= this.options.length; i++) {
+            const index = (start + i) % this.options.length;
+            const option = this.options[index];
+            if (!option.disabled && option.label.toLowerCase().startsWith(letter)) {
+                this.highlightIndex = index;
+                this.ensureHighlightVisible();
+                return true;
+            }
+        }
+        return false;
+    }
+
+    blur(): void {
+        this.closeList();
+        super.blur();
+    }
+
+    validate(): ValidationState {
+        const errors: string[] = [];
+        if (this.required && (this.value === null || this.value === undefined || this.getSelectedIndex() === -1)) {
+            errors.push(`${this.label} is required`);
+        }
+        if (this.validation && this.value !== null && this.value !== undefined) {
+            for (const rule of this.validation) {
+                if (!rule.validate(this.value)) errors.push(rule.message);
+            }
+        }
+        this.error = errors[0];
+        return { valid: errors.length === 0, errors, warnings: [] };
+    }
+
+    render(width: number, focused: boolean): string {
+        const lines: string[] = [];
+        const unicode = ThemeManager.getInstance().isUnicodeSupported();
+        const isActive = focused && this.focused;
+
+        if (this.label) {
+            lines.push(AnsiUtils.colorText(this.label + ':', 7));
+        }
+
+        const fieldWidth = Math.max(4, width - 2);
+        const selected = this.getSelectedOption();
+        const arrow = this.open ? (unicode ? '▴' : '^') : (unicode ? '▾' : 'v');
+        const text = selected ? selected.label : (this.placeholder ?? 'Select…');
+        let display = AnsiUtils.fit(text, fieldWidth - 2) + ' ' + arrow;
+        if (!selected) display = AnsiUtils.colorText(display, 8);
+
+        if (this.disabled) {
+            lines.push(AnsiUtils.colorText('[' + AnsiUtils.stripAnsi(display) + ']', 8));
+        } else if (isActive) {
+            lines.push('[' + AnsiUtils.colorText(AnsiUtils.stripAnsi(display), 15) + ']');
+        } else if (this.error) {
+            lines.push('[' + AnsiUtils.colorText(AnsiUtils.stripAnsi(display), 1) + ']');
+        } else {
+            lines.push('[' + display + ']');
+        }
+
+        if (this.open) {
+            const end = Math.min(this.options.length, this.scrollTop + this.maxVisibleOptions);
+            for (let i = this.scrollTop; i < end; i++) {
+                const option = this.options[i];
+                const marker = option.value === this.value ? (unicode ? '●' : '*') : ' ';
+                let row = AnsiUtils.fit(` ${marker} ${option.label}`, fieldWidth);
+                if (option.disabled) {
+                    row = AnsiUtils.colorText(row, 8);
+                } else if (i === this.highlightIndex) {
+                    row = AnsiUtils.reverse() + row + AnsiUtils.reset();
+                }
+                const more = (i === this.scrollTop && this.scrollTop > 0) ? (unicode ? '↑' : '^')
+                    : (i === end - 1 && end < this.options.length) ? (unicode ? '↓' : 'v') : ' ';
+                lines.push(' ' + row + more);
+            }
+        }
+
+        if (this.error) {
+            lines.push(AnsiUtils.colorText('  ' + this.error, 1));
+        }
+
+        return lines.join('\n');
+    }
+}
+
+/**
+ * Options for `CheckboxField`.
+ */
+export interface CheckboxFieldOptions extends Partial<FormField> {
+    /** Text shown next to the box (defaults to the label). */
+    text?: string;
+}
+
+/**
+ * A boolean toggle. Space (or `x`) toggles it; Enter moves on like other
+ * fields. With `required: true` the box must be checked to submit, which
+ * suits "I accept the terms" style fields.
+ */
+export class CheckboxField extends BaseFormField {
+    text: string;
+
+    constructor(
+        name: string,
+        label: string,
+        defaultValue: boolean = false,
+        options: CheckboxFieldOptions = {}
+    ) {
+        super(name, label, 'checkbox', !!defaultValue, options);
+        this.text = options.text ?? label;
+    }
+
+    /**
+     * Whether the box is checked.
+     */
+    isChecked(): boolean {
+        return this.value === true;
+    }
+
+    /**
+     * Flip the checked state.
+     */
+    toggle(): void {
+        if (!this.disabled) {
+            this.value = !this.value;
+            this.error = undefined;
+        }
+    }
+
+    setValue(value: any): void {
+        super.setValue(!!value);
+    }
+
+    handleInput(input: InputEvent): boolean {
+        if (this.disabled) return false;
+        if (input.type === 'mouse') {
+            const mouse = getMouseEvent(input);
+            if (mouse?.action === 'press' && mouse.button === 'left') {
+                this.toggle();
+                return true;
+            }
+            return false;
+        }
+        if (input.type !== 'key') return false;
+        if (input.key === 'space' || (input.key === 'x' && !input.ctrl && !input.alt)) {
+            this.toggle();
+            return true;
+        }
+        return false;
+    }
+
+    validate(): ValidationState {
+        const errors: string[] = [];
+        if (this.required && this.value !== true) {
+            errors.push(`${this.label} must be checked`);
+        }
+        if (this.validation) {
+            for (const rule of this.validation) {
+                if (!rule.validate(this.value)) errors.push(rule.message);
+            }
+        }
+        this.error = errors[0];
+        return { valid: errors.length === 0, errors, warnings: [] };
+    }
+
+    render(width: number, focused: boolean): string {
+        const unicode = ThemeManager.getInstance().isUnicodeSupported();
+        const mark = this.isChecked() ? (unicode ? '✔' : 'x') : ' ';
+        let line = `[${mark}] ${this.text}`;
+        line = AnsiUtils.truncate(line, Math.max(4, width), '…');
+
+        if (this.disabled) {
+            line = AnsiUtils.colorText(line, 8);
+        } else if (focused && this.focused) {
+            line = AnsiUtils.colorText(line, 15);
+        } else if (this.error) {
+            line = AnsiUtils.colorText(line, 1);
+        }
+
+        const lines = [line];
+        if (this.error) {
+            lines.push(AnsiUtils.colorText('  ' + this.error, 1));
+        }
+        return lines.join('\n');
+    }
+}
+
+/**
  * Interactive form component
  */
 export class Form extends BaseComponent {
@@ -558,6 +993,8 @@ export class Form extends BaseComponent {
     private options: FormOptions;
     private onSubmit?: (data: FormData) => void;
     private onCancel?: () => void;
+    private explicitSize: boolean;
+    private fieldRows: Array<{ start: number; end: number }> = [];
 
     constructor(
         id: string,
@@ -568,6 +1005,7 @@ export class Form extends BaseComponent {
     ) {
         const calculatedSize = size || Form.calculateSize(fields, options);
         super(id, position, calculatedSize);
+        this.explicitSize = !!size;
         
         this.fields = fields;
         this.currentFieldIndex = 0;
@@ -597,7 +1035,7 @@ export class Form extends BaseComponent {
         // Calculate width (minimum 40)
         let maxWidth = 40;
         if (hasTitle) {
-            maxWidth = Math.max(maxWidth, options.title.length + 4);
+            maxWidth = Math.max(maxWidth, options.title!.length + 4);
         }
         
         for (const field of fields) {
@@ -633,7 +1071,9 @@ export class Form extends BaseComponent {
             field.focus();
             this.currentFieldIndex = 0;
         }
-        this.size = Form.calculateSize(this.fields, this.options);
+        if (!this.explicitSize) {
+            this.size = Form.calculateSize(this.fields, this.options);
+        }
         this.markDirty();
     }
 
@@ -823,8 +1263,24 @@ export class Form extends BaseComponent {
      * Handle input events
      */
     handleInput(input: InputEvent): boolean {
-        if (input.type !== 'key' || !this.state.focused) {
+        if (!this.state.focused) {
             return false;
+        }
+        if (input.type === 'mouse') {
+            return this.handleMouse(input);
+        }
+        if (input.type !== 'key') {
+            return false;
+        }
+
+        const current = this.fields[this.currentFieldIndex];
+
+        // Let a field that is in a modal state (e.g. an open dropdown) take
+        // keys the form normally uses for navigation
+        if (current && current.wantsKey?.(input)) {
+            const handled = current.handleInput(input);
+            this.markDirty();
+            if (handled) return true;
         }
 
         // Check for form navigation
@@ -852,9 +1308,10 @@ export class Form extends BaseComponent {
 
             default:
                 // Pass input to current field
-                if (this.currentFieldIndex >= 0 && 
-                    this.currentFieldIndex < this.fields.length) {
-                    return this.fields[this.currentFieldIndex].handleInput(input);
+                if (current) {
+                    const handled = current.handleInput(input);
+                    if (handled) this.markDirty();
+                    return handled;
                 }
                 return false;
         }
@@ -895,13 +1352,15 @@ export class Form extends BaseComponent {
         }
         
         // Render fields
+        this.fieldRows = [];
         for (let i = 0; i < this.fields.length; i++) {
             const field = this.fields[i];
             const isFocused = i === this.currentFieldIndex && this.state.focused;
             const fieldLines = field.render(innerWidth - 2, isFocused).split('\n');
+            this.fieldRows.push({ start: lines.length, end: lines.length + fieldLines.length });
             
             for (const fieldLine of fieldLines) {
-                const paddedLine = ' ' + fieldLine + ' '.repeat(Math.max(0, innerWidth - fieldLine.length - 1));
+                const paddedLine = ' ' + AnsiUtils.fit(fieldLine, Math.max(0, innerWidth - 1));
                 const line = hasBorder ?
                     borderChars.vertical + paddedLine + borderChars.vertical :
                     paddedLine;
@@ -943,10 +1402,60 @@ export class Form extends BaseComponent {
             lines.push(bottomBorder);
         }
         
+        // Grow or shrink with content (e.g. while a dropdown is open)
+        if (!this.explicitSize) {
+            this.size = { width: this.size.width, height: lines.length };
+        }
+
         // Mark as clean
         this.markClean();
         
         return lines.join('\n');
+    }
+
+    /**
+     * Click a field to focus it (and pass the click on to the field).
+     */
+    private handleMouse(input: InputEvent): boolean {
+        const mouse = getMouseEvent(input);
+        if (!mouse) return false;
+        if (mouse.action === 'scroll') {
+            return this.fields[this.currentFieldIndex]?.handleInput(input) ?? false;
+        }
+        if (mouse.action !== 'press' || !this.containsPoint(mouse.x, mouse.y)) return false;
+
+        const row = mouse.y - this.position.y;
+        const index = this.fieldRows.findIndex(r => row >= r.start && row < r.end);
+        if (index !== -1 && !this.fields[index].disabled) {
+            if (index !== this.currentFieldIndex) {
+                this.fields[this.currentFieldIndex]?.blur();
+                this.currentFieldIndex = index;
+                this.fields[index].focus();
+            }
+            this.fields[index].handleInput(input);
+            this.markDirty();
+        }
+        return true;
+    }
+
+    /**
+     * Index of the field that has focus within the form.
+     */
+    getCurrentFieldIndex(): number {
+        return this.currentFieldIndex;
+    }
+
+    /**
+     * Move focus to the named field.
+     */
+    focusField(name: string): boolean {
+        const index = this.fields.findIndex(f => f.name === name);
+        if (index === -1 || this.fields[index].disabled) return false;
+        this.fields[this.currentFieldIndex]?.blur();
+        this.currentFieldIndex = index;
+        this.fields[index].focus();
+        this.markDirty();
+        return true;
     }
 
     /**

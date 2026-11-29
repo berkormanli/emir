@@ -1,98 +1,101 @@
 #!/usr/bin/env bun
 
-import { TUI, AnsiUtils } from '../src/index.js';
-import type { Component } from '../src/index.js';
+/**
+ * Basic TUI example: a custom component, terminal capability detection,
+ * live updates and resize handling.
+ *
+ *   bun examples/tui-basic.ts
+ *
+ * Press Ctrl+C, Escape or q to exit.
+ */
 
-// Simple text component for demonstration
-class TextComponent implements Component {
-    id: string;
-    position = { x: 0, y: 0 };
-    size = { width: 20, height: 1 };
-    visible = true;
-    private text: string;
+import { TUI, BaseComponent, AnsiUtils, Box } from '../src/index';
 
-    constructor(id: string, text: string, x: number = 0, y: number = 0) {
-        this.id = id;
-        this.text = text;
-        this.position = { x, y };
+/** A minimal custom component: renders a list of lines. */
+class TextBlock extends BaseComponent {
+    private lines: string[];
+
+    constructor(id: string, lines: string[]) {
+        super(id, { x: 0, y: 0 }, TextBlock.measure(lines));
+        this.lines = lines;
+    }
+
+    private static measure(lines: string[]) {
+        return { width: Math.max(0, ...lines.map(l => AnsiUtils.visibleLength(l))), height: lines.length };
+    }
+
+    setLines(lines: string[]): void {
+        this.lines = lines;
+        this.setSize(TextBlock.measure(lines));
     }
 
     render(): string {
-        return AnsiUtils.colorText(this.text, 2); // Green text
-    }
-
-    handleInput(_input: any): boolean {
-        return false;
-    }
-
-    focus(): void {
-        // Not implemented for this simple component
-    }
-
-    blur(): void {
-        // Not implemented for this simple component
-    }
-
-    update(data?: any): void {
-        if (data && typeof data === 'string') {
-            this.text = data;
-        }
+        this.markClean();
+        return this.lines.join('\n');
     }
 }
 
 async function main() {
-    const tui = new TUI('Basic TUI Example', '1.0.0', 'A simple TUI demonstration');
+    const tui = new TUI('Basic TUI Example', '1.0.0', 'A simple TUI demonstration', {
+        renderMode: 'diff', // only redraw what changed
+        exitProcess: false  // return from run() on Escape/Ctrl+C instead of exiting
+    });
 
-    try {
-        // Check if TUI is supported
-        if (!tui.terminal.isTUISupported()) {
-            console.log('TUI is not supported in this terminal environment');
-            process.exit(1);
-        }
-
-        // Add some components
-        tui.addComponent(new TextComponent('title', 'Welcome to TUI!', 2, 1));
-        tui.addComponent(new TextComponent('info', 'Terminal capabilities detected:', 2, 3));
-
-        // Start the TUI
-        await tui.start();
-
-        // Display terminal capabilities
-        const capabilities = tui.getCapabilities();
-        const size = tui.getTerminalSize();
-
-        tui.addComponent(new TextComponent('colors', `Colors: ${capabilities.colors}`, 4, 4));
-        tui.addComponent(new TextComponent('unicode', `Unicode: ${capabilities.unicode}`, 4, 5));
-        tui.addComponent(new TextComponent('mouse', `Mouse: ${capabilities.mouse}`, 4, 6));
-        tui.addComponent(new TextComponent('size', `Terminal size: ${size.width}x${size.height}`, 4, 7));
-        tui.addComponent(new TextComponent('exit', 'Press Ctrl+C or ESC to exit', 2, 9));
-
-        // Re-render with new components
-        tui.render();
-
-        // Set up a timer to update the terminal size display every second
-        const updateTimer = setInterval(() => {
-            if (tui.isRunning()) {
-                const currentSize = tui.getTerminalSize();
-                tui.updateComponent('size', `Terminal size: ${currentSize.width}x${currentSize.height}`);
-            } else {
-                clearInterval(updateTimer);
-            }
-        }, 1000);
-
-        // Keep the TUI running until interrupted
-        process.stdin.resume();
-
-    } catch (error) {
-        console.error('Error starting TUI:', error);
+    if (!tui.terminal.isTUISupported()) {
+        console.error(`TUI is not supported here: ${tui.terminal.getUnsupportedReason()}`);
         process.exit(1);
     }
+
+    const info = new TextBlock('info', []);
+    const frame = new Box('frame', {
+        border: true,
+        borderStyle: 'rounded',
+        title: 'Welcome to emir',
+        padding: [1, 2],
+        horizontalAlign: 'start',
+        verticalAlign: 'start'
+    });
+    frame.addChild(info);
+
+    const describe = () => {
+        const caps = tui.getCapabilities();
+        const size = tui.getTerminalSize();
+        const platform = tui.terminal.getPlatformInfo();
+        const yesNo = (v: boolean) => v ? AnsiUtils.colorText('yes', 2) : AnsiUtils.colorText('no', 1);
+        info.setLines([
+            AnsiUtils.bold() + 'Terminal capabilities' + AnsiUtils.reset(),
+            '',
+            `Terminal:  ${platform.terminal} (${platform.platform})`,
+            `Support:   ${tui.terminal.getSupportLevel()}`,
+            `Colors:    ${caps.colors === 16777216 ? 'true color' : caps.colors}`,
+            `Unicode:   ${yesNo(caps.unicode)}`,
+            `Mouse:     ${yesNo(caps.mouse)}`,
+            `Size:      ${size.width} x ${size.height}  (try resizing)`,
+            `Time:      ${new Date().toLocaleTimeString()}`,
+            '',
+            AnsiUtils.dim() + 'Press q, Escape or Ctrl+C to exit' + AnsiUtils.reset()
+        ]);
+        // Re-run the box layout for the new content size
+        frame.setOptions({});
+    };
+
+    describe();
+    tui.setRootComponent(frame);
+    tui.onKey('q', () => tui.stop());
+    tui.onResize(() => describe());
+
+    // Update the clock every second; diff rendering only rewrites changed cells
+    const timer = setInterval(() => {
+        describe();
+        tui.requestRender();
+    }, 1000);
+    tui.onStop(() => clearInterval(timer));
+
+    await tui.run();
+    console.log('Goodbye!');
 }
 
-// Handle graceful shutdown (this won't be called in raw mode, but good to have as fallback)
-process.on('SIGINT', () => {
-    console.log('\nGoodbye!');
-    process.exit(0);
+main().catch((error) => {
+    console.error('Error:', error instanceof Error ? error.message : error);
+    process.exit(1);
 });
-
-main().catch(console.error);

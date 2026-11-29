@@ -164,8 +164,8 @@ export class Sidebar extends BaseComponent {
         return flatItems.findIndex(item => item.id === itemId);
     }
 
-    private getFlatItems(): SidebarItem[] {
-        const flat: SidebarItem[] = [];
+    private getFlatItems(): Array<SidebarItem & { _depth?: number }> {
+        const flat: Array<SidebarItem & { _depth?: number }> = [];
 
         const flatten = (items: SidebarItem[], depth: number = 0) => {
             for (const item of items) {
@@ -179,7 +179,7 @@ export class Sidebar extends BaseComponent {
         };
 
         flatten(this.items);
-        return flat as any;
+        return flat;
     }
 
     handleInput(input: InputEvent): boolean {
@@ -338,7 +338,7 @@ export class Sidebar extends BaseComponent {
 
         for (let i = 0; i < Math.min(flatItems.length, this.size.height); i++) {
             const item = flatItems[i];
-            const depth = (item as any)._depth || 0;
+            const depth = item._depth || 0;
             const isExpanded = this.expandedIds.has(item.id);
             const isSelected = this.state.focused && i === this.selectedIndex;
 

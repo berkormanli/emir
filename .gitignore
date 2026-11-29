@@ -130,3 +130,5 @@ dist
 .pnp.*
 
 bun.lock
+# Benchmark output (written by bun run test:benchmark)
+tests/benchmark-results/

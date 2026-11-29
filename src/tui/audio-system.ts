@@ -246,7 +246,7 @@ export class AudioSystem extends EventEmitter {
     /**
      * Play terminal-compatible sound using ANSI sequences
      */
-    private playTerminalSound(config: SoundConfig, type: AudioCueType): void {
+    private playTerminalSound(config: SoundConfig, type: AudioCueType | 'fallback'): void {
         // Generate ANSI bell sequence for basic feedback
         const bellSequence = '\x07';
 

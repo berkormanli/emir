@@ -49,6 +49,9 @@ export interface PerformanceMetrics {
     updateTime: number;
     eventProcessingTime: number;
     memoryUsage: number;
+    heapTotal: number;
+    external: number;
+    rss: number;
     componentCount: number;
     activeAnimations: number;
     eventQueueSize: number;
@@ -79,6 +82,7 @@ export interface ErrorOverlayConfig {
     showStackTrace: boolean;
     showTimestamp: boolean;
     categories: DiagnosticCategory[];
+    severities: DiagnosticSeverity[];
 }
 
 /**
@@ -127,9 +131,10 @@ export class RuntimeDiagnostics {
             autoHideDelay: 5000,
             showStackTrace: true,
             showTimestamp: true,
-            categories: [
-                DiagnosticCategory.Error,
-                DiagnosticCategory.Critical
+            categories: Object.values(DiagnosticCategory),
+            severities: [
+                DiagnosticSeverity.Error,
+                DiagnosticSeverity.Critical
             ]
         };
 
@@ -587,7 +592,8 @@ export class RuntimeDiagnostics {
      * Check if diagnostic should show in overlay
      */
     private shouldShowInOverlay(diagnostic: Diagnostic): boolean {
-        return this.errorOverlay.categories.includes(diagnostic.category);
+        return this.errorOverlay.categories.includes(diagnostic.category) &&
+            this.errorOverlay.severities.includes(diagnostic.severity);
     }
 
     /**

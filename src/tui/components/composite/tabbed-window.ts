@@ -2,6 +2,24 @@ import { BaseComponent } from '../../base-component';
 import { InputEvent, Position, Size, Component } from '../../types';
 import { ThemeManager } from '../../theme';
 
+/** Position a child component; uses BaseComponent's setter (which marks it dirty) when available. */
+function setChildPosition(component: Component, position: Position): void {
+    if (component instanceof BaseComponent) {
+        component.setPosition(position);
+    } else {
+        component.position = position;
+    }
+}
+
+/** Resize a child component; uses BaseComponent's setter (which marks it dirty) when available. */
+function setChildSize(component: Component, size: Size): void {
+    if (component instanceof BaseComponent) {
+        component.setSize(size);
+    } else {
+        component.size = size;
+    }
+}
+
 export interface Tab {
     id: string;
     title: string;
@@ -138,12 +156,12 @@ export class TabbedWindow extends BaseComponent {
         const tabBarHeight = this.config.showTabBar ? 1 : 0;
         const contentHeight = this.size.height - tabBarHeight;
 
-        activeTab.content.setPosition({
+        setChildPosition(activeTab.content, {
             x: this.position.x,
             y: this.position.y + (this.config.tabBarPosition === 'top' ? tabBarHeight : 0)
         });
 
-        activeTab.content.setSize({
+        setChildSize(activeTab.content, {
             width: this.size.width,
             height: Math.max(1, contentHeight)
         });
@@ -285,7 +303,7 @@ export class TabbedWindow extends BaseComponent {
                 }
             }
         } else {
-            const emptyLine = theme.applyColor('No tabs open', 'muted').padEnd(this.size.width);
+            const emptyLine = this.theme.applyColor('No tabs open', 'muted').padEnd(this.size.width);
             for (let i = 0; i < this.size.height - (this.config.showTabBar ? 1 : 0); i++) {
                 lines.push(emptyLine);
             }

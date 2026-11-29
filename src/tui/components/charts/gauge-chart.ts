@@ -1,6 +1,6 @@
 import { BaseComponent } from '../../base-component';
 import { InputEvent, Position, Size } from '../../types';
-import { ThemeManager } from '../../theme';
+import { ThemeManager, type ColorScheme } from '../../theme';
 
 export interface GaugeZone {
     from: number;
@@ -152,9 +152,9 @@ export class GaugeChart extends BaseComponent {
                 const thresholdColor = this.config.threshold && value >= this.config.threshold.value
                     ? this.config.threshold.color
                     : zone.color;
-                char = this.theme.applyColor(char, thresholdColor);
+                char = this.colorize(char, thresholdColor);
             } else {
-                char = this.theme.applyColor(char, 'muted');
+                char = this.colorize(char, 'muted');
             }
 
             gaugeLine += char;
@@ -180,7 +180,7 @@ export class GaugeChart extends BaseComponent {
                 if (label && availableWidth > label.length) {
                     const padding = Math.floor((availableWidth - label.length) / 2);
                     labelsLine += ' '.repeat(padding) +
-                                  this.theme.applyColor(label, zone.color) +
+                                  this.colorize(label, zone.color) +
                                   ' '.repeat(availableWidth - label.length - padding);
                 } else {
                     labelsLine += ' '.repeat(availableWidth);
@@ -192,14 +192,14 @@ export class GaugeChart extends BaseComponent {
 
         if (this.config.showValue) {
             const valueText = `Value: ${this.currentValue.toFixed(1)}${this.config.unit ? ' ' + this.config.unit : ''}`;
-            const valueLine = this.theme.applyColor(valueText, 'textPrimary');
+            const valueLine = this.colorize(valueText, 'textPrimary');
             lines.push('');
             lines.push(valueLine);
         }
 
         if (this.config.threshold) {
             const thresholdText = `Threshold: ${this.config.threshold.value}${this.config.unit ? ' ' + this.config.unit : ''}`;
-            const thresholdLine = this.theme.applyColor(thresholdText, this.config.threshold.color);
+            const thresholdLine = this.colorize(thresholdText, this.config.threshold.color);
             lines.push(thresholdLine);
         }
 
@@ -224,9 +224,9 @@ export class GaugeChart extends BaseComponent {
                 const thresholdColor = this.config.threshold && value <= this.config.threshold.value
                     ? this.config.threshold.color
                     : zone.color;
-                char = this.theme.applyColor('█', thresholdColor);
+                char = this.colorize('█', thresholdColor);
             } else {
-                char = this.theme.applyColor('│', 'muted');
+                char = this.colorize('│', 'muted');
             }
 
             let line = char;
@@ -242,7 +242,7 @@ export class GaugeChart extends BaseComponent {
 
         if (this.config.showValue) {
             const valueText = `${this.currentValue.toFixed(1)}${this.config.unit ? ' ' + this.config.unit : ''}`;
-            const valueLine = this.theme.applyColor(valueText, 'textPrimary');
+            const valueLine = this.colorize(valueText, 'textPrimary');
             lines.push('');
             lines.push(valueLine);
         }
@@ -282,9 +282,9 @@ export class GaugeChart extends BaseComponent {
                                             this.currentValue >= this.config.threshold.value
                             ? this.config.threshold.color
                             : zone.color;
-                        char = this.theme.applyColor(char, thresholdColor);
+                        char = this.colorize(char, thresholdColor);
                     } else {
-                        char = this.theme.applyColor(char, 'muted');
+                        char = this.colorize(char, 'muted');
                     }
 
                     line += char;
@@ -294,7 +294,7 @@ export class GaugeChart extends BaseComponent {
                         const textX = centerX - Math.floor(valueText.length / 2);
                         if (x >= textX && x < textX + valueText.length) {
                             const charIndex = x - textX;
-                            line += this.theme.applyColor(valueText[charIndex], 'textPrimary');
+                            line += this.colorize(valueText[charIndex], 'textPrimary');
                         } else {
                             line += ' ';
                         }
@@ -327,5 +327,17 @@ export class GaugeChart extends BaseComponent {
             }
         }
         return this.config.zones[this.config.zones.length - 1];
+    }
+
+    /**
+     * Color text with a theme color given by name (e.g. 'primary', 'error').
+     * Names that are not keys of the theme's color scheme leave the text uncolored.
+     */
+    private colorize(text: string, color: string): string {
+        const colors = this.theme.getCurrentTheme().colors;
+        if (Object.prototype.hasOwnProperty.call(colors, color)) {
+            return this.theme.applyColor(text, color as keyof ColorScheme);
+        }
+        return text;
     }
 }

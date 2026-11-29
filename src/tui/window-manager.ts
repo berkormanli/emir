@@ -1,10 +1,10 @@
-import { Window } from './window';
+import { Window, overlayLines } from './window';
 import { Modal } from './modal';
-import { Dialog } from './dialog';
+import { Box } from './box';
 import { BaseComponent } from './base-component';
 import type { Position, Size, InputEvent } from './types';
-import { Flex } from './flex';
-import { Box } from './box';
+import { AnsiUtils } from './ansi-utils';
+import { getMouseEvent } from './input-manager';
 
 /**
  * Window info for tracking
@@ -13,57 +13,68 @@ interface ManagedWindow {
     window: Window;
     zIndex: number;
     isModal: boolean;
-    isVisible: boolean;
-    originalPosition?: Position;
-    originalSize?: Size;
+    /** The window's own `close` method, restored when it is removed. */
+    originalClose: () => void;
 }
 
 /**
  * Window manager options
  */
 export interface WindowManagerOptions {
+    /** Maximum number of managed windows. Default 50. */
     maxWindows?: number;
+    /** Offset between cascaded windows. Default `{x: 2, y: 1}`. */
     cascadeOffset?: Position;
+    /** Size for windows added without one. Default 40x15. */
     defaultWindowSize?: Size;
+    /** Position of the first cascaded window. Default `{x: 10, y: 3}`. */
     defaultWindowPosition?: Position;
+    /** Allow more than one modal at a time. Default `false`. */
     allowMultipleModals?: boolean;
+    /** Rows reserved for the taskbar at the bottom; 0 disables it. Default 1. */
     taskbarHeight?: number;
+    /** Snap window positions to a grid. Default `false`. */
     snapToGrid?: boolean;
+    /** Grid cell size used by `snapToGrid`. Default 1. */
     gridSize?: number;
 }
 
 /**
- * Window manager - manages window z-index, focus, and stacking
+ * Window manager - stacks windows, tracks focus and z-order, handles
+ * minimize / maximize / arrange, and draws an optional taskbar.
+ *
+ * Shortcuts: Alt+Tab cycles windows, Alt+F4 closes the focused window.
+ * Clicking a window focuses it and brings it to the front. While a modal is
+ * open it receives all input.
  */
 export class WindowManager extends Box {
     private windows: Map<string, ManagedWindow>;
     private windowStack: string[];
     private focusedWindowId: string | null;
-    private options: Required<WindowManagerOptions>;
+    private managerOptions: Required<WindowManagerOptions>;
     private nextZIndex: number;
     private cascadeCount: number;
-    private minimizedWindows: Set<string>;
     private taskbar: WindowTaskbar | null;
 
+    /**
+     * @param id unique component id
+     * @param options manager options
+     * @param size screen area managed (defaults to 80x24)
+     */
     constructor(
         id: string,
         options: WindowManagerOptions = {},
         size: Size = { width: 80, height: 24 }
     ) {
-        super(id, {
-            border: false,
-            overflow: 'hidden'
-        });
-        
-        this.size = size;
+        super(id, { border: false, overflow: 'hidden' }, { x: 0, y: 0 }, { ...size });
+
         this.windows = new Map();
         this.windowStack = [];
         this.focusedWindowId = null;
         this.nextZIndex = 1000;
         this.cascadeCount = 0;
-        this.minimizedWindows = new Set();
-        
-        this.options = {
+
+        this.managerOptions = {
             maxWindows: 50,
             cascadeOffset: { x: 2, y: 1 },
             defaultWindowSize: { width: 40, height: 15 },
@@ -74,667 +85,583 @@ export class WindowManager extends Box {
             gridSize: 1,
             ...options
         };
-        
-        // Create taskbar if specified
+
         this.taskbar = null;
-        if (this.options.taskbarHeight > 0) {
-            this.taskbar = new WindowTaskbar(
-                `${id}-taskbar`,
-                this,
-                this.options.taskbarHeight
-            );
-            this.addChild(this.taskbar);
+        if (this.managerOptions.taskbarHeight > 0) {
+            this.taskbar = new WindowTaskbar(`${id}-taskbar`, this);
+            this.children.push(this.taskbar);
+        }
+        this.updateLayout();
+    }
+
+    /**
+     * Keep the taskbar docked at the bottom. Windows position themselves, so
+     * the Box alignment logic is not used.
+     */
+    protected updateLayout(): void {
+        this.contentSize = { ...this.size };
+        if (this.taskbar) {
+            const height = this.managerOptions.taskbarHeight;
+            this.taskbar.setSize({ width: this.size.width, height });
+            this.taskbar.setPosition({ x: 0, y: Math.max(0, this.size.height - height) });
         }
     }
 
     /**
-     * Add a window to the manager
+     * Area available to windows (the screen minus the taskbar).
+     */
+    getWorkArea(): Size {
+        return {
+            width: this.size.width,
+            height: Math.max(0, this.size.height - (this.taskbar ? this.managerOptions.taskbarHeight : 0))
+        };
+    }
+
+    /**
+     * Add a window. Without a position it is cascaded (modals are centered);
+     * without a size it uses the window's own size if one was given to its
+     * constructor, otherwise `defaultWindowSize`.
+     *
+     * @throws if the window limit is reached or a second modal is added
+     *   without `allowMultipleModals`
      */
     addWindow(window: Window, position?: Position, size?: Size): void {
         const windowId = window.getId();
-        
-        // Check if already managed
+
         if (this.windows.has(windowId)) {
             this.focusWindow(windowId);
             return;
         }
-        
-        // Check max windows
-        if (this.windows.size >= this.options.maxWindows) {
-            throw new Error(`Maximum number of windows (${this.options.maxWindows}) reached`);
+
+        if (this.windows.size >= this.managerOptions.maxWindows) {
+            throw new Error(`Maximum number of windows (${this.managerOptions.maxWindows}) reached`);
         }
-        
-        // Check for modal conflicts
-        const isModal = window instanceof Modal || window instanceof Dialog;
-        if (isModal && !this.options.allowMultipleModals) {
-            const hasModal = Array.from(this.windows.values()).some(w => w.isModal);
-            if (hasModal) {
-                throw new Error('A modal window is already open');
-            }
+
+        const isModal = window.isModal();
+        if (isModal && !this.managerOptions.allowMultipleModals && this.hasModal()) {
+            throw new Error('A modal window is already open');
         }
-        
-        // Set position and size
-        const windowPosition = position || this.getNextWindowPosition();
-        const windowSize = size || window.getSize() || this.options.defaultWindowSize;
-        
-        window.setPosition(this.snapToGrid(windowPosition));
-        window.setSize(windowSize);
-        
-        // Create managed window info
-        const managedWindow: ManagedWindow = {
+
+        const windowSize = size ?? (window.hasPreferredSize() ? window.getSize() : this.managerOptions.defaultWindowSize);
+        window.setSize({ ...windowSize });
+
+        if (isModal && window instanceof Modal) {
+            window.setParent(this);
+            if (!window.isShown()) window.show();
+            if (position) window.setPosition(this.snapToGrid(position));
+        } else {
+            window.setPosition(this.snapToGrid(position ?? this.getNextWindowPosition()));
+        }
+
+        const originalClose = window.close;
+        this.windows.set(windowId, {
             window,
             zIndex: this.nextZIndex++,
             isModal,
-            isVisible: true,
-            originalPosition: windowPosition,
-            originalSize: windowSize
-        };
-        
-        // Add to manager
-        this.windows.set(windowId, managedWindow);
+            originalClose
+        });
         this.windowStack.push(windowId);
-        this.addChild(window);
-        
-        // Set z-index
-        this.updateWindowZIndex(windowId);
-        
-        // Focus the new window
+        this.children.push(window);
+
+        // Remove the window from the manager when it closes itself
+        window.close = () => {
+            originalClose.call(window);
+            if (window.getState() === 'closed') {
+                this.removeWindow(windowId);
+            }
+        };
+
+        this.taskbar?.refresh();
         this.focusWindow(windowId);
-        
-        // Update taskbar
-        if (this.taskbar) {
-            this.taskbar.addWindow(window);
-        }
-        
-        // Set up window event handlers
-        this.setupWindowHandlers(window);
+        this.updateAllWindowZIndices();
     }
 
     /**
-     * Remove a window from the manager
+     * Remove a window from the manager without closing it.
      */
     removeWindow(windowId: string): void {
-        const managedWindow = this.windows.get(windowId);
-        if (!managedWindow) return;
-        
-        // Remove from collections
+        const managed = this.windows.get(windowId);
+        if (!managed) return;
+
         this.windows.delete(windowId);
         this.windowStack = this.windowStack.filter(id => id !== windowId);
-        this.minimizedWindows.delete(windowId);
-        
-        // Remove from component tree
-        this.removeChild(managedWindow.window);
-        
-        // Update taskbar
-        if (this.taskbar) {
-            this.taskbar.removeWindow(managedWindow.window);
-        }
-        
-        // Focus next window if this was focused
+        this.children = this.children.filter(child => child !== managed.window);
+        managed.window.close = managed.originalClose;
+
         if (this.focusedWindowId === windowId) {
+            this.focusedWindowId = null;
+            managed.window.setFocused(false);
             this.focusNextWindow();
         }
+
+        this.taskbar?.refresh();
+        this.markDirty();
     }
 
     /**
-     * Focus a window
+     * Focus a window and bring it to the front. A minimized window is
+     * restored first. While a modal is open, other windows cannot be focused.
      */
     focusWindow(windowId: string): void {
-        const managedWindow = this.windows.get(windowId);
-        if (!managedWindow) return;
-        
-        // Can't focus minimized windows
-        if (this.minimizedWindows.has(windowId)) {
-            this.restoreWindow(windowId);
-            return;
+        const managed = this.windows.get(windowId);
+        if (!managed) return;
+
+        const modal = this.getTopModal();
+        if (modal && modal !== managed.window) return;
+
+        if (managed.window.getState() === 'minimized') {
+            managed.window.restore();
         }
-        
-        // Blur current focused window
+
         if (this.focusedWindowId && this.focusedWindowId !== windowId) {
-            const currentWindow = this.windows.get(this.focusedWindowId);
-            if (currentWindow) {
-                currentWindow.window.setFocused(false);
-            }
+            this.windows.get(this.focusedWindowId)?.window.setFocused(false);
         }
-        
-        // Focus new window
-        managedWindow.window.setFocused(true);
+
+        managed.window.setFocused(true);
         this.focusedWindowId = windowId;
-        
-        // Bring to front
         this.bringToFront(windowId);
-        
-        // Update taskbar
-        if (this.taskbar) {
-            this.taskbar.setActiveWindow(managedWindow.window);
-        }
+        this.taskbar?.refresh();
     }
 
-    /**
-     * Bring window to front
-     */
     private bringToFront(windowId: string): void {
-        const managedWindow = this.windows.get(windowId);
-        if (!managedWindow) return;
-        
-        // Remove from stack and add to end
         this.windowStack = this.windowStack.filter(id => id !== windowId);
         this.windowStack.push(windowId);
-        
-        // Update z-indices
         this.updateAllWindowZIndices();
     }
 
     /**
-     * Send window to back
+     * Send a window to the bottom of the stack. Modals stay on top.
      */
     sendToBack(windowId: string): void {
-        const managedWindow = this.windows.get(windowId);
-        if (!managedWindow || managedWindow.isModal) return;
-        
-        // Remove from stack and add to beginning
+        const managed = this.windows.get(windowId);
+        if (!managed || managed.isModal) return;
+
         this.windowStack = this.windowStack.filter(id => id !== windowId);
         this.windowStack.unshift(windowId);
-        
-        // Update z-indices
         this.updateAllWindowZIndices();
+
+        if (this.focusedWindowId === windowId) {
+            const top = this.getTopVisibleWindowId();
+            if (top && top !== windowId) this.focusWindow(top);
+        }
     }
 
     /**
-     * Minimize a window
+     * Minimize a window (modals cannot be minimized).
      */
     minimizeWindow(windowId: string): void {
-        const managedWindow = this.windows.get(windowId);
-        if (!managedWindow || managedWindow.isModal) return;
-        
-        // Store original position/size
-        managedWindow.originalPosition = managedWindow.window.getPosition();
-        managedWindow.originalSize = managedWindow.window.getSize();
-        
-        // Hide window
-        managedWindow.isVisible = false;
-        managedWindow.window.setState('minimized');
-        this.minimizedWindows.add(windowId);
-        
-        // Focus next window
+        const managed = this.windows.get(windowId);
+        if (!managed || managed.isModal) return;
+
+        managed.window.minimize();
+        if (managed.window.getState() !== 'minimized') return;
+
         if (this.focusedWindowId === windowId) {
+            managed.window.setFocused(false);
+            this.focusedWindowId = null;
             this.focusNextWindow();
         }
-        
+        this.taskbar?.refresh();
         this.markDirty();
     }
 
     /**
-     * Restore a minimized window
+     * Restore a minimized or maximized window to its previous position and size.
      */
     restoreWindow(windowId: string): void {
-        const managedWindow = this.windows.get(windowId);
-        if (!managedWindow || !this.minimizedWindows.has(windowId)) return;
-        
-        // Restore position/size
-        if (managedWindow.originalPosition) {
-            managedWindow.window.setPosition(managedWindow.originalPosition);
+        const managed = this.windows.get(windowId);
+        if (!managed) return;
+
+        const state = managed.window.getState();
+        if (state !== 'minimized' && state !== 'maximized') return;
+
+        managed.window.restore();
+        if (state === 'minimized') {
+            this.focusWindow(windowId);
         }
-        if (managedWindow.originalSize) {
-            managedWindow.window.setSize(managedWindow.originalSize);
-        }
-        
-        // Show window
-        managedWindow.isVisible = true;
-        managedWindow.window.setState('normal');
-        this.minimizedWindows.delete(windowId);
-        
-        // Focus window
-        this.focusWindow(windowId);
-        
         this.markDirty();
     }
 
     /**
-     * Maximize a window
+     * Maximize a window to fill the work area (modals cannot be maximized).
      */
     maximizeWindow(windowId: string): void {
-        const managedWindow = this.windows.get(windowId);
-        if (!managedWindow || managedWindow.isModal) return;
-        
-        const window = managedWindow.window;
-        
-        // Store original position/size if not maximized
-        if (window.getState() !== 'maximized') {
-            managedWindow.originalPosition = window.getPosition();
-            managedWindow.originalSize = window.getSize();
-        }
-        
-        // Set to full screen minus taskbar
-        const maxHeight = this.size.height - this.options.taskbarHeight;
-        window.setPosition({ x: 0, y: 0 });
-        window.setSize({ width: this.size.width, height: maxHeight });
-        window.setState('maximized');
-        
+        const managed = this.windows.get(windowId);
+        if (!managed || managed.isModal) return;
+
+        const area = this.getWorkArea();
+        managed.window.maximize({ x: 0, y: 0, width: area.width, height: area.height });
         this.markDirty();
     }
 
     /**
-     * Toggle window maximized state
+     * Maximize a window, or restore it if it is already maximized.
      */
     toggleMaximize(windowId: string): void {
-        const managedWindow = this.windows.get(windowId);
-        if (!managedWindow) return;
-        
-        if (managedWindow.window.getState() === 'maximized') {
-            // Restore
-            if (managedWindow.originalPosition) {
-                managedWindow.window.setPosition(managedWindow.originalPosition);
-            }
-            if (managedWindow.originalSize) {
-                managedWindow.window.setSize(managedWindow.originalSize);
-            }
-            managedWindow.window.setState('normal');
+        const managed = this.windows.get(windowId);
+        if (!managed) return;
+
+        if (managed.window.getState() === 'maximized') {
+            managed.window.restore();
+            this.markDirty();
         } else {
             this.maximizeWindow(windowId);
         }
     }
 
     /**
-     * Close a window
+     * Close a window. It is removed from the manager if it actually closed.
      */
     closeWindow(windowId: string): void {
-        const managedWindow = this.windows.get(windowId);
-        if (!managedWindow) return;
-        
-        managedWindow.window.close();
-        this.removeWindow(windowId);
+        this.windows.get(windowId)?.window.close();
     }
 
     /**
-     * Close all windows
+     * Close every window and remove all of them from the manager, including
+     * windows that are not closable.
      */
     closeAllWindows(): void {
-        const windowIds = Array.from(this.windows.keys());
-        windowIds.forEach(id => this.closeWindow(id));
+        for (const id of Array.from(this.windows.keys())) {
+            this.closeWindow(id);
+            this.removeWindow(id);
+        }
+        this.cascadeCount = 0;
     }
 
     /**
-     * Get next window position (cascading)
+     * Next cascade position; wraps back to the start when it would leave the
+     * work area.
      */
     private getNextWindowPosition(): Position {
-        const basePosition = this.options.defaultWindowPosition;
-        const offset = this.options.cascadeOffset;
-        
+        const base = this.managerOptions.defaultWindowPosition;
+        const offset = this.managerOptions.cascadeOffset;
+        const area = this.getWorkArea();
+
         const position = {
-            x: basePosition.x + (offset.x * this.cascadeCount),
-            y: basePosition.y + (offset.y * this.cascadeCount)
+            x: base.x + offset.x * this.cascadeCount,
+            y: base.y + offset.y * this.cascadeCount
         };
-        
-        // Reset cascade if position would be off screen
-        const maxX = this.size.width - this.options.defaultWindowSize.width;
-        const maxY = this.size.height - this.options.defaultWindowSize.height - this.options.taskbarHeight;
-        
-        if (position.x > maxX || position.y > maxY) {
-            this.cascadeCount = 0;
-            return basePosition;
+
+        const maxX = area.width - this.managerOptions.defaultWindowSize.width;
+        const maxY = area.height - this.managerOptions.defaultWindowSize.height;
+
+        if (this.cascadeCount > 0 && (position.x > maxX || position.y > maxY)) {
+            this.cascadeCount = 1;
+            return { ...base };
         }
-        
+
         this.cascadeCount++;
         return position;
     }
 
-    /**
-     * Snap position to grid
-     */
     private snapToGrid(position: Position): Position {
-        if (!this.options.snapToGrid) return position;
-        
-        const gridSize = this.options.gridSize;
+        if (!this.managerOptions.snapToGrid) return { ...position };
+        const grid = Math.max(1, this.managerOptions.gridSize);
         return {
-            x: Math.round(position.x / gridSize) * gridSize,
-            y: Math.round(position.y / gridSize) * gridSize
+            x: Math.round(position.x / grid) * grid,
+            y: Math.round(position.y / grid) * grid
         };
     }
 
     /**
-     * Update window z-index
-     */
-    private updateWindowZIndex(windowId: string): void {
-        const managedWindow = this.windows.get(windowId);
-        if (!managedWindow) return;
-        
-        const index = this.windowStack.indexOf(windowId);
-        if (index >= 0) {
-            managedWindow.zIndex = this.nextZIndex + index;
-        }
-    }
-
-    /**
-     * Update all window z-indices
+     * Recompute z-indices from the stack order (modals always above other
+     * windows) and reorder children to match.
      */
     private updateAllWindowZIndices(): void {
-        this.windowStack.forEach((windowId, index) => {
-            const managedWindow = this.windows.get(windowId);
-            if (managedWindow) {
-                managedWindow.zIndex = this.nextZIndex + index;
+        const ordered = [
+            ...this.windowStack.filter(id => !this.windows.get(id)?.isModal),
+            ...this.windowStack.filter(id => this.windows.get(id)?.isModal)
+        ];
+        this.windowStack = ordered;
+
+        ordered.forEach((id, index) => {
+            const managed = this.windows.get(id);
+            if (managed) {
+                managed.zIndex = this.nextZIndex + index;
+                managed.window.setZIndex(managed.zIndex);
             }
         });
-        
-        // Sort children by z-index
-        this.sortChildrenByZIndex();
-    }
 
-    /**
-     * Sort children by z-index
-     */
-    private sortChildrenByZIndex(): void {
-        const children = this.getChildren();
-        children.sort((a, b) => {
-            const aWindow = Array.from(this.windows.values()).find(w => w.window === a);
-            const bWindow = Array.from(this.windows.values()).find(w => w.window === b);
-            
-            const aZIndex = aWindow?.zIndex || 0;
-            const bZIndex = bWindow?.zIndex || 0;
-            
-            return aZIndex - bZIndex;
-        });
-        
-        // Reorder children
-        this.children = children;
+        const windows = ordered.map(id => this.windows.get(id)!.window);
+        const others = this.children.filter(child => !windows.includes(child as Window));
+        this.children = [...windows, ...others];
         this.markDirty();
     }
 
+    private isWindowVisible(window: Window): boolean {
+        const state = window.getState();
+        if (state === 'minimized' || state === 'closed') return false;
+        if (window instanceof Modal && !window.isShown()) return false;
+        return window.isVisible();
+    }
+
+    private hasModal(): boolean {
+        return Array.from(this.windows.values()).some(w => w.isModal);
+    }
+
     /**
-     * Focus next window in stack
+     * Topmost shown modal, if any.
      */
+    private getTopModal(): Window | null {
+        for (let i = this.windowStack.length - 1; i >= 0; i--) {
+            const managed = this.windows.get(this.windowStack[i]);
+            if (managed?.isModal && this.isWindowVisible(managed.window)) return managed.window;
+        }
+        return null;
+    }
+
+    private getTopVisibleWindowId(): string | null {
+        for (let i = this.windowStack.length - 1; i >= 0; i--) {
+            const managed = this.windows.get(this.windowStack[i]);
+            if (managed && this.isWindowVisible(managed.window)) return this.windowStack[i];
+        }
+        return null;
+    }
+
     private focusNextWindow(): void {
-        const visibleWindows = this.windowStack.filter(id => 
-            !this.minimizedWindows.has(id) && this.windows.has(id)
-        );
-        
-        if (visibleWindows.length > 0) {
-            this.focusWindow(visibleWindows[visibleWindows.length - 1]);
+        const next = this.getTopVisibleWindowId();
+        if (next) {
+            this.focusWindow(next);
         } else {
             this.focusedWindowId = null;
         }
     }
 
     /**
-     * Setup window event handlers
-     */
-    private setupWindowHandlers(window: Window): void {
-        const originalClose = window.close.bind(window);
-        window.close = () => {
-            originalClose();
-            this.removeWindow(window.getId());
-        };
-    }
-
-    /**
-     * Handle input events
+     * Handle input: manager shortcuts, click-to-focus, then the focused window.
      */
     handleInput(input: InputEvent): boolean {
-        // Pass to focused window first
-        if (this.focusedWindowId) {
-            const managedWindow = this.windows.get(this.focusedWindowId);
-            if (managedWindow && managedWindow.window.handleInput(input)) {
+        const modal = this.getTopModal();
+
+        if (input.type === 'key') {
+            if (input.alt && input.key === 'tab' && !modal) {
+                this.cycleWindows(!!input.shift);
                 return true;
             }
-        }
-        
-        // Handle window manager shortcuts
-        if (input.type === 'key' && input.alt) {
-            switch (input.key) {
-                case 'tab':
-                    // Cycle through windows
-                    this.cycleWindows();
-                    return true;
-                    
-                case 'f4':
-                    // Close focused window
-                    if (this.focusedWindowId) {
-                        this.closeWindow(this.focusedWindowId);
-                        return true;
-                    }
-                    break;
-            }
-        }
-        
-        // Handle mouse input for window selection
-        if (input.type === 'mouse' && input.button === 0) {
-            const clickedWindow = this.getWindowAtPosition(input.position!);
-            if (clickedWindow) {
-                this.focusWindow(clickedWindow);
+
+            const focused = this.getFocusedWindow();
+            if (focused && focused.handleInput(input)) {
                 return true;
             }
+
+            if (input.alt && input.key === 'f4' && this.focusedWindowId) {
+                this.closeWindow(this.focusedWindowId);
+                return true;
+            }
+            return false;
         }
-        
-        return super.handleInput(input);
+
+        const mouse = getMouseEvent(input);
+        if (!mouse) return false;
+
+        if (modal) {
+            return modal.handleInput(input);
+        }
+
+        if (mouse.action === 'press') {
+            const target = this.getWindowAtPosition({ x: mouse.x, y: mouse.y });
+            if (target) {
+                if (target !== this.focusedWindowId) this.focusWindow(target);
+                this.windows.get(target)!.window.handleInput(input);
+                return true;
+            }
+            if (this.taskbar && this.taskbar.containsPoint(mouse.x, mouse.y)) {
+                return this.taskbar.handleInput(input);
+            }
+        }
+
+        // Drags, releases and clicks on empty space go to the focused window
+        const focused = this.getFocusedWindow();
+        return focused ? focused.handleInput(input) : false;
     }
 
     /**
-     * Cycle through windows
+     * Focus the next (or previous) visible window in stacking order.
      */
-    private cycleWindows(): void {
-        const visibleWindows = this.windowStack.filter(id => 
-            !this.minimizedWindows.has(id) && this.windows.has(id)
-        );
-        
-        if (visibleWindows.length === 0) return;
-        
-        const currentIndex = this.focusedWindowId 
-            ? visibleWindows.indexOf(this.focusedWindowId) 
-            : -1;
-        
-        const nextIndex = (currentIndex + 1) % visibleWindows.length;
-        this.focusWindow(visibleWindows[nextIndex]);
+    private cycleWindows(reverse: boolean = false): void {
+        const visible = this.windowStack.filter(id => {
+            const managed = this.windows.get(id);
+            return managed && this.isWindowVisible(managed.window);
+        });
+        if (visible.length === 0) return;
+
+        if (reverse) {
+            // Send the current window to the back and focus the new top
+            if (this.focusedWindowId) this.sendToBack(this.focusedWindowId);
+            const top = this.getTopVisibleWindowId();
+            if (top) this.focusWindow(top);
+            return;
+        }
+
+        const currentIndex = this.focusedWindowId ? visible.indexOf(this.focusedWindowId) : -1;
+        this.focusWindow(visible[(currentIndex + 1) % visible.length]);
     }
 
     /**
-     * Get window at position
+     * Topmost visible window containing a point.
      */
     private getWindowAtPosition(position: Position): string | null {
-        // Check windows from top to bottom
         for (let i = this.windowStack.length - 1; i >= 0; i--) {
-            const windowId = this.windowStack[i];
-            const managedWindow = this.windows.get(windowId);
-            
-            if (!managedWindow || !managedWindow.isVisible) continue;
-            
-            const window = managedWindow.window;
-            const windowPos = window.getPosition();
-            const windowSize = window.getSize();
-            
-            if (position.x >= windowPos.x && 
-                position.x < windowPos.x + windowSize.width &&
-                position.y >= windowPos.y && 
-                position.y < windowPos.y + windowSize.height) {
-                return windowId;
+            const managed = this.windows.get(this.windowStack[i]);
+            if (managed && this.isWindowVisible(managed.window) &&
+                managed.window.containsPoint(position.x, position.y)) {
+                return this.windowStack[i];
             }
         }
-        
         return null;
     }
 
     /**
-     * Arrange windows
+     * Arrange all visible windows.
+     * - `cascade`: default size, offset diagonally
+     * - `tile-horizontal`: side by side, full height
+     * - `tile-vertical`: stacked, full width
      */
     arrangeWindows(arrangement: 'cascade' | 'tile-horizontal' | 'tile-vertical'): void {
-        const visibleWindows = this.windowStack
-            .filter(id => !this.minimizedWindows.has(id) && this.windows.has(id))
-            .map(id => this.windows.get(id)!);
-        
-        if (visibleWindows.length === 0) return;
-        
-        switch (arrangement) {
-            case 'cascade':
-                this.arrangeCascade(visibleWindows);
-                break;
-            case 'tile-horizontal':
-                this.arrangeTileHorizontal(visibleWindows);
-                break;
-            case 'tile-vertical':
-                this.arrangeTileVertical(visibleWindows);
-                break;
-        }
-        
+        const visible = this.windowStack
+            .map(id => this.windows.get(id)!)
+            .filter(managed => !managed.isModal && this.isWindowVisible(managed.window));
+        if (visible.length === 0) return;
+
+        const area = this.getWorkArea();
+        const count = visible.length;
+
+        visible.forEach((managed, index) => {
+            const window = managed.window;
+            if (window.getState() === 'maximized') window.restore();
+
+            switch (arrangement) {
+                case 'cascade': {
+                    const base = this.managerOptions.defaultWindowPosition;
+                    const offset = this.managerOptions.cascadeOffset;
+                    window.setPosition(this.snapToGrid({ x: base.x + offset.x * index, y: base.y + offset.y * index }));
+                    window.setSize({ ...this.managerOptions.defaultWindowSize });
+                    break;
+                }
+                case 'tile-horizontal': {
+                    const width = Math.floor(area.width / count);
+                    window.setPosition({ x: index * width, y: 0 });
+                    window.setSize({ width, height: area.height });
+                    break;
+                }
+                case 'tile-vertical': {
+                    const height = Math.floor(area.height / count);
+                    window.setPosition({ x: 0, y: index * height });
+                    window.setSize({ width: area.width, height });
+                    break;
+                }
+            }
+        });
+
         this.markDirty();
     }
 
     /**
-     * Arrange windows in cascade
-     */
-    private arrangeCascade(windows: ManagedWindow[]): void {
-        const offset = this.options.cascadeOffset;
-        const basePosition = this.options.defaultWindowPosition;
-        
-        windows.forEach((managedWindow, index) => {
-            const position = {
-                x: basePosition.x + (offset.x * index),
-                y: basePosition.y + (offset.y * index)
-            };
-            
-            managedWindow.window.setPosition(this.snapToGrid(position));
-            managedWindow.window.setSize(this.options.defaultWindowSize);
-            managedWindow.window.setState('normal');
-        });
-    }
-
-    /**
-     * Arrange windows in horizontal tiles
-     */
-    private arrangeTileHorizontal(windows: ManagedWindow[]): void {
-        const count = windows.length;
-        const width = Math.floor(this.size.width / count);
-        const height = this.size.height - this.options.taskbarHeight;
-        
-        windows.forEach((managedWindow, index) => {
-            managedWindow.window.setPosition({ x: index * width, y: 0 });
-            managedWindow.window.setSize({ width, height });
-            managedWindow.window.setState('normal');
-        });
-    }
-
-    /**
-     * Arrange windows in vertical tiles
-     */
-    private arrangeTileVertical(windows: ManagedWindow[]): void {
-        const count = windows.length;
-        const width = this.size.width;
-        const totalHeight = this.size.height - this.options.taskbarHeight;
-        const height = Math.floor(totalHeight / count);
-        
-        windows.forEach((managedWindow, index) => {
-            managedWindow.window.setPosition({ x: 0, y: index * height });
-            managedWindow.window.setSize({ width, height });
-            managedWindow.window.setState('normal');
-        });
-    }
-
-    /**
-     * Get active windows
+     * Windows in insertion order.
      */
     getWindows(): Window[] {
         return Array.from(this.windows.values()).map(w => w.window);
     }
 
     /**
-     * Get focused window
+     * Windows in stacking order, bottom first.
+     */
+    getWindowStack(): Window[] {
+        return this.windowStack.map(id => this.windows.get(id)!.window);
+    }
+
+    /**
+     * The focused window, or `null`.
      */
     getFocusedWindow(): Window | null {
         if (!this.focusedWindowId) return null;
-        const managedWindow = this.windows.get(this.focusedWindowId);
-        return managedWindow?.window || null;
-    }
-}
-
-/**
- * Window taskbar component
- */
-class WindowTaskbar extends Flex {
-    private manager: WindowManager;
-    private windowButtons: Map<string, TaskbarButton>;
-
-    constructor(id: string, manager: WindowManager, height: number = 1) {
-        super(id, {
-            direction: 'row',
-            justifyContent: 'flex-start',
-            gap: 1,
-            padding: [0, 1],
-            border: 'single',
-            borderTop: true,
-            borderBottom: false,
-            borderLeft: false,
-            borderRight: false
-        });
-        
-        this.manager = manager;
-        this.windowButtons = new Map();
-        this.size = { width: manager.getSize().width, height };
-        this.position = { x: 0, y: manager.getSize().height - height };
+        return this.windows.get(this.focusedWindowId)?.window ?? null;
     }
 
-    addWindow(window: Window): void {
-        const button = new TaskbarButton(
-            `${this.id}-btn-${window.getId()}`,
-            window,
-            () => this.manager.focusWindow(window.getId())
-        );
-        
-        this.windowButtons.set(window.getId(), button);
-        this.addFlexItem({ component: button, flexGrow: 0 });
-    }
+    /**
+     * Render all visible windows in stacking order, with the taskbar on top.
+     */
+    render(): string {
+        const { width, height } = this.size;
+        let canvas = Array.from({ length: height }, () => ' '.repeat(width));
 
-    removeWindow(window: Window): void {
-        const button = this.windowButtons.get(window.getId());
-        if (button) {
-            this.removeChild(button);
-            this.windowButtons.delete(window.getId());
+        for (const id of this.windowStack) {
+            const window = this.windows.get(id)!.window;
+            if (!this.isWindowVisible(window)) continue;
+            const content = window.render();
+            if (!content) continue;
+            const pos = window.getRenderPosition();
+            canvas = overlayLines(canvas, content.split('\n'), pos.x, pos.y, width);
         }
-    }
 
-    setActiveWindow(window: Window): void {
-        this.windowButtons.forEach((button, windowId) => {
-            button.setActive(windowId === window.getId());
-        });
+        if (this.taskbar) {
+            const pos = this.taskbar.getPosition();
+            canvas = overlayLines(canvas, this.taskbar.render().split('\n'), pos.x, pos.y, width);
+        }
+
+        this.markClean();
+        return canvas.join('\n');
     }
 }
 
 /**
- * Taskbar button component
+ * Taskbar listing managed windows; click an entry to focus (or restore) it.
  */
-class TaskbarButton extends BaseComponent {
-    private window: Window;
-    private active: boolean;
-    private onClick: () => void;
+class WindowTaskbar extends BaseComponent {
+    private manager: WindowManager;
 
-    constructor(id: string, window: Window, onClick: () => void) {
+    constructor(id: string, manager: WindowManager) {
         super(id);
-        this.window = window;
-        this.active = false;
-        this.onClick = onClick;
-        
-        const title = window.getTitle() || 'Window';
-        this.size = { width: Math.min(title.length + 2, 15), height: 1 };
+        this.manager = manager;
     }
 
-    setActive(active: boolean): void {
-        this.active = active;
+    /**
+     * Mark the taskbar for re-render after windows change.
+     */
+    refresh(): void {
         this.markDirty();
     }
 
-    handleInput(input: InputEvent): boolean {
-        if (input.type === 'mouse' && input.button === 0) {
-            this.onClick();
-            return true;
+    /**
+     * Entries with their column ranges.
+     */
+    private layout(): Array<{ window: Window; label: string; start: number; end: number }> {
+        const entries: Array<{ window: Window; label: string; start: number; end: number }> = [];
+        let col = 1;
+        for (const window of this.manager.getWindows()) {
+            const title = window.getTitle() || window.getId();
+            const short = AnsiUtils.truncate(title, 13, '…');
+            const label = window.getState() === 'minimized' ? `(${short})` : `[${short}]`;
+            const width = AnsiUtils.visibleLength(label);
+            if (col + width > this.size.width) break;
+            entries.push({ window, label, start: col, end: col + width });
+            col += width + 1;
         }
-        return false;
+        return entries;
+    }
+
+    handleInput(input: InputEvent): boolean {
+        const mouse = getMouseEvent(input);
+        if (!mouse || mouse.action !== 'press') return false;
+        const relX = mouse.x - this.position.x;
+        const entry = this.layout().find(e => relX >= e.start && relX < e.end);
+        if (!entry) return false;
+        this.manager.focusWindow(entry.window.getId());
+        return true;
     }
 
     render(): string {
-        const title = this.window.getTitle() || 'Window';
-        const displayTitle = title.length > 13 ? title.substring(0, 10) + '...' : title;
-        
-        if (this.active) {
-            return `[${displayTitle}]`;
-        } else {
-            return ` ${displayTitle} `;
+        const focused = this.manager.getFocusedWindow();
+        let line = ' ';
+        let col = 1;
+        for (const entry of this.layout()) {
+            if (entry.start > col) line += ' '.repeat(entry.start - col);
+            line += entry.window === focused ? AnsiUtils.reverse() + entry.label + AnsiUtils.reset() : entry.label;
+            col = entry.end;
         }
+        const rows = [AnsiUtils.fit(line, this.size.width)];
+        while (rows.length < this.size.height) rows.unshift(' '.repeat(this.size.width));
+        this.markClean();
+        return rows.join('\n');
     }
 }

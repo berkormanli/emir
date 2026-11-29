@@ -103,7 +103,7 @@ export class Scheduler {
     private tasks: Task[];
     private animations: Map<string, Animation>;
     private running: boolean;
-    private frameId: number | null;
+    private frameId: ReturnType<typeof setTimeout> | null;
     private lastFrameTime: number;
     private frameCallbacks: Map<number, (() => void)[]>;
     private nextTaskId: number;
@@ -172,7 +172,7 @@ export class Scheduler {
     stop(): void {
         this.running = false;
         if (this.frameId) {
-            cancelAnimationFrame(this.frameId);
+            clearTimeout(this.frameId);
             this.frameId = null;
         }
     }
@@ -481,8 +481,11 @@ export class Scheduler {
             const targetFrameTime = 1000 / this.config.targetFPS;
             const delay = Math.max(0, targetFrameTime - (performance.now() - this.lastFrameTime));
 
+            // requestAnimationFrame is not available in terminal runtimes
+            // (Node/Bun), so frames are paced with timers.
             this.frameId = setTimeout(() => {
-                this.frameId = requestAnimationFrame(this.animationLoop);
+                this.frameId = null;
+                this.animationLoop(performance.now());
             }, delay);
         }
     }

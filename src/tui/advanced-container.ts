@@ -1,5 +1,23 @@
 import { BaseComponent } from './base-component.js';
-import type { Component, Position, Size } from './types.js';
+import type { Component, InputEvent, Position, Size } from './types.js';
+
+/** Position a child component; uses BaseComponent's setter (which marks it dirty) when available. */
+function setChildPosition(component: Component, position: Position): void {
+    if (component instanceof BaseComponent) {
+        component.setPosition(position);
+    } else {
+        component.position = position;
+    }
+}
+
+/** Resize a child component; uses BaseComponent's setter (which marks it dirty) when available. */
+function setChildSize(component: Component, size: Size): void {
+    if (component instanceof BaseComponent) {
+        component.setSize(size);
+    } else {
+        component.size = size;
+    }
+}
 
 /**
  * Layout constraints
@@ -230,7 +248,7 @@ export class AdvancedContainer extends BaseComponent {
             let childSize: Size;
 
             // Get natural size from component
-            const naturalSize = child.component.getSize();
+            const naturalSize = child.component.size;
 
             if (constraints.flex && constraints.flexGrow && constraints.flexGrow > 0) {
                 totalFlexGrow += constraints.flexGrow;
@@ -340,8 +358,8 @@ export class AdvancedContainer extends BaseComponent {
                 y: this.position.y + y
             };
 
-            child.component.setPosition(childPosition);
-            child.component.setSize(childSize);
+            setChildPosition(child.component, childPosition);
+            setChildSize(child.component, childSize);
 
             // Store in cache
             this.layoutCache.set(child.component.id, childSize);
@@ -380,7 +398,7 @@ export class AdvancedContainer extends BaseComponent {
         // Group children into lines
         for (const child of children) {
             const margin = child.margin || { top: 0, right: 0, bottom: 0, left: 0 };
-            const naturalSize = child.component.getSize();
+            const naturalSize = child.component.size;
             const constraints = child.constraints || {};
 
             let childSize: Size;
@@ -431,7 +449,7 @@ export class AdvancedContainer extends BaseComponent {
             let lineMainPos = 0;
             const totalLineSize = line.reduce((sum, child) => {
                 const margin = child.margin || { top: 0, right: 0, bottom: 0, left: 0 };
-                const childSize = child.component.getSize();
+                const childSize = child.component.size;
                 return sum + (isRow ? childSize.width + margin.left + margin.right : childSize.height + margin.top + margin.bottom);
             }, 0) + (line.length - 1) * this.gap;
 
@@ -440,7 +458,7 @@ export class AdvancedContainer extends BaseComponent {
             // Position children in line
             for (const child of line) {
                 const margin = child.margin || { top: 0, right: 0, bottom: 0, left: 0 };
-                const childSize = child.component.getSize();
+                const childSize = child.component.size;
 
                 let x, y;
 
@@ -470,8 +488,8 @@ export class AdvancedContainer extends BaseComponent {
                     lineMainPos += childSize.height + margin.top + margin.bottom + this.gap;
                 }
 
-                child.component.setPosition({ x, y });
-                child.component.setSize(childSize);
+                setChildPosition(child.component, { x, y });
+                setChildSize(child.component, childSize);
                 this.layoutCache.set(child.component.id, childSize);
             }
 
@@ -606,7 +624,7 @@ export class AdvancedContainer extends BaseComponent {
     /**
      * Handle input events and pass to children
      */
-    handleInput(input: string): boolean {
+    handleInput(input: InputEvent): boolean {
         // Pass input to focused child
         for (const child of this.children) {
             if (child.component.state?.focused && child.component.visible) {

@@ -389,13 +389,15 @@ describe('WindowManager', () => {
             
             w1.setPosition({ x: 0, y: 0 });
             w1.setSize({ width: 30, height: 15 });
-            
+            // Keep w2 (which is on top) clear of the clicked point
+            w2.setPosition({ x: 40, y: 5 });
+
             const input: InputEvent = {
                 type: 'mouse',
                 button: 0,
                 position: { x: 15, y: 7 }
             };
-            
+
             manager.focusWindow('w2');
             manager.handleInput(input);
             

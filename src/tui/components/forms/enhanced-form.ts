@@ -46,19 +46,15 @@ export class EnhancedForm extends BaseComponent {
 
             switch (fieldSchema.type) {
                 case 'text':
-                    component = new TextInput(
-                        `${this.id}-${fieldSchema.name}`,
-                        { x: 0, y: yOffset + 1 },
-                        { width: this.size.width, height: 1 }
-                    );
+                    component = new TextInput(`${this.id}-${fieldSchema.name}`);
+                    component.setPosition({ x: 0, y: yOffset + 1 });
+                    component.setSize({ width: this.size.width, height: 1 });
                     break;
 
                 case 'number':
-                    component = new NumberInput(
-                        `${this.id}-${fieldSchema.name}`,
-                        { x: 0, y: yOffset + 1 },
-                        { width: this.size.width, height: 1 }
-                    );
+                    component = new NumberInput(`${this.id}-${fieldSchema.name}`);
+                    component.setPosition({ x: 0, y: yOffset + 1 });
+                    component.setSize({ width: this.size.width, height: 1 });
                     break;
 
                 case 'date':
@@ -87,11 +83,9 @@ export class EnhancedForm extends BaseComponent {
                     break;
 
                 default:
-                    component = new TextInput(
-                        `${this.id}-${fieldSchema.name}`,
-                        { x: 0, y: yOffset + 1 },
-                        { width: this.size.width, height: 1 }
-                    );
+                    component = new TextInput(`${this.id}-${fieldSchema.name}`);
+                    component.setPosition({ x: 0, y: yOffset + 1 });
+                    component.setSize({ width: this.size.width, height: 1 });
                     break;
             }
 
@@ -353,9 +347,9 @@ export class EnhancedForm extends BaseComponent {
             }
 
             const label = field.label + (isRequired ? ' *' : '');
-            let labelText = theme.applyColor(label, 'textPrimary');
+            let labelText = this.theme.applyColor(label, 'textPrimary');
             if (isSelected) {
-                labelText = theme.applyTypography(labelText, 'button');
+                labelText = this.theme.applyTypography(labelText, 'button');
             }
 
             lines.push(labelText);
@@ -366,7 +360,7 @@ export class EnhancedForm extends BaseComponent {
 
                 if (field.disabled || !isEnabled) {
                     for (let j = 0; j < componentLines.length; j++) {
-                        componentLines[j] = theme.applyColor(componentLines[j], 'textDisabled');
+                        componentLines[j] = this.theme.applyColor(componentLines[j], 'textDisabled');
                     }
                 }
 
@@ -376,9 +370,9 @@ export class EnhancedForm extends BaseComponent {
             const errors = this.getErrors()[field.name];
             if (errors && errors.length > 0) {
                 const errorText = errors[0];
-                lines.push(theme.applyColor('  ◆ ' + errorText, 'error'));
+                lines.push(this.theme.applyColor('  ◆ ' + errorText, 'error'));
             } else if (field.description) {
-                lines.push(theme.applyColor('  ◇ ' + field.description, 'textSecondary'));
+                lines.push(this.theme.applyColor('  ◇ ' + field.description, 'textSecondary'));
             }
 
             yOffset += this.getFieldHeight(field);
@@ -388,11 +382,11 @@ export class EnhancedForm extends BaseComponent {
 
         if (yOffset < this.size.height && schema.submitText) {
             lines.push('');
-            const submitButton = theme.applyColor(' [' + schema.submitText + '] ', 'primary');
+            const submitButton = this.theme.applyColor(' [' + schema.submitText + '] ', 'primary');
             lines.push(submitButton);
 
             if (schema.showReset && schema.resetText) {
-                const resetButton = theme.applyColor(' [' + schema.resetText + '] ', 'secondary');
+                const resetButton = this.theme.applyColor(' [' + schema.resetText + '] ', 'secondary');
                 lines.push(resetButton);
             }
         }

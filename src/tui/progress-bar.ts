@@ -1,5 +1,5 @@
 import { BaseComponent } from './base-component';
-import { Position, Size } from './types';
+import type { Position, Size } from './types';
 import { AnsiUtils } from './ansi-utils';
 
 /**
@@ -11,7 +11,10 @@ export type ProgressBarStyle = 'bar' | 'blocks' | 'line' | 'dots' | 'spinner';
  * Progress bar configuration options
  */
 export interface ProgressBarOptions {
+    /** Text shown on the line above the bar. */
     label?: string;
+    /** Whether to show the label line (default `true`; it only appears once a label is set). */
+    showLabel?: boolean;
     showPercentage?: boolean;
     showValue?: boolean;
     style?: ProgressBarStyle;
@@ -79,7 +82,7 @@ export class ProgressBar extends BaseComponent {
     private options: ProgressBarOptions;
     private animationFrame: number;
     private lastUpdateTime: number;
-    private animationTimer?: NodeJS.Timeout;
+    private animationTimer?: ReturnType<typeof setInterval>;
     private spinnerType: keyof typeof SPINNER_FRAMES;
 
     constructor(
@@ -90,7 +93,7 @@ export class ProgressBar extends BaseComponent {
     ) {
         const defaultSize = size || { 
             width: options.width || 40, 
-            height: options.label ? 2 : 1 
+            height: options.label && options.showLabel !== false ? 2 : 1 
         };
         super(id, position, defaultSize);
         
@@ -98,6 +101,7 @@ export class ProgressBar extends BaseComponent {
         this.total = options.total || 100;
         this.options = {
             showPercentage: true,
+            showLabel: true,
             showValue: false,
             style: 'bar',
             indeterminate: false,
@@ -203,8 +207,22 @@ export class ProgressBar extends BaseComponent {
      */
     setLabel(label: string): void {
         this.options.label = label;
-        this.size.height = label ? 2 : 1;
+        this.size.height = this.hasLabelLine() ? 2 : 1;
         this.markDirty();
+    }
+
+    /**
+     * Get the current label text.
+     */
+    getLabel(): string | undefined {
+        return this.options.label;
+    }
+
+    /**
+     * Whether the label line is rendered above the bar.
+     */
+    private hasLabelLine(): boolean {
+        return !!this.options.label && this.options.showLabel !== false;
     }
 
     /**
@@ -250,6 +268,8 @@ export class ProgressBar extends BaseComponent {
                 this.lastUpdateTime = Date.now();
             }
         }, this.options.animationSpeed);
+        // An animation alone must not keep the process alive
+        (this.animationTimer as { unref?: () => void }).unref?.();
     }
 
     /**
@@ -269,8 +289,8 @@ export class ProgressBar extends BaseComponent {
         const lines: string[] = [];
         
         // Render label if present
-        if (this.options.label) {
-            lines.push(AnsiUtils.colorText(this.options.label, 7));
+        if (this.hasLabelLine()) {
+            lines.push(AnsiUtils.colorText(this.options.label!, 7));
         }
         
         // Render progress bar

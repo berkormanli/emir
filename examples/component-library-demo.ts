@@ -1,7 +1,6 @@
 #!/usr/bin/env bun
 
 import { TUI } from '../src/tui/tui';
-import { TerminalController } from '../src/tui/terminal-controller';
 import { ThemeManager, DARK_THEME } from '../src/tui/theme';
 
 // Navigation components
@@ -38,24 +37,23 @@ import { DashboardGrid, DashboardWidget, GridConfig } from '../src/tui/component
 
 class ComponentLibraryDemo {
     private tui: TUI;
-    private terminal: TerminalController;
     private theme: ThemeManager;
     private toastManager: ToastManager;
+    private streamChart: StreamingChart | null = null;
+    private dataTimer: ReturnType<typeof setInterval> | null = null;
 
     constructor() {
-        this.tui = new TUI();
-        this.terminal = new TerminalController();
+        this.tui = new TUI('Component Library Demo', '1.0.0', 'Tour of the emir component library');
         this.theme = ThemeManager.getInstance();
         this.theme.setTheme(DARK_THEME);
         this.toastManager = ToastManager.getInstance();
     }
 
     async run(): Promise<void> {
-        await this.terminal.initialize();
-
         // Create main layout
-        const mainSplit = new SplitPane('main-split', { x: 0, y: 0 }, { width: 80, height: 24 }, {
-            orientation: 'horizontal',
+        // In SplitPane, 'vertical' puts the panes side by side (vertical divider)
+        const mainSplit = new SplitPane('main-split', { x: 0, y: 0 }, { width: 80, height: 23 }, {
+            orientation: 'vertical',
             splitRatio: 0.3,
             resizable: true
         });
@@ -93,9 +91,8 @@ class ComponentLibraryDemo {
 
         mainSplit.setSecondPane(tabbedWindow);
 
-        // Add components to TUI
+        // Add components to TUI (the tabbed window is drawn as part of the split pane)
         this.tui.addComponent(mainSplit);
-        this.tui.addComponent(tabbedWindow);
 
         // Status bar at bottom
         const statusBar = new StatusBar('status', { x: 0, y: 23 }, { width: 80, height: 1 }, {
@@ -112,11 +109,15 @@ class ComponentLibraryDemo {
 
         statusBar.addItem({
             id: 'actions',
-            text: '[F1] Help | [Ctrl+Q] Quit',
+            text: '[Arrows] Navigate | [Ctrl+Q] Quit',
             position: 'right'
         });
 
         this.tui.addComponent(statusBar);
+
+        // Ctrl+Q quits (Ctrl+C and Escape also quit via the TUI defaults)
+        this.tui.onKey('ctrl+q', () => this.stop());
+        this.tui.onStop(() => this.stopRealTimeData());
 
         // Start TUI
         await this.tui.start();
@@ -124,14 +125,14 @@ class ComponentLibraryDemo {
         // Simulate some real-time data
         this.simulateRealTimeData();
 
-        console.log('Component Library Demo Started!');
-        console.log('Navigate through tabs using arrow keys');
-        console.log('Press Ctrl+Q to quit');
+        // Wait until the user quits
+        await this.tui.waitUntilExit();
     }
 
     private createNavigationDemo(tabbedWindow: TabbedWindow): void {
+        // 'horizontal' stacks the panes: tab bar above the accordion
         const navContainer = new SplitPane('nav-container', { x: 0, y: 0 }, { width: 55, height: 23 }, {
-            orientation: 'vertical',
+            orientation: 'horizontal',
             splitRatio: 0.4
         });
 
@@ -294,8 +295,9 @@ class ComponentLibraryDemo {
     }
 
     private createProductivityDemo(tabbedWindow: TabbedWindow): void {
+        // 'horizontal' stacks the panes: tree above the log viewer
         const prodContainer = new SplitPane('prod-container', { x: 0, y: 0 }, { width: 55, height: 23 }, {
-            orientation: 'vertical',
+            orientation: 'horizontal',
             splitRatio: 0.6
         });
 
@@ -305,7 +307,7 @@ class ComponentLibraryDemo {
             showIcons: true
         });
 
-        tree.addItem({
+        tree.setNodes([{
             id: 'root',
             label: 'Project Root',
             icon: '📁',
@@ -325,7 +327,7 @@ class ComponentLibraryDemo {
                     icon: '📁'
                 }
             ]
-        });
+        }]);
 
         // Log viewer
         const logViewer = new LogViewer('demo-log', { x: 0, y: 0 }, { width: 55, height: 8 }, {
@@ -383,13 +385,14 @@ class ComponentLibraryDemo {
 
     private simulateRealTimeData(): void {
         // Simulate streaming chart data
-        setInterval(() => {
-            const streamChart = new StreamingChart('realtime', { x: 60, y: 10 }, { width: 20, height: 10 }, {
-                bufferSize: 50,
-                updateInterval: 1000,
-                showStats: true
-            });
+        const streamChart = new StreamingChart('realtime', { x: 60, y: 10 }, { width: 20, height: 10 }, {
+            bufferSize: 50,
+            updateInterval: 1000,
+            showStats: true
+        });
+        this.streamChart = streamChart;
 
+        this.dataTimer = setInterval(() => {
             const value = Math.random() * 100;
             streamChart.addDataPoint(value);
 
@@ -400,9 +403,19 @@ class ComponentLibraryDemo {
         }, 2000);
     }
 
-    async stop(): Promise<void> {
-        await this.tui.stop();
-        await this.terminal.cleanup();
+    private stopRealTimeData(): void {
+        if (this.dataTimer) {
+            clearInterval(this.dataTimer);
+            this.dataTimer = null;
+        }
+        this.streamChart?.destroy();
+        this.streamChart = null;
+        this.toastManager.clearAll();
+    }
+
+    stop(): void {
+        this.stopRealTimeData();
+        this.tui.stop();
     }
 }
 
@@ -413,10 +426,11 @@ async function main() {
     try {
         await demo.run();
     } catch (error) {
+        demo.stop();
         console.error('Demo error:', error);
-        await demo.stop();
         process.exit(1);
     }
+    process.exit(0);
 }
 
 // Handle graceful shutdown

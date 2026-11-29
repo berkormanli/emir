@@ -1,6 +1,6 @@
 import { BaseComponent } from '../../base-component';
 import { InputEvent, Position, Size } from '../../types';
-import { ThemeManager } from '../../theme';
+import { ThemeManager, type ColorScheme } from '../../theme';
 
 export interface ColorPickerConfig {
     format?: 'hex' | 'rgb' | 'hsl' | 'ansi';
@@ -411,7 +411,7 @@ export class ColorPicker extends BaseComponent {
         const theme = this.theme.getCurrentTheme();
         const color = this.formatColor(this.selectedColor);
         const preview = '████████';
-        const colorBlock = this.theme.applyColor(preview, 'textPrimary');
+        const colorBlock = this.colorize(preview, 'textPrimary');
 
         return `${colorBlock} ${color}`;
     }
@@ -430,9 +430,9 @@ export class ColorPicker extends BaseComponent {
 
                 const block = isSelected ? '██▶' : '██ ';
                 if (isSelected) {
-                    line += this.theme.applyColor(block, 'primary');
+                    line += this.colorize(block, 'primary');
                 } else {
-                    line += this.theme.applyColor(block, 'textPrimary');
+                    line += this.colorize(block, 'textPrimary');
                 }
             }
             lines.push(line);
@@ -470,9 +470,9 @@ export class ColorPicker extends BaseComponent {
 
             let line = `${slider.label}: `;
             if (isActive) {
-                line += this.theme.applyColor(bar, slider.color);
+                line += this.colorize(bar, slider.color);
             } else {
-                line += this.theme.applyColor(bar, 'textSecondary');
+                line += this.colorize(bar, 'textSecondary');
             }
             line += ` ${slider.value}`;
 
@@ -488,9 +488,21 @@ export class ColorPicker extends BaseComponent {
         const input = this.inputText.padEnd(20, ' ');
 
         if (this.state.focused) {
-            return label + this.theme.applyColor(input, 'primary');
+            return label + this.colorize(input, 'primary');
         } else {
-            return label + this.theme.applyColor(input, 'textSecondary');
+            return label + this.colorize(input, 'textSecondary');
         }
+    }
+
+    /**
+     * Color text with a theme color given by name (e.g. 'primary', 'error').
+     * Names that are not keys of the theme's color scheme leave the text uncolored.
+     */
+    private colorize(text: string, color: string): string {
+        const colors = this.theme.getCurrentTheme().colors;
+        if (Object.prototype.hasOwnProperty.call(colors, color)) {
+            return this.theme.applyColor(text, color as keyof ColorScheme);
+        }
+        return text;
     }
 }

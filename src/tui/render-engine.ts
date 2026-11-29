@@ -261,13 +261,13 @@ export class RenderEngine {
     private backBuffer: RenderBuffer;
     private frameThrottler: FrameThrottler;
     private renderQueue: Set<Component> = new Set();
-    private forceFullRender: boolean = false;
+    private fullRenderPending: boolean = false;
 
     constructor(terminal: TerminalController, targetFPS: number = 60) {
         this.terminal = terminal;
         const size = terminal.getTerminalSize();
-        this.frontBuffer = new RenderBuffer(size.columns, size.rows);
-        this.backBuffer = new RenderBuffer(size.columns, size.rows);
+        this.frontBuffer = new RenderBuffer(size.width, size.height);
+        this.backBuffer = new RenderBuffer(size.width, size.height);
         this.frameThrottler = new FrameThrottler(targetFPS);
     }
 
@@ -282,36 +282,36 @@ export class RenderEngine {
      * Force a full screen re-render on next frame
      */
     forceFullRender(): void {
-        this.forceFullRender = true;
+        this.fullRenderPending = true;
     }
 
     /**
      * Perform a render cycle
      */
     render(components: Component[]): void {
-        if (!this.frameThrottler.shouldRender() && !this.forceFullRender) {
+        if (!this.frameThrottler.shouldRender() && !this.fullRenderPending) {
             return;
         }
 
         const size = this.terminal.getTerminalSize();
 
         // Resize buffers if terminal size changed
-        if (size.columns !== this.backBuffer.getDimensions().width ||
-            size.rows !== this.backBuffer.getDimensions().height) {
-            this.resizeBuffers(size.columns, size.rows);
-            this.forceFullRender = true;
+        if (size.width !== this.backBuffer.getDimensions().width ||
+            size.height !== this.backBuffer.getDimensions().height) {
+            this.resizeBuffers(size.width, size.height);
+            this.fullRenderPending = true;
         }
 
         // Clear back buffer
-        this.backBuffer.resize(size.columns, size.rows);
-        this.backBuffer.clearRect(0, 0, size.columns, size.rows);
+        this.backBuffer.resize(size.width, size.height);
+        this.backBuffer.clearRect(0, 0, size.width, size.height);
 
         // Render components to back buffer
         const dirtyRegions = this.renderToBuffer(components);
 
         // Calculate dirty regions if not forcing full render
-        const regionsToRender = this.forceFullRender ?
-            [{ x: 0, y: 0, width: size.columns, height: size.rows }] :
+        const regionsToRender = this.fullRenderPending ?
+            [{ x: 0, y: 0, width: size.width, height: size.height }] :
             dirtyRegions.length > 0 ? dirtyRegions :
             this.frontBuffer.diff(this.backBuffer);
 
@@ -325,7 +325,7 @@ export class RenderEngine {
 
         // Reset state
         this.renderQueue.clear();
-        this.forceFullRender = false;
+        this.fullRenderPending = false;
     }
 
     /**
@@ -340,7 +340,7 @@ export class RenderEngine {
             // Check if component needs rendering
             const needsRender = component.state?.dirty ||
                                this.renderQueue.has(component) ||
-                               this.forceFullRender;
+                               this.fullRenderPending;
 
             if (needsRender) {
                 // Render component
@@ -410,7 +410,7 @@ export class RenderEngine {
 
         // Apply each region
         for (const region of regions) {
-            this.terminal.setCursorPosition(region.x + 1, region.y + 1);
+            this.terminal.moveCursor(region.x + 1, region.y + 1);
 
             // Extract region content from back buffer
             const lines = this.backBuffer.toString().split('\n');
@@ -423,7 +423,7 @@ export class RenderEngine {
                         this.terminal.write(content);
                     } else if (content) {
                         // Move to next line
-                        this.terminal.setCursorPosition(region.x + 1, y + 1);
+                        this.terminal.moveCursor(region.x + 1, y + 1);
                         this.terminal.write(content);
                     }
                 }

@@ -2,6 +2,24 @@ import { BaseComponent } from '../../base-component';
 import { InputEvent, Position, Size, Component } from '../../types';
 import { ThemeManager } from '../../theme';
 
+/** Position a child component; uses BaseComponent's setter (which marks it dirty) when available. */
+function setChildPosition(component: Component, position: Position): void {
+    if (component instanceof BaseComponent) {
+        component.setPosition(position);
+    } else {
+        component.position = position;
+    }
+}
+
+/** Resize a child component; uses BaseComponent's setter (which marks it dirty) when available. */
+function setChildSize(component: Component, size: Size): void {
+    if (component instanceof BaseComponent) {
+        component.setSize(size);
+    } else {
+        component.size = size;
+    }
+}
+
 export interface DashboardWidget {
     id: string;
     component: Component;
@@ -189,13 +207,13 @@ export class DashboardGrid extends BaseComponent {
     private updateWidgetPosition(widget: DashboardWidget): void {
         const x = this.position.x + widget.x * this.config.cellWidth;
         const y = this.position.y + widget.y * this.config.cellHeight;
-        widget.component.setPosition({ x, y });
+        setChildPosition(widget.component, { x, y });
     }
 
     private updateWidgetSize(widget: DashboardWidget): void {
         const width = widget.width * this.config.cellWidth;
         const height = widget.minimized ? 1 : widget.height * this.config.cellHeight;
-        widget.component.setSize({ width, height });
+        setChildSize(widget.component, { width, height });
     }
 
     handleInput(input: InputEvent): boolean {

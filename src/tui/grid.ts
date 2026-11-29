@@ -1,7 +1,7 @@
-import { Box, BoxOptions } from './box';
+import { Box, type BoxOptions } from './box';
 import { BaseComponent } from './base-component';
-import { Position, Size } from './types';
-import { LayoutUtils, Alignment } from './layout-utils';
+import type { Position, Size } from './types';
+import type { Alignment } from './layout-utils';
 
 /**
  * Grid item configuration
@@ -14,6 +14,18 @@ export interface GridItem {
     rowSpan?: number;
     alignSelf?: Alignment;
     justifySelf?: Alignment;
+}
+
+/**
+ * Position and size of a grid cell, relative to the grid's frame.
+ */
+export interface GridCell {
+    column: number;
+    row: number;
+    x: number;
+    y: number;
+    width: number;
+    height: number;
 }
 
 /**
@@ -210,10 +222,10 @@ export class Grid extends Box {
     protected updateLayout(): void {
         // First, let Box handle its layout (padding, margin, border)
         super.updateLayout();
-        
-        if (this.gridItems.length === 0) return;
-        
-        // Calculate grid dimensions
+
+        if (!this.gridItems || !this.gridOptions) return;
+
+        // Calculate grid dimensions (track sizes are needed even without items)
         this.calculateGridDimensions();
         
         const gap = this.gridOptions.gap || 0;
@@ -236,8 +248,10 @@ export class Grid extends Box {
             availableHeight
         );
         
+        if (this.gridItems.length === 0) return;
+
         // Position items in grid
-        const padding = LayoutUtils.parseSpacing(this.options.padding || 0);
+        const origin = this.getContentOrigin();
         const autoFlow = this.gridOptions.autoFlow || 'row';
         let autoColumn = 0;
         let autoRow = 0;
@@ -354,21 +368,10 @@ export class Grid extends Box {
             x += offsetX;
             y += offsetY;
             
-            // Add padding offset
-            x += padding.left!;
-            y += padding.top!;
-            
-            // Account for border
-            if (this.options.border) {
-                x += 1;
-                y += 1;
-                
-                // Account for title
-                if (this.options.title) {
-                    y += 1;
-                }
-            }
-            
+            // Offset into the content area (border, title, padding)
+            x += origin.x;
+            y += origin.y;
+
             component.setPosition({ x, y });
         });
     }
@@ -427,6 +430,23 @@ export class Grid extends Box {
             columns: this.gridColumns,
             rows: this.gridRows
         };
+    }
+
+    /**
+     * Get the position and size of a cell, or null if out of range.
+     */
+    getCell(column: number, row: number): GridCell | null {
+        const size = this.getCellSize(column, row);
+        if (!size) return null;
+        const gap = this.gridOptions.gap || 0;
+        const rowGap = this.gridOptions.rowGap ?? gap;
+        const columnGap = this.gridOptions.columnGap ?? gap;
+        const origin = this.getContentOrigin();
+        let x = origin.x;
+        let y = origin.y;
+        for (let c = 0; c < column; c++) x += (this.columnSizes[c] || 0) + columnGap;
+        for (let r = 0; r < row; r++) y += (this.rowSizes[r] || 0) + rowGap;
+        return { column, row, x, y, ...size };
     }
 
     /**

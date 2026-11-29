@@ -455,7 +455,7 @@ export class Tree extends BaseComponent {
             if (this.isSearching) {
                 searchLine += '_';
             }
-            lines.push(theme.applyColor(searchLine, 'textSecondary'));
+            lines.push(this.theme.applyColor(searchLine, 'textSecondary'));
         }
 
         const startIdx = this.virtualOffset;

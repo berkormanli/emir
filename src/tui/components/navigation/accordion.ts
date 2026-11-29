@@ -1,7 +1,7 @@
 import { BaseComponent } from '../../base-component';
 import { InputEvent, Position, Size } from '../../types';
 import { ThemeManager } from '../../theme';
-import { AnsiUtils } from '../ansi-utils';
+import { AnsiUtils } from '../../ansi-utils';
 
 export interface AccordionItem {
     id: string;
@@ -234,8 +234,8 @@ export class Accordion extends BaseComponent {
         return null;
     }
 
-    private getFlatItems(): AccordionItem[] {
-        const flat: AccordionItem[] = [];
+    private getFlatItems(): Array<AccordionItem & { _depth?: number }> {
+        const flat: Array<AccordionItem & { _depth?: number }> = [];
 
         const flatten = (items: AccordionItem[], depth: number = 0) => {
             for (const item of items) {
@@ -247,7 +247,7 @@ export class Accordion extends BaseComponent {
         };
 
         flatten(this.items);
-        return flat as any;
+        return flat;
     }
 
     private handleMouseInput(input: InputEvent): boolean {
@@ -285,7 +285,7 @@ export class Accordion extends BaseComponent {
 
         for (let i = 0; i < flatItems.length; i++) {
             const item = flatItems[i];
-            const depth = (item as any)._depth || 0;
+            const depth = item._depth || 0;
             const isExpanded = this.isExpanded(item.id);
             const isSelected = this.state.focused && i === this.selectedIndex;
 

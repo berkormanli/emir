@@ -1,5 +1,5 @@
 import { BaseComponent } from './base-component';
-import { Size } from './types';
+import type { Size } from './types';
 import { AnsiUtils } from './ansi-utils';
 
 /**
@@ -8,7 +8,9 @@ import { AnsiUtils } from './ansi-utils';
 export interface DataPoint {
     label: string;
     value: number;
+    /** 16-color palette index overriding the series color. */
     color?: number;
+    /** Series name; points without one belong to the `default` series. */
     series?: string;
 }
 
@@ -31,8 +33,8 @@ export interface ChartOptions {
     title?: string;
     showLegend?: boolean;
     showValues?: boolean;
-    xAxis?: AxisConfig;
-    yAxis?: AxisConfig;
+    xAxis?: Partial<AxisConfig>;
+    yAxis?: Partial<AxisConfig>;
     padding?: number | [number, number] | [number, number, number, number];
     colors?: number[];
     symbols?: string[];
@@ -40,13 +42,51 @@ export interface ChartOptions {
 }
 
 /**
- * Base chart component
+ * Chart options after defaults are applied.
+ */
+export interface ResolvedChartOptions {
+    title: string;
+    showLegend: boolean;
+    showValues: boolean;
+    xAxis: AxisConfig;
+    yAxis: AxisConfig;
+    padding: number | [number, number] | [number, number, number, number];
+    colors: number[];
+    symbols: string[];
+    border: boolean | 'single' | 'double' | 'rounded';
+}
+
+/**
+ * Rectangle inside the chart where data is plotted.
+ */
+export interface ChartArea {
+    x: number;
+    y: number;
+    width: number;
+    height: number;
+}
+
+/**
+ * Value ranges mapped onto the chart area.
+ */
+export interface ChartScale {
+    minX: number;
+    maxX: number;
+    minY: number;
+    maxY: number;
+}
+
+/**
+ * Base chart component.
+ *
+ * Charts render into a character buffer (`string[][]`, one string per cell,
+ * which may include ANSI color codes) and join it into lines.
  */
 export abstract class Chart extends BaseComponent {
     protected data: DataPoint[];
-    protected options: Required<ChartOptions>;
-    protected chartArea: { x: number; y: number; width: number; height: number };
-    protected scale: { minX: number; maxX: number; minY: number; maxY: number };
+    protected options: ResolvedChartOptions;
+    protected chartArea: ChartArea;
+    protected scale: ChartScale;
     protected series: Map<string, DataPoint[]>;
 
     constructor(
@@ -55,144 +95,188 @@ export abstract class Chart extends BaseComponent {
         options: ChartOptions = {},
         size: Size = { width: 60, height: 20 }
     ) {
-        super(id);
-        this.data = data;
-        this.size = size;
-        
-        // Set default options
+        super(id, undefined, { ...size });
+        this.data = [...data];
+
         this.options = {
             title: options.title || '',
             showLegend: options.showLegend ?? false,
             showValues: options.showValues ?? false,
-            xAxis: {
-                show: true,
-                ...options.xAxis
-            },
-            yAxis: {
-                show: true,
-                ...options.yAxis
-            },
+            xAxis: { show: true, ...options.xAxis },
+            yAxis: { show: true, ...options.yAxis },
             padding: options.padding ?? 1,
             colors: options.colors || [1, 2, 3, 4, 5, 6, 7],
             symbols: options.symbols || ['●', '■', '▲', '◆', '★', '♦', '♠'],
             border: options.border ?? false
         };
 
-        this.scale = this.calculateScale();
+        // Order matters: the chart area depends on the scale (axis label
+        // width) and on the series (legend height).
         this.series = this.groupBySeries();
+        this.scale = this.calculateScale();
         this.chartArea = this.calculateChartArea();
     }
 
     /**
-     * Set chart data
+     * Recompute series, scale and chart area after data, options or size change.
      */
-    setData(data: DataPoint[]): void {
-        this.data = data;
-        this.scale = this.calculateScale();
+    protected recalculate(): void {
         this.series = this.groupBySeries();
+        this.scale = this.calculateScale();
+        this.chartArea = this.calculateChartArea();
         this.markDirty();
     }
 
     /**
-     * Add data point
+     * Replace the chart data.
+     */
+    setData(data: DataPoint[]): void {
+        this.data = [...data];
+        this.recalculate();
+    }
+
+    /**
+     * Append a data point.
      */
     addDataPoint(point: DataPoint): void {
         this.data.push(point);
-        this.scale = this.calculateScale();
-        this.series = this.groupBySeries();
-        this.markDirty();
+        this.recalculate();
     }
 
     /**
-     * Clear all data
+     * Remove all data.
      */
     clearData(): void {
         this.data = [];
-        this.series.clear();
-        this.markDirty();
+        this.recalculate();
     }
 
     /**
-     * Update options
+     * Get a copy of the chart data.
+     */
+    getData(): DataPoint[] {
+        return [...this.data];
+    }
+
+    /**
+     * Merge new options into the current ones and re-layout.
      */
     updateOptions(options: Partial<ChartOptions>): void {
-        this.options = { ...this.options, ...options };
-        this.chartArea = this.calculateChartArea();
-        this.markDirty();
+        const { xAxis, yAxis, ...rest } = options;
+        this.options = {
+            ...this.options,
+            ...(rest as Partial<ResolvedChartOptions>),
+            xAxis: { ...this.options.xAxis, ...xAxis },
+            yAxis: { ...this.options.yAxis, ...yAxis }
+        };
+        this.recalculate();
     }
 
     /**
-     * Calculate chart area based on padding and axes
+     * Resize the chart and re-layout.
      */
-    protected calculateChartArea(): { x: number; y: number; width: number; height: number } {
+    setSize(size: Size): void {
+        super.setSize({ ...size });
+        this.recalculate();
+    }
+
+    /**
+     * Get the plotting area.
+     */
+    getChartArea(): ChartArea {
+        return { ...this.chartArea };
+    }
+
+    /**
+     * Get the current value scale.
+     */
+    getScale(): ChartScale {
+        return { ...this.scale };
+    }
+
+    /**
+     * Calculate chart area based on padding, border, title, axes and legend.
+     */
+    protected calculateChartArea(): ChartArea {
         const padding = this.normalizePadding(this.options.padding);
-        let x = padding[3];
-        let y = padding[0];
-        let width = this.size.width - padding[1] - padding[3];
-        let height = this.size.height - padding[0] - padding[2];
-        
-        // Adjust for title
+        const borderInset = this.options.border ? 1 : 0;
+        let x = padding[3] + borderInset;
+        let y = padding[0] + borderInset;
+        let width = this.size.width - padding[1] - padding[3] - borderInset * 2;
+        let height = this.size.height - padding[0] - padding[2] - borderInset * 2;
+
+        // Title line plus a blank line
         if (this.options.title) {
             y += 2;
             height -= 2;
         }
-        
-        // Adjust for axes
+
+        // Y axis labels plus the axis line
         if (this.options.yAxis.show) {
             const maxLabel = this.getMaxYLabelWidth();
             x += maxLabel + 2;
             width -= maxLabel + 2;
         }
-        
+
+        // X axis line plus labels
         if (this.options.xAxis.show) {
             height -= 2;
         }
-        
-        // Adjust for legend
+
+        // Legend line
         if (this.options.showLegend && this.series.size > 0) {
-            height -= this.series.size + 1;
+            height -= 1;
         }
-        
+
         return { x, y, width: Math.max(1, width), height: Math.max(1, height) };
     }
 
     /**
-     * Calculate scale from data
+     * Calculate the value scale from the data.
      */
-    protected calculateScale(): { minX: number; maxX: number; minY: number; maxY: number } {
+    protected calculateScale(): ChartScale {
+        const labelCount = this.getXLabels().length;
         if (this.data.length === 0) {
             return { minX: 0, maxX: 1, minY: 0, maxY: 1 };
         }
-        
+
         const values = this.data.map(d => d.value);
         let minY = this.options.yAxis.min ?? Math.min(...values, 0);
         let maxY = this.options.yAxis.max ?? Math.max(...values);
-        
-        // Add some padding to the scale
+
+        // Add some headroom to the scale
         const range = maxY - minY;
         if (range === 0) {
             minY -= 1;
             maxY += 1;
         } else {
-            const padding = range * 0.1;
-            if (this.options.yAxis.min === undefined) minY -= padding;
-            if (this.options.yAxis.max === undefined) maxY += padding;
+            const pad = range * 0.1;
+            if (this.options.yAxis.min === undefined && minY < 0) minY -= pad;
+            if (this.options.yAxis.max === undefined) maxY += pad;
         }
-        
+
         return {
             minX: 0,
-            maxX: Math.max(this.data.length - 1, 1),
+            maxX: Math.max(labelCount - 1, 1),
             minY,
             maxY
         };
     }
 
     /**
-     * Group data by series
+     * Labels along the X axis, in plotting order. Defaults to one label per
+     * data point.
+     */
+    protected getXLabels(): string[] {
+        return this.data.map(d => d.label);
+    }
+
+    /**
+     * Group data by series, preserving first-seen order.
      */
     protected groupBySeries(): Map<string, DataPoint[]> {
         const series = new Map<string, DataPoint[]>();
-        
+
         for (const point of this.data) {
             const seriesName = point.series || 'default';
             if (!series.has(seriesName)) {
@@ -200,38 +284,37 @@ export abstract class Chart extends BaseComponent {
             }
             series.get(seriesName)!.push(point);
         }
-        
+
         return series;
     }
 
     /**
-     * Get maximum Y axis label width
+     * Width of the widest Y axis tick label.
      */
     protected getMaxYLabelWidth(): number {
         if (!this.options.yAxis.show) return 0;
-        
+
         const ticks = this.options.yAxis.ticks || 5;
         const range = this.scale.maxY - this.scale.minY;
         let maxWidth = 0;
-        
+
         for (let i = 0; i <= ticks; i++) {
             const value = this.scale.minY + (range * i / ticks);
             const label = this.formatYValue(value);
-            maxWidth = Math.max(maxWidth, label.length);
+            maxWidth = Math.max(maxWidth, AnsiUtils.visibleLength(label));
         }
-        
+
         return maxWidth;
     }
 
     /**
-     * Format Y axis value
+     * Format a value for the Y axis (or for value labels).
      */
     protected formatYValue(value: number): string {
         if (this.options.yAxis.format) {
             return this.options.yAxis.format(value);
         }
-        
-        // Default formatting
+
         if (Math.abs(value) >= 1000000) {
             return `${(value / 1000000).toFixed(1)}M`;
         } else if (Math.abs(value) >= 1000) {
@@ -244,7 +327,7 @@ export abstract class Chart extends BaseComponent {
     }
 
     /**
-     * Normalize padding
+     * Normalize padding to [top, right, bottom, left].
      */
     protected normalizePadding(padding: number | [number, number] | [number, number, number, number]): [number, number, number, number] {
         if (typeof padding === 'number') {
@@ -257,110 +340,128 @@ export abstract class Chart extends BaseComponent {
     }
 
     /**
-     * Map value to chart coordinates
+     * Map a data coordinate to a buffer cell.
      */
     protected mapToChart(x: number, y: number): { x: number; y: number } {
-        const xRange = this.scale.maxX - this.scale.minX;
-        const yRange = this.scale.maxY - this.scale.minY;
-        
+        const xRange = this.scale.maxX - this.scale.minX || 1;
+        const yRange = this.scale.maxY - this.scale.minY || 1;
+
         const chartX = Math.round(
-            this.chartArea.x + 
+            this.chartArea.x +
             ((x - this.scale.minX) / xRange) * (this.chartArea.width - 1)
         );
-        
+
         const chartY = Math.round(
-            this.chartArea.y + 
-            this.chartArea.height - 1 - 
+            this.chartArea.y +
+            this.chartArea.height - 1 -
             ((y - this.scale.minY) / yRange) * (this.chartArea.height - 1)
         );
-        
+
         return { x: chartX, y: chartY };
     }
 
     /**
-     * Get color for series
+     * Color for a series index.
      */
     protected getSeriesColor(seriesIndex: number): number {
         return this.options.colors[seriesIndex % this.options.colors.length];
     }
 
     /**
-     * Get symbol for series
+     * Symbol for a series index.
      */
     protected getSeriesSymbol(seriesIndex: number): string {
         return this.options.symbols[seriesIndex % this.options.symbols.length];
     }
 
     /**
-     * Render base chart elements
+     * Write one cell, ignoring writes outside the buffer.
+     */
+    protected setCell(buffer: string[][], x: number, y: number, value: string): void {
+        if (y >= 0 && y < buffer.length && x >= 0 && x < buffer[y].length) {
+            buffer[y][x] = value;
+        }
+    }
+
+    /**
+     * Write a string one character per cell, clipped to `maxX` (exclusive).
+     */
+    protected writeText(buffer: string[][], x: number, y: number, text: string, maxX: number = this.size.width): void {
+        let col = x;
+        for (const char of text) {
+            if (col >= maxX) break;
+            this.setCell(buffer, col, y, char);
+            col++;
+        }
+    }
+
+    /**
+     * Create the buffer and draw border, title, axes and legend.
      */
     protected renderBase(): string[][] {
         const buffer: string[][] = [];
-        
-        // Initialize buffer
+
         for (let y = 0; y < this.size.height; y++) {
-            buffer[y] = new Array(this.size.width).fill(' ');
+            buffer[y] = new Array(Math.max(0, this.size.width)).fill(' ');
         }
-        
-        // Render border
+
+        if (this.size.width <= 0 || this.size.height <= 0) {
+            return buffer;
+        }
+
         if (this.options.border) {
             this.renderBorder(buffer);
         }
-        
-        // Render title
+
         if (this.options.title) {
             this.renderTitle(buffer);
         }
-        
-        // Render axes
+
         if (this.options.yAxis.show) {
             this.renderYAxis(buffer);
         }
-        
+
         if (this.options.xAxis.show) {
             this.renderXAxis(buffer);
         }
-        
-        // Render legend
+
         if (this.options.showLegend && this.series.size > 0) {
             this.renderLegend(buffer);
         }
-        
+
         return buffer;
     }
 
     /**
-     * Render border
+     * Draw the border.
      */
     protected renderBorder(buffer: string[][]): void {
         const style = this.options.border === true ? 'single' : this.options.border;
         const chars = this.getBorderChars(style as string);
-        
-        // Top border
-        buffer[0][0] = chars.topLeft;
-        buffer[0][this.size.width - 1] = chars.topRight;
-        for (let x = 1; x < this.size.width - 1; x++) {
-            buffer[0][x] = chars.horizontal;
+        const right = this.size.width - 1;
+        const bottom = this.size.height - 1;
+
+        for (let x = 1; x < right; x++) {
+            this.setCell(buffer, x, 0, chars.horizontal);
+            this.setCell(buffer, x, bottom, chars.horizontal);
         }
-        
-        // Bottom border
-        buffer[this.size.height - 1][0] = chars.bottomLeft;
-        buffer[this.size.height - 1][this.size.width - 1] = chars.bottomRight;
-        for (let x = 1; x < this.size.width - 1; x++) {
-            buffer[this.size.height - 1][x] = chars.horizontal;
+        for (let y = 1; y < bottom; y++) {
+            this.setCell(buffer, 0, y, chars.vertical);
+            this.setCell(buffer, right, y, chars.vertical);
         }
-        
-        // Side borders
-        for (let y = 1; y < this.size.height - 1; y++) {
-            buffer[y][0] = chars.vertical;
-            buffer[y][this.size.width - 1] = chars.vertical;
-        }
+        this.setCell(buffer, 0, 0, chars.topLeft);
+        this.setCell(buffer, right, 0, chars.topRight);
+        this.setCell(buffer, 0, bottom, chars.bottomLeft);
+        this.setCell(buffer, right, bottom, chars.bottomRight);
     }
 
     /**
-     * Get border characters
+     * Border characters for a style.
      */
-    protected getBorderChars(style: string): any {
+    protected getBorderChars(style: string): {
+        topLeft: string; topRight: string; bottomLeft: string; bottomRight: string;
+        horizontal: string; vertical: string;
+    } {
         switch (style) {
             case 'double':
                 return {
@@ -384,119 +485,99 @@ export abstract class Chart extends BaseComponent {
     }
 
     /**
-     * Render title
+     * Draw the centered title.
      */
     protected renderTitle(buffer: string[][]): void {
-        const title = this.options.title;
-        const x = Math.floor((this.size.width - title.length) / 2);
-        const y = this.options.border ? 1 : 0;
-        
-        for (let i = 0; i < title.length && x + i < this.size.width; i++) {
-            buffer[y][x + i] = title[i];
-        }
+        const inset = this.options.border ? 1 : 0;
+        const available = this.size.width - inset * 2;
+        const title = AnsiUtils.truncate(this.options.title, available);
+        const x = inset + Math.max(0, Math.floor((available - title.length) / 2));
+        const padding = this.normalizePadding(this.options.padding);
+        const y = inset + padding[0];
+        this.writeText(buffer, x, y, title, this.size.width - inset);
     }
 
     /**
-     * Render Y axis
+     * Draw the Y axis line, tick marks and value labels.
      */
     protected renderYAxis(buffer: string[][]): void {
         const ticks = this.options.yAxis.ticks || 5;
         const range = this.scale.maxY - this.scale.minY;
-        
+        const axisX = this.chartArea.x - 1;
+
+        for (let y = this.chartArea.y; y < this.chartArea.y + this.chartArea.height; y++) {
+            this.setCell(buffer, axisX, y, '│');
+        }
+
         for (let i = 0; i <= ticks; i++) {
             const value = this.scale.minY + (range * i / ticks);
             const label = this.formatYValue(value);
-            const y = this.chartArea.y + this.chartArea.height - 1 - 
-                     Math.round((i / ticks) * (this.chartArea.height - 1));
-            
-            // Render tick mark
-            if (y >= 0 && y < this.size.height) {
-                buffer[y][this.chartArea.x - 1] = '┤';
-                
-                // Render label
-                const labelX = this.chartArea.x - label.length - 2;
-                for (let j = 0; j < label.length && labelX + j >= 0; j++) {
-                    buffer[y][labelX + j] = label[j];
-                }
-            }
-        }
-        
-        // Render axis line
-        for (let y = this.chartArea.y; y < this.chartArea.y + this.chartArea.height; y++) {
-            if (buffer[y][this.chartArea.x - 1] === ' ') {
-                buffer[y][this.chartArea.x - 1] = '│';
-            }
+            const y = this.chartArea.y + this.chartArea.height - 1 -
+                Math.round((i / ticks) * (this.chartArea.height - 1));
+
+            this.setCell(buffer, axisX, y, '┤');
+            const labelX = axisX - label.length - 1;
+            this.writeText(buffer, Math.max(0, labelX), y, label, axisX);
         }
     }
 
     /**
-     * Render X axis
+     * Draw the X axis line and category labels.
      */
     protected renderXAxis(buffer: string[][]): void {
         const y = this.chartArea.y + this.chartArea.height;
-        
-        // Render axis line
-        for (let x = this.chartArea.x; x < this.chartArea.x + this.chartArea.width; x++) {
-            if (y < this.size.height) {
-                buffer[y][x] = '─';
-            }
+        const rightEdge = this.chartArea.x + this.chartArea.width;
+
+        for (let x = this.chartArea.x; x < rightEdge; x++) {
+            this.setCell(buffer, x, y, '─');
         }
-        
-        // Render labels if space permits
-        if (y + 1 < this.size.height && this.data.length > 0) {
-            const step = Math.ceil(this.data.length / Math.floor(this.chartArea.width / 4));
-            
-            for (let i = 0; i < this.data.length; i += step) {
-                const point = this.data[i];
-                const chartX = this.mapToChart(i, 0).x;
-                const label = point.label.substring(0, 3);
-                
-                for (let j = 0; j < label.length && chartX + j < this.chartArea.x + this.chartArea.width; j++) {
-                    buffer[y + 1][chartX + j] = label[j];
-                }
-            }
+        if (this.options.yAxis.show) {
+            this.setCell(buffer, this.chartArea.x - 1, y, '└');
+        }
+
+        const labels = this.getXLabels();
+        if (labels.length === 0) return;
+
+        const step = Math.max(1, Math.ceil(labels.length / Math.max(1, Math.floor(this.chartArea.width / 4))));
+        for (let i = 0; i < labels.length; i += step) {
+            const label = labels[i].substring(0, 3);
+            // Keep labels near the right edge fully visible
+            const chartX = Math.min(this.mapToChart(i, 0).x, rightEdge - label.length);
+            this.writeText(buffer, Math.max(this.chartArea.x, chartX), y + 1, label, rightEdge);
         }
     }
 
     /**
-     * Render legend
+     * Draw the legend on one line at the bottom of the chart.
      */
     protected renderLegend(buffer: string[][]): void {
-        const legendY = this.size.height - this.series.size - 1;
+        const inset = this.options.border ? 1 : 0;
+        const y = this.size.height - 1 - inset;
+        const maxX = this.size.width - inset;
+        let x = Math.max(inset, this.chartArea.x);
         let seriesIndex = 0;
-        
-        this.series.forEach((points, name) => {
+
+        this.series.forEach((_points, name) => {
+            if (x >= maxX) return;
             const color = this.getSeriesColor(seriesIndex);
             const symbol = this.getSeriesSymbol(seriesIndex);
-            const legend = `${symbol} ${name}`;
-            
-            const x = 2 + seriesIndex * 15;
-            const y = legendY + seriesIndex;
-            
-            if (y < this.size.height) {
-                // Render colored symbol
-                const coloredSymbol = AnsiUtils.setForegroundColor(color) + symbol + AnsiUtils.reset();
-                buffer[y][x] = coloredSymbol;
-                
-                // Render name
-                for (let i = 0; i < name.length && x + 2 + i < this.size.width; i++) {
-                    buffer[y][x + 2 + i] = name[i];
-                }
-            }
-            
+
+            this.setCell(buffer, x, y, AnsiUtils.setForegroundColor(color) + symbol + AnsiUtils.reset());
+            this.writeText(buffer, x + 2, y, name, maxX);
+            x += 2 + name.length + 2;
             seriesIndex++;
         });
     }
 
     /**
-     * Buffer to string
+     * Join the buffer into a string.
      */
     protected bufferToString(buffer: string[][]): string {
         return buffer.map(row => row.join('')).join('\n');
     }
 
     /**
-     * Abstract render method
+     * Render the chart.
      */
     abstract render(): string;
 }

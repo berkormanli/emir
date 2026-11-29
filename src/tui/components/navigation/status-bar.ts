@@ -323,7 +323,7 @@ export class StatusBar extends BaseComponent {
         if (this.stripAnsiCodes(text).length <= maxLength) return text;
 
         const ansiRegex = /\x1b\[[0-9;]*m/g;
-        const parts: string[] = [];
+        const parts: { plain: string; ansi: string }[] = [];
         let currentPlain = '';
         let result = '';
 

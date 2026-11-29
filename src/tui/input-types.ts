@@ -1,5 +1,7 @@
 // Enhanced input system types
 
+import type { InputEvent } from './types';
+
 export interface Keymap {
     name: string;
     bindings: Map<string, KeyBinding>;

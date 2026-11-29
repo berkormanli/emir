@@ -1,6 +1,6 @@
 import { BaseComponent } from '../../base-component';
 import { InputEvent, Position, Size } from '../../types';
-import { ThemeManager } from '../../theme';
+import { ThemeManager, type ColorScheme } from '../../theme';
 
 export interface StreamDataPoint {
     timestamp: number;
@@ -37,7 +37,7 @@ export class StreamingChart extends BaseComponent {
     private config: Required<StreamConfig>;
     private theme: ThemeManager;
     private lastUpdate = 0;
-    private updateTimer: NodeJS.Timeout | null = null;
+    private updateTimer: ReturnType<typeof setInterval> | null = null;
     private stats: StreamStats = { current: 0, average: 0, min: 0, max: 0, count: 0 };
     private onDataCallback?: (point: StreamDataPoint) => void;
 
@@ -192,7 +192,7 @@ export class StreamingChart extends BaseComponent {
         const lines: string[] = [];
 
         if (this.buffer.length === 0) {
-            lines.push(theme.applyColor('No data available', 'muted'));
+            lines.push(this.colorize('No data available', 'muted'));
             return lines.join('\n');
         }
 
@@ -209,7 +209,7 @@ export class StreamingChart extends BaseComponent {
             if (this.config.showYAxis) {
                 const value = maxValue - (y / chartHeight) * valueRange;
                 const tickLabel = value.toFixed(0).padStart(4);
-                line += theme.applyColor(tickLabel, 'textSecondary') + ' ';
+                line += this.colorize(tickLabel, 'textSecondary') + ' ';
             }
 
             for (let x = 0; x < chartWidth; x++) {
@@ -218,14 +218,14 @@ export class StreamingChart extends BaseComponent {
             }
 
             if (this.config.showGrid && y % Math.floor(chartHeight / 5) === 0) {
-                line = theme.applyColor(line, 'muted');
+                line = this.colorize(line, 'muted');
             }
 
             lines.push(line);
         }
 
         if (this.config.showTimeAxis) {
-            const axisLine = theme.applyColor('─'.repeat(this.size.width - (this.config.showYAxis ? 5 : 0)), 'border');
+            const axisLine = this.colorize('─'.repeat(this.size.width - (this.config.showYAxis ? 5 : 0)), 'border');
             lines.push((this.config.showYAxis ? '     ' : '') + axisLine);
         }
 
@@ -236,13 +236,13 @@ export class StreamingChart extends BaseComponent {
                              `Min: ${this.stats.min.toFixed(2)} | ` +
                              `Max: ${this.stats.max.toFixed(2)} | ` +
                              `Points: ${this.stats.count}`;
-            lines.push(theme.applyColor(statsLine, 'textSecondary'));
+            lines.push(this.colorize(statsLine, 'textSecondary'));
 
             const statusLine = `Auto-scroll: ${this.config.autoScroll ? 'ON' : 'OFF'} | ` +
                               `Fill: ${this.config.fillArea ? 'ON' : 'OFF'} | ` +
                               `Smooth: ${this.config.smooth ? 'ON' : 'OFF'} | ` +
                               `Buffer: ${this.buffer.length}/${this.config.bufferSize}`;
-            lines.push(theme.applyColor(statusLine, 'muted'));
+            lines.push(this.colorize(statusLine, 'muted'));
         }
 
         return lines.join('\n');
@@ -288,7 +288,7 @@ export class StreamingChart extends BaseComponent {
             }
 
             const char = this.config.fillArea && y > height - 2 ? '█' : '●';
-            return theme.applyColor(char, color);
+            return this.colorize(char, color);
         }
 
         if (this.config.fillArea && interpolatedValue > targetValue) {
@@ -296,7 +296,7 @@ export class StreamingChart extends BaseComponent {
             const color = this.getValueColor(percentThroughBuffer);
             const intensity = Math.floor((interpolatedValue - targetValue) / valueRange * 3);
             const chars = [' ', '░', '▒', '▓'];
-            return theme.applyColor(chars[Math.min(intensity, 3)], color);
+            return this.colorize(chars[Math.min(intensity, 3)], color);
         }
 
         return ' ';
@@ -347,5 +347,17 @@ export class StreamingChart extends BaseComponent {
             this.updateTimer = null;
         }
         super.destroy();
+    }
+
+    /**
+     * Color text with a theme color given by name (e.g. 'primary', 'error').
+     * Names that are not keys of the theme's color scheme leave the text uncolored.
+     */
+    private colorize(text: string, color: string): string {
+        const colors = this.theme.getCurrentTheme().colors;
+        if (Object.prototype.hasOwnProperty.call(colors, color)) {
+            return this.theme.applyColor(text, color as keyof ColorScheme);
+        }
+        return text;
     }
 }

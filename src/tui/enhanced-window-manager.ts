@@ -5,6 +5,7 @@ import { BaseComponent } from './base-component.js';
 import type { Position, Size, InputEvent } from './types.js';
 import { Box } from './box.js';
 import { AdvancedContainer } from './advanced-container.js';
+import { getMouseEvent } from './input-manager.js';
 
 /**
  * Enhanced window info with additional properties
@@ -732,18 +733,20 @@ export class EnhancedWindowManager extends Box {
      */
     private setupEnhancedHandlers(window: Window): void {
         // Override window event handlers for dragging
+        const originalHandleInput = window.handleInput.bind(window);
         window.handleInput = (input: InputEvent): boolean => {
             // Handle mouse events for dragging
-            if (input.type === 'mouse') {
-                const mousePos = input.position!;
+            const mouse = getMouseEvent(input);
+            if (mouse) {
+                const mousePos: Position = { x: mouse.x, y: mouse.y };
 
-                if (input.button === 0 && input.pressed) {
+                if (mouse.button === 'left' && mouse.action === 'press') {
                     // Mouse down - start drag if in title bar
                     if (this.isInTitleBar(window, mousePos)) {
                         this.startDrag(window.getId(), mousePos);
                         return true;
                     }
-                } else if (input.button === 0 && !input.pressed) {
+                } else if (mouse.action === 'release' && (mouse.button === 'left' || mouse.button === 'none')) {
                     // Mouse up - end drag
                     if (this.dragState.windowId === window.getId()) {
                         this.endDrag();
@@ -753,7 +756,7 @@ export class EnhancedWindowManager extends Box {
             }
 
             // Handle original input
-            return window.handleInput(input);
+            return originalHandleInput(input);
         };
     }
 
@@ -843,8 +846,9 @@ export class EnhancedWindowManager extends Box {
         }
 
         // Handle focus switching
-        if (input.type === 'mouse' && input.button === 0 && input.pressed && input.position) {
-            const clickedWindow = this.getWindowAtPosition(input.position);
+        const mouse = getMouseEvent(input);
+        if (mouse && mouse.button === 'left' && mouse.action === 'press') {
+            const clickedWindow = this.getWindowAtPosition({ x: mouse.x, y: mouse.y });
             if (clickedWindow && clickedWindow !== this.focusedWindowId) {
                 this.focusWindow(clickedWindow);
                 return true;

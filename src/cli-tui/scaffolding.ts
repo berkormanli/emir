@@ -1,5 +1,5 @@
-import { HybridCLI, type TUICommand } from './hybrid-cli';
-import { Command, type Option } from '../index';
+import { HybridCLI, TUICommand } from './hybrid-cli';
+import { Command, type Option } from '../cli';
 import { FormData } from '../tui/form';
 import { Menu, MenuItem } from '../tui/menu';
 import { Dialog, DialogResult } from '../tui/dialog';
@@ -7,6 +7,7 @@ import { TerminalController } from '../tui/terminal-controller';
 import { Progress } from '../tui/progress';
 import { Table } from '../tui/table';
 import { TUI } from '../tui/tui';
+import type { Component } from '../tui/types';
 
 // Bun-compatible file operations
 const fs = require('fs');
@@ -708,6 +709,20 @@ export class CLIScaffolder {
     }
 
     /**
+     * Write a message to the terminal on its own line.
+     */
+    private showMessage(message: string): void {
+        this.terminal.write(`${message}\n`);
+    }
+
+    /**
+     * Render a component once and write its output to the terminal.
+     */
+    private showComponent(component: Component): void {
+        this.terminal.write(`${component.render()}\n`);
+    }
+
+    /**
      * Create a new project from template
      */
     async createProject(options: ScaffoldingOptions): Promise<void> {
@@ -726,7 +741,7 @@ export class CLIScaffolder {
             total: template.files.length + 3
         });
 
-        await this.terminal.addComponent(progress);
+        this.showComponent(progress);
         progress.setValue(0);
 
         try {
@@ -757,7 +772,7 @@ export class CLIScaffolder {
             }
 
             progress.complete();
-            await this.terminal.showMessage(`✅ Project created successfully at: ${projectPath}`);
+            this.showMessage(`✅ Project created successfully at: ${projectPath}`);
 
             // Show next steps
             const steps = [
@@ -766,11 +781,11 @@ export class CLIScaffolder {
                 'npm run dev'
             ].filter(Boolean);
 
-            await this.terminal.showMessage(`Next steps:\n${steps.join('\n')}`);
+            this.showMessage(`Next steps:\n${steps.join('\n')}`);
 
         } catch (error) {
             progress.fail();
-            await this.terminal.showMessage(`❌ Error creating project: ${error}`);
+            this.showMessage(`❌ Error creating project: ${error}`);
             throw error;
         }
     }
@@ -883,6 +898,30 @@ export class CLIScaffolder {
     }
 
     /**
+     * Simple yes/no confirmation implementation
+     */
+    private async confirm(message: string, title: string = 'Confirm'): Promise<boolean> {
+        const dialog = new Dialog('confirm-dialog', {
+            type: 'confirm',
+            title,
+            message,
+            buttons: 'yes-no'
+        });
+
+        const tui = new TUI('confirm', '1.0.0', 'Confirm');
+        tui.addComponent(dialog);
+
+        return new Promise((resolve) => {
+            dialog.setOnResult((result: DialogResult) => {
+                resolve(result.buttonId === 'yes');
+                tui.stop();
+            });
+
+            tui.start();
+        });
+    }
+
+    /**
      * Select from list implementation
      */
     private async selectFromList(message: string, items: any[]): Promise<any> {
@@ -908,13 +947,14 @@ export class CLIScaffolder {
      * List available templates
      */
     async listTemplates(): Promise<void> {
-        const table = new Table('templates-table', {
-            columns: [
-                { id: 'type', title: 'Type', width: 20 },
-                { id: 'name', title: 'Name', width: 30 },
-                { id: 'description', title: 'Description', width: 50 }
+        const table = new Table(
+            'templates-table',
+            [
+                { key: 'type', header: 'Type', width: 20 },
+                { key: 'name', header: 'Name', width: 30 },
+                { key: 'description', header: 'Description', width: 50 }
             ],
-            rows: Object.values(TemplateType).map(type => {
+            Object.values(TemplateType).map(type => {
                 const template = TEMPLATES[type as TemplateType];
                 return {
                     type,
@@ -922,12 +962,14 @@ export class CLIScaffolder {
                     description: template.description
                 };
             }),
-            showHeaders: true,
-            showBorders: true
-        });
+            {
+                showHeader: true,
+                borderStyle: 'single'
+            }
+        );
 
-        await this.terminal.addComponent(table);
-        await this.terminal.showMessage('Available Templates');
+        this.showComponent(table);
+        this.showMessage('Available Templates');
     }
 
     /**
@@ -1021,12 +1063,14 @@ export class CLIScaffolder {
  */
 export class ScaffoldingCommand extends TUICommand {
     private scaffolder: CLIScaffolder;
+    private terminal: TerminalController;
 
     constructor() {
         super('scaffold', 'CLI project scaffolding tool');
     }
 
     async execute(args: string[], terminal: TerminalController): Promise<void> {
+        this.terminal = terminal;
         this.scaffolder = new CLIScaffolder(terminal);
 
         if (args.length === 0) {
@@ -1046,7 +1090,7 @@ export class ScaffoldingCommand extends TUICommand {
                 await this.handleCreateCommand(commandArgs);
                 break;
             default:
-                await terminal.showMessage(`Unknown scaffold command: ${command}`);
+                terminal.write(`Unknown scaffold command: ${command}\n`);
                 await this.showHelp(terminal);
         }
     }
@@ -1058,7 +1102,7 @@ export class ScaffoldingCommand extends TUICommand {
         };
 
         if (!options.projectName) {
-            await this.terminal.showMessage('❌ Project name is required');
+            this.terminal.write('❌ Project name is required\n');
             return;
         }
 
@@ -1066,7 +1110,7 @@ export class ScaffoldingCommand extends TUICommand {
     }
 
     private async showHelp(terminal: TerminalController): Promise<void> {
-        await terminal.showMessage(`
+        terminal.write(`
 Scaffolding Commands:
 
   scaffold               Show interactive creation wizard

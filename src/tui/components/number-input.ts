@@ -1,6 +1,14 @@
 import { BaseComponent } from '../base-component';
 import { InputEvent, Position, Size, ValidationState } from '../types';
 import { ThemeManager } from '../theme';
+import { AnsiUtils } from '../ansi-utils';
+
+/** Small ANSI styling helpers. */
+const ansi = {
+    dim: (text: string): string => AnsiUtils.dim() + text + AnsiUtils.reset(),
+    italic: (text: string): string => AnsiUtils.italic() + text + AnsiUtils.reset(),
+    color: (text: string, color: number): string => AnsiUtils.colorText(text, color)
+};
 
 export interface NumberInputOptions {
     min?: number;
@@ -19,6 +27,7 @@ export class NumberInput extends BaseComponent {
     private options: Required<NumberInputOptions>;
     private value: number;
     private text: string;
+    private readonly ansi = ansi;
 
     constructor(id: string, options: NumberInputOptions = {}) {
         super(id);
@@ -34,13 +43,18 @@ export class NumberInput extends BaseComponent {
                 const parsed = parseFloat(t);
                 return isNaN(parsed) ? this.value : parsed;
             }),
-            validator: options.validator ?? (() => ({ valid: true })),
+            validator: options.validator ?? (() => ({ valid: true, errors: [], warnings: [] })),
             disabled: options.disabled ?? false,
             readonly: options.readonly ?? false
         };
 
         this.value = this.clampValue(this.options.defaultValue);
         this.text = this.options.format(this.value);
+        this.size = this.getDefaultSize();
+    }
+
+    private get hasFocus(): boolean {
+        return this.state.focused;
     }
 
     getValue(): number {
@@ -82,8 +96,8 @@ export class NumberInput extends BaseComponent {
         return Math.max(this.options.min, Math.min(this.options.max, value));
     }
 
-    protected override onRender(): string {
-        const theme = ThemeManager.getCurrentTheme();
+    render(): string {
+        const theme = ThemeManager.getInstance().getCurrentTheme();
 
         let content = this.text;
 
@@ -91,8 +105,9 @@ export class NumberInput extends BaseComponent {
         const validation = this.options.validator(this.value);
         if (!validation.valid) {
             content = this.ansi.color(content, theme.colors.error);
-            if (validation.message) {
-                content += ` ${this.ansi.dim(`(${validation.message})`)}`;
+            const message = validation.errors[0];
+            if (message) {
+                content += ` ${this.ansi.dim(`(${message})`)}`;
             }
         }
 
@@ -116,7 +131,7 @@ export class NumberInput extends BaseComponent {
         return content;
     }
 
-    protected override getDefaultSize(): Size {
+    protected getDefaultSize(): Size {
         const sampleText = this.options.format(Math.max(
             Math.abs(this.options.min),
             Math.abs(this.options.max),
@@ -128,49 +143,45 @@ export class NumberInput extends BaseComponent {
         };
     }
 
-    protected override processInput(event: InputEvent): boolean {
+    handleInput(event: InputEvent): boolean {
         if (this.options.readonly || this.options.disabled) {
             return false;
         }
 
-        switch (event.type) {
-            case 'keydown':
-                switch (event.key) {
-                    case 'up':
-                    case 'pageup':
-                        this.increase(event.shift ? this.options.step * 10 : this.options.step);
-                        return true;
-                    case 'down':
-                    case 'pagedown':
-                        this.decrease(event.shift ? this.options.step * 10 : this.options.step);
-                        return true;
-                    case 'home':
-                        this.setValue(this.options.min);
-                        return true;
-                    case 'end':
-                        this.setValue(this.options.max);
-                        return true;
-                    case 'backspace':
-                    case 'delete':
-                        // Clear the value
-                        this.setValue(0);
-                        this.text = '';
-                        return true;
-                }
-                break;
+        if (event.type !== 'key' || !event.key) {
+            return false;
+        }
 
-            case 'keypress':
-                if (event.char) {
-                    // Allow numbers, decimal point, minus sign
-                    if (/[\d.\-]/.test(event.char)) {
-                        const newText = this.text + event.char;
-                        if (/^-?\d*\.?\d*$/.test(newText)) {
-                            this.setText(newText);
-                            return true;
-                        }
-                    }
-                }
-                break;
+        switch (event.key) {
+            case 'up':
+            case 'pageup':
+                this.increase(event.shift ? this.options.step * 10 : this.options.step);
+                return true;
+            case 'down':
+            case 'pagedown':
+                this.decrease(event.shift ? this.options.step * 10 : this.options.step);
+                return true;
+            case 'home':
+                this.setValue(this.options.min);
+                return true;
+            case 'end':
+                this.setValue(this.options.max);
+                return true;
+            case 'backspace':
+            case 'delete':
+                this.setValue(0);
+                this.text = '';
+                return true;
+        }
+
+        // Typed characters: digits, decimal point and minus sign
+        const char = event.key;
+        if (!event.ctrl && !event.alt && /^[\d.\-]$/.test(char)) {
+            const newText = this.text + char;
+            if (/^-?\d*\.?\d*$/.test(newText)) {
+                this.setText(newText);
+                return true;
+            }
         }
 
         return false;

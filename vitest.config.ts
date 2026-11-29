@@ -13,8 +13,7 @@ export default defineConfig({
         'dist/',
         'tests/',
         '**/*.test.ts',
-        '**/*.config.ts',
-        '**/*.d.ts'
+        '**/*.config.ts'
       ]
     }
   },

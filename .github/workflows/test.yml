@@ -79,6 +79,9 @@ jobs:
     name: Performance Regression Check
     runs-on: ubuntu-latest
     if: github.event_name == 'pull_request'
+    permissions:
+      contents: read
+      pull-requests: write
 
     steps:
     - name: Checkout code
@@ -89,28 +92,31 @@ jobs:
     - name: Setup Bun
       uses: oven-sh/setup-bun@v1
 
-    - name: Install dependencies
-      run: bun install
-
-    - name: Build project
-      run: bun run build
-
-    - name: Checkout main branch
+    # Baseline: the PR's base branch. If it has no runnable benchmarks, the
+    # comparison below reports every benchmark as new instead of failing.
+    - name: Checkout base branch
       run: |
-        git checkout origin/main
+        git checkout -f origin/${{ github.base_ref }}
+        rm -rf tests/benchmark-results
         bun install
         bun run build
 
-    - name: Run benchmarks on main
+    - name: Run benchmarks on base branch
       run: bun run test:benchmark
       continue-on-error: true
 
-    - name: Store main benchmark results
-      run: mv tests/benchmark-results/results.json tests/benchmark-results/main-results.json
+    - name: Store base benchmark results
+      run: |
+        if [ -f tests/benchmark-results/results.json ]; then
+          cp tests/benchmark-results/results.json "$RUNNER_TEMP/base-results.json"
+        else
+          echo "The base branch produced no benchmark results; there is no baseline."
+        fi
 
     - name: Checkout PR branch
       run: |
-        git checkout ${{ github.head_ref }}
+        git checkout -f ${{ github.event.pull_request.head.sha }}
+        rm -rf tests/benchmark-results
         bun install
         bun run build
 
@@ -118,9 +124,12 @@ jobs:
       run: bun run test:benchmark
       continue-on-error: true
 
+    # Fails if the PR's benchmarks produced no results or a benchmark regressed.
     - name: Compare benchmark results
+      env:
+        BENCHMARK_REGRESSION_THRESHOLD: '35'
       run: |
-        bun scripts/compare-benchmarks.js tests/benchmark-results/main-results.json tests/benchmark-results/results.json
+        bun scripts/compare-benchmarks.js "$RUNNER_TEMP/base-results.json" tests/benchmark-results/results.json
 
     - name: Comment PR with results
       uses: actions/github-script@v7
@@ -128,14 +137,17 @@ jobs:
       with:
         script: |
           const fs = require('fs');
-
-          if (fs.existsSync('tests/benchmark-results/comparison.md')) {
-            const comparison = fs.readFileSync('tests/benchmark-results/comparison.md', 'utf8');
-
-            github.rest.issues.createComment({
+          const file = 'tests/benchmark-results/comparison.md';
+          if (!fs.existsSync(file)) return;
+          const comparison = fs.readFileSync(file, 'utf8');
+          try {
+            await github.rest.issues.createComment({
               issue_number: context.issue.number,
               owner: context.repo.owner,
               repo: context.repo.repo,
               body: `## 📊 Performance Benchmark Results\n\n${comparison}`
             });
+          } catch (error) {
+            // Pull requests from forks get a read-only token.
+            core.warning(`Could not comment on the pull request: ${error.message}`);
           }

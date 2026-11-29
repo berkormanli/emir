@@ -1,508 +1,328 @@
-#!/usr/bin/env node
+#!/usr/bin/env bun
 
 /**
  * Example: Hybrid CLI-TUI Application
- * 
- * This example demonstrates how to create a CLI application that can run
- * in both traditional CLI mode and interactive TUI mode.
- * 
+ *
+ * A small task manager that works as a regular CLI and as an interactive TUI.
+ *
  * Usage:
- *   - CLI mode: node hybrid-cli-example.js <command> [options]
- *   - TUI mode: node hybrid-cli-example.js -i
- *   - TUI mode for specific command: node hybrid-cli-example.js -i <command>
+ *   bun examples/hybrid-cli-example.ts list --status pending   # CLI mode
+ *   bun examples/hybrid-cli-example.ts add "Write docs" --priority high
+ *   bun examples/hybrid-cli-example.ts -i                      # interactive menu of all commands
+ *   bun examples/hybrid-cli-example.ts -i add                  # one command, interactively
  */
 
-// Import CLI components from main index
-import { Command, TextInput, NumberInput, type MenuItem } from '../src/index';
-
-// Import Hybrid CLI components from cli-tui module
-import { 
+import {
+    Command,
+    TextInput,
+    SelectField,
+    CheckboxField,
     HybridCLI,
+    TUICommand,
     MenuCommand,
     FormCommand,
     TableCommand,
     ProgressCommand,
     WizardCommand,
-    ConfirmCommand,
-    FileSelectorCommand
-} from '../src/cli-tui/index';
+    type HybridContext,
+    type MenuItem,
+    type TerminalController
+} from '../src/index';
 
-// Create the hybrid CLI application
 const cli = new HybridCLI('task-manager', '1.0.0', 'A task management CLI with TUI support', {
-    defaultMode: 'auto',  // Auto-detect based on TTY
-    allowModeSwitch: true,
+    defaultMode: 'cli',   // plain CLI unless -i is given
     tuiEnabled: true,
-    preserveCliOutput: false
+    theme: 'Dark'
 });
 
 // ============================================================================
-// Task data store (in-memory for this example)
+// Task data (kept in the CLI's shared state so CLI and TUI runs see the same data)
 // ============================================================================
+type Status = 'pending' | 'in-progress' | 'completed';
+type Priority = 'low' | 'medium' | 'high';
+
 interface Task {
     id: number;
     title: string;
     description: string;
-    status: 'pending' | 'in-progress' | 'completed';
-    priority: 'low' | 'medium' | 'high';
-    createdAt: Date;
+    status: Status;
+    priority: Priority;
 }
 
-let tasks: Task[] = [
-    {
-        id: 1,
-        title: 'Setup project',
-        description: 'Initialize the project repository',
-        status: 'completed',
-        priority: 'high',
-        createdAt: new Date('2024-01-01')
-    },
-    {
-        id: 2,
-        title: 'Write documentation',
-        description: 'Create README and API docs',
-        status: 'in-progress',
-        priority: 'medium',
-        createdAt: new Date('2024-01-02')
-    },
-    {
-        id: 3,
-        title: 'Add tests',
-        description: 'Write unit and integration tests',
-        status: 'pending',
-        priority: 'high',
-        createdAt: new Date('2024-01-03')
+cli.setStateValue('tasks', [
+    { id: 1, title: 'Setup project', description: 'Initialize the repository', status: 'completed', priority: 'high' },
+    { id: 2, title: 'Write documentation', description: 'README and API docs', status: 'in-progress', priority: 'medium' },
+    { id: 3, title: 'Add tests', description: 'Unit and integration tests', status: 'pending', priority: 'high' }
+] satisfies Task[]);
+
+const getTasks = (): Task[] => cli.getStateValue<Task[]>('tasks', [])!;
+const nextId = () => Math.max(0, ...getTasks().map(t => t.id)) + 1;
+const STATUSES: Status[] = ['pending', 'in-progress', 'completed'];
+const PRIORITIES: Priority[] = ['low', 'medium', 'high'];
+
+function printTasks(tasks: Task[]): void {
+    if (tasks.length === 0) {
+        console.log('No tasks found.');
+        return;
     }
-];
-
-let nextId = 4;
-
-// ============================================================================
-// List Tasks Command - Works in both CLI and TUI mode
-// ============================================================================
-const listCommand = new Command(
-    'list',
-    'List all tasks',
-    (args, options) => {
-        // CLI mode implementation
-        if (tasks.length === 0) {
-            console.log('No tasks found.');
-            return;
-        }
-
-        const statusFilter = options.status;
-        const priorityFilter = options.priority;
-
-        let filteredTasks = tasks;
-        if (statusFilter) {
-            filteredTasks = filteredTasks.filter(t => t.status === statusFilter);
-        }
-        if (priorityFilter) {
-            filteredTasks = filteredTasks.filter(t => t.priority === priorityFilter);
-        }
-
-        console.log('\\nTasks:');
-        console.log('─'.repeat(80));
-        filteredTasks.forEach(task => {
-            console.log(`[${task.id}] ${task.title} (${task.priority}) - ${task.status}`);
-            console.log(`    ${task.description}`);
-            console.log('─'.repeat(80));
-        });
-        console.log(`\\nTotal: ${filteredTasks.length} task(s)`);
+    console.log('\nTasks:');
+    console.log('─'.repeat(60));
+    for (const task of tasks) {
+        console.log(`[${task.id}] ${task.title} (${task.priority}) - ${task.status}`);
+        if (task.description) console.log(`    ${task.description}`);
     }
-);
+    console.log('─'.repeat(60));
+    console.log(`Total: ${tasks.length} task(s)`);
+}
 
-listCommand.addOption({
-    short: 's',
-    long: 'status',
-    description: 'Filter by status (pending, in-progress, completed)',
-    hasValue: true
+// ============================================================================
+// list — CLI prints, TUI shows a sortable table
+// ============================================================================
+const listCommand = new Command('list', 'List all tasks', (args, options) => {
+    let tasks = getTasks();
+    if (options.status) tasks = tasks.filter(t => t.status === options.status);
+    if (options.priority) tasks = tasks.filter(t => t.priority === options.priority);
+    printTasks(tasks);
 });
+listCommand.addOption({ short: 's', long: 'status', description: 'Filter by status (pending, in-progress, completed)', hasValue: true });
+listCommand.addOption({ short: 'p', long: 'priority', description: 'Filter by priority (low, medium, high)', hasValue: true });
 
-listCommand.addOption({
-    short: 'p',
-    long: 'priority',
-    description: 'Filter by priority (low, medium, high)',
-    hasValue: true
-});
-
-// TUI version of list command
-const listTUICommand = new TableCommand(
-    'list',
-    'List all tasks',
-    [
-        { key: 'id', header: 'ID', width: 5, align: 'center' },
-        { key: 'title', header: 'Title', width: 30 },
-        { key: 'status', header: 'Status', width: 15, 
-          color: (value: string) => {
-              switch(value) {
-                  case 'completed': return 2; // Green
-                  case 'in-progress': return 3; // Yellow
-                  case 'pending': return 1; // Red
-                  default: return 7;
-              }
-          }
-        },
-        { key: 'priority', header: 'Priority', width: 10,
-          color: (value: string) => {
-              switch(value) {
-                  case 'high': return 1; // Red
-                  case 'medium': return 3; // Yellow
-                  case 'low': return 2; // Green
-                  default: return 7;
-              }
-          }
-        }
-    ],
-    tasks,
-    {
-        title: 'Task List',
-        onSelect: async (task) => {
-            // Could open task details or edit dialog
-            console.log(`Selected task: ${task.title}`);
-        }
+/** Builds the table when run, so it always shows the current tasks. */
+class ListTasksTUI extends TUICommand {
+    constructor() {
+        super('list', 'List all tasks');
     }
-);
 
-// ============================================================================
-// Add Task Command - Works in both CLI and TUI mode
-// ============================================================================
-const addCommand = new Command(
-    'add',
-    'Add a new task',
-    (args, options) => {
-        // CLI mode implementation
-        const title = args[0] || options.title;
-        const description = args[1] || options.description || '';
-        const priority = options.priority || 'medium';
-
-        if (!title) {
-            console.error('Error: Task title is required');
-            console.log('Usage: add <title> [description] [--priority=<low|medium|high>]');
-            return;
-        }
-
-        const task: Task = {
-            id: nextId++,
-            title,
-            description,
-            status: 'pending',
-            priority: priority as 'low' | 'medium' | 'high',
-            createdAt: new Date()
-        };
-
-        tasks.push(task);
-        console.log(`✓ Task added successfully (ID: ${task.id})`);
-    }
-);
-
-addCommand.addOption({
-    short: 't',
-    long: 'title',
-    description: 'Task title',
-    hasValue: true
-});
-
-addCommand.addOption({
-    short: 'd',
-    long: 'description',
-    description: 'Task description',
-    hasValue: true
-});
-
-addCommand.addOption({
-    short: 'p',
-    long: 'priority',
-    description: 'Task priority (low, medium, high)',
-    hasValue: true,
-    defaultValue: 'medium'
-});
-
-// TUI version of add command
-const addTUICommand = new FormCommand(
-    'add',
-    'Add a new task',
-    [
-        new TextInput('title', 'Title', '', {
-            required: true,
-            placeholder: 'Enter task title...'
-        }),
-        new TextInput('description', 'Description', '', {
-            placeholder: 'Enter task description...'
-        }),
-        // TODO: When SelectField is implemented, use it for priority
-        new TextInput('priority', 'Priority (low/medium/high)', 'medium', {
-            placeholder: 'low, medium, or high'
-        })
-    ],
-    async (data) => {
-        const task: Task = {
-            id: nextId++,
-            title: data.title as string,
-            description: data.description as string || '',
-            status: 'pending',
-            priority: (data.priority as 'low' | 'medium' | 'high') || 'medium',
-            createdAt: new Date()
-        };
-
-        tasks.push(task);
-        console.log(`✓ Task added successfully (ID: ${task.id})`);
-    },
-    'Add New Task'
-);
-
-// ============================================================================
-// Update Task Status Command
-// ============================================================================
-const updateCommand = new Command(
-    'update',
-    'Update task status',
-    (args, options) => {
-        const id = parseInt(args[0]);
-        const status = args[1] || options.status;
-
-        if (!id || !status) {
-            console.error('Error: Task ID and status are required');
-            console.log('Usage: update <id> <pending|in-progress|completed>');
-            return;
-        }
-
-        const task = tasks.find(t => t.id === id);
-        if (!task) {
-            console.error(`Error: Task with ID ${id} not found`);
-            return;
-        }
-
-        task.status = status as 'pending' | 'in-progress' | 'completed';
-        console.log(`✓ Task ${id} status updated to "${status}"`);
-    }
-);
-
-updateCommand.addOption({
-    short: 's',
-    long: 'status',
-    description: 'New status',
-    hasValue: true
-});
-
-// TUI version using menu selection
-const updateTUICommand = new MenuCommand(
-    'update',
-    'Update task status',
-    tasks.map(task => ({
-        id: task.id.toString(),
-        label: `[${task.id}] ${task.title}`,
-        description: `Current: ${task.status}`,
-        value: task
-    })),
-    async (item) => {
-        const task = item.value as Task;
-        
-        // Show status selection menu
-        const statusMenu = new MenuCommand(
-            'status',
-            `Select new status for: ${task.title}`,
-            [
-                { id: 'pending', label: 'Pending', value: 'pending' },
-                { id: 'in-progress', label: 'In Progress', value: 'in-progress' },
-                { id: 'completed', label: 'Completed', value: 'completed' }
-            ],
-            async (statusItem) => {
-                task.status = statusItem.value as 'pending' | 'in-progress' | 'completed';
-                console.log(`✓ Task ${task.id} status updated to "${task.status}"`);
+    execute(args: string[], terminal: TerminalController, context?: HybridContext): Promise<void> {
+        const statusColor = (value: string) => value === 'completed' ? 2 : value === 'in-progress' ? 3 : 1;
+        const priorityColor = (value: string) => value === 'high' ? 1 : value === 'medium' ? 3 : 2;
+        const table = new TableCommand('list', 'List all tasks', [
+            { key: 'id', header: 'ID', width: 4, align: 'right' },
+            { key: 'title', header: 'Title', width: 28 },
+            { key: 'status', header: 'Status', width: 12, color: statusColor },
+            { key: 'priority', header: 'Priority', width: 8, color: priorityColor }
+        ], getTasks(), {
+            title: 'Tasks (Enter: details, q/Esc: close)',
+            onSelect: (task: Task) => {
+                console.log(`\n[${task.id}] ${task.title}\n    ${task.description || '(no description)'}\n    ${task.status}, ${task.priority} priority`);
             }
-        );
-
-        // Execute the nested menu
-        await statusMenu.execute([], null as any);
+        });
+        return table.execute(args, terminal, context);
     }
-);
+}
 
 // ============================================================================
-// Delete Task Command
+// add — CLI takes arguments, TUI shows a form with a select and a checkbox
 // ============================================================================
-const deleteCommand = new Command(
-    'delete',
-    'Delete a task',
-    async (args, options) => {
-        const id = parseInt(args[0]);
-
-        if (!id) {
-            console.error('Error: Task ID is required');
-            console.log('Usage: delete <id>');
-            return;
-        }
-
-        const taskIndex = tasks.findIndex(t => t.id === id);
-        if (taskIndex === -1) {
-            console.error(`Error: Task with ID ${id} not found`);
-            return;
-        }
-
-        const task = tasks[taskIndex];
-
-        // In CLI mode, we could use readline-sync for confirmation
-        // For this example, we'll just delete
-        if (options.force) {
-            tasks.splice(taskIndex, 1);
-            console.log(`✓ Task ${id} deleted`);
-        } else {
-            console.log(`Would delete: "${task.title}"`);
-            console.log('Use --force to actually delete');
-        }
+const addCommand = new Command('add', 'Add a new task', (args, options) => {
+    const title = args[0] || options.title;
+    if (!title) {
+        console.error('Error: Task title is required');
+        console.log('Usage: add <title> [description] [--priority <low|medium|high>]');
+        return;
     }
-);
-
-deleteCommand.addOption({
-    short: 'f',
-    long: 'force',
-    description: 'Force deletion without confirmation'
+    const priority = PRIORITIES.includes(options.priority) ? options.priority as Priority : 'medium';
+    const task: Task = { id: nextId(), title, description: args[1] || options.description || '', status: 'pending', priority };
+    getTasks().push(task);
+    console.log(`✓ Task added (ID: ${task.id})`);
 });
+addCommand.addOption({ short: 't', long: 'title', description: 'Task title', hasValue: true });
+addCommand.addOption({ short: 'd', long: 'description', description: 'Task description', hasValue: true });
+addCommand.addOption({ short: 'p', long: 'priority', description: 'Task priority (low, medium, high)', hasValue: true, defaultValue: 'medium' });
 
-// TUI version with confirmation
-const deleteTUICommand = new ConfirmCommand(
-    'delete',
-    'Delete a task',
-    'Are you sure you want to delete this task?\\n\\nThis action cannot be undone.',
-    async () => {
-        // In a real app, we'd get the selected task from context
-        console.log('Task deleted (in TUI mode)');
-    },
-    { title: 'Confirm Deletion' }
-);
+const addTUICommand = new FormCommand('add', 'Add a new task', [
+    new TextInput('title', 'Title', '', { required: true, placeholder: 'What needs doing?' }),
+    new TextInput('description', 'Description', '', { placeholder: 'Optional details' }),
+    new SelectField('priority', 'Priority', [
+        { label: 'Low', value: 'low' },
+        { label: 'Medium', value: 'medium' },
+        { label: 'High', value: 'high' }
+    ], 'medium'),
+    new CheckboxField('started', 'Started', false, { text: 'Already in progress' })
+], (data) => {
+    const task: Task = {
+        id: nextId(),
+        title: data.title,
+        description: data.description || '',
+        status: data.started ? 'in-progress' : 'pending',
+        priority: data.priority
+    };
+    getTasks().push(task);
+    console.log(`✓ Task added (ID: ${task.id})`);
+}, 'Add New Task');
 
 // ============================================================================
-// Stats Command - Shows statistics
+// update — CLI takes id + status, TUI uses a nested menu (task → status)
 // ============================================================================
-const statsCommand = new Command(
-    'stats',
-    'Show task statistics',
-    () => {
-        const completed = tasks.filter(t => t.status === 'completed').length;
-        const inProgress = tasks.filter(t => t.status === 'in-progress').length;
-        const pending = tasks.filter(t => t.status === 'pending').length;
-
-        const high = tasks.filter(t => t.priority === 'high').length;
-        const medium = tasks.filter(t => t.priority === 'medium').length;
-        const low = tasks.filter(t => t.priority === 'low').length;
-
-        console.log('\\n📊 Task Statistics');
-        console.log('=' .repeat(30));
-        console.log('\\nBy Status:');
-        console.log(`  ✅ Completed:   ${completed}`);
-        console.log(`  🔄 In Progress: ${inProgress}`);
-        console.log(`  ⏳ Pending:     ${pending}`);
-        console.log('\\nBy Priority:');
-        console.log(`  🔴 High:   ${high}`);
-        console.log(`  🟡 Medium: ${medium}`);
-        console.log(`  🟢 Low:    ${low}`);
-        console.log('\\n' + '=' .repeat(30));
-        console.log(`Total Tasks: ${tasks.length}`);
+const updateCommand = new Command('update', 'Update task status', (args, options) => {
+    const id = parseInt(args[0], 10);
+    const status = (args[1] || options.status) as Status;
+    if (!id || !STATUSES.includes(status)) {
+        console.error('Usage: update <id> <pending|in-progress|completed>');
+        return;
     }
-);
+    const task = getTasks().find(t => t.id === id);
+    if (!task) {
+        console.error(`Error: Task ${id} not found`);
+        return;
+    }
+    task.status = status;
+    console.log(`✓ Task ${id} is now "${status}"`);
+});
+updateCommand.addOption({ short: 's', long: 'status', description: 'New status', hasValue: true });
 
-// TUI version could show a nice chart or progress bars
-const statsTUICommand = new ProgressCommand(
-    'stats',
-    'Calculating statistics...',
-    async (progress) => {
-        progress(0, 'Analyzing tasks...');
-        await new Promise(resolve => setTimeout(resolve, 500));
-        
-        progress(33, 'Counting by status...');
-        await new Promise(resolve => setTimeout(resolve, 500));
-        
-        progress(66, 'Counting by priority...');
-        await new Promise(resolve => setTimeout(resolve, 500));
-        
-        progress(100, 'Complete!');
-    },
-    'Task Statistics'
-);
+/** Nested menu: pick a task, then a status in its submenu. */
+class UpdateTaskTUI extends TUICommand {
+    constructor() {
+        super('update', 'Update task status');
+    }
+
+    execute(args: string[], terminal: TerminalController, context?: HybridContext): Promise<void> {
+        const items: MenuItem[] = getTasks().map(task => ({
+            id: `task-${task.id}`,
+            label: `[${task.id}] ${task.title}`,
+            subItems: STATUSES.map(status => ({
+                id: `${task.id}:${status}`,
+                label: status === task.status ? `${status} (current)` : status,
+                disabled: status === task.status,
+                value: { task, status }
+            }))
+        }));
+        const menu = new MenuCommand('update', 'Update task status', items, (item) => {
+            const { task, status } = item.value as { task: Task; status: Status };
+            task.status = status;
+            console.log(`✓ Task ${task.id} is now "${status}"`);
+        }, 'Update Task (→ to open, ← to go back)');
+        return menu.execute(args, terminal, context);
+    }
+}
 
 // ============================================================================
-// Setup Wizard Command - Multi-step process example
+// delete — CLI requires --force or asks; TUI picks a task and confirms
 // ============================================================================
-const setupTUICommand = new WizardCommand(
-    'setup',
-    'Initial setup wizard',
-    [
-        {
-            title: 'Welcome',
-            type: 'menu',
-            items: [
-                { id: 'new', label: 'Create new workspace', value: 'new' },
-                { id: 'import', label: 'Import existing tasks', value: 'import' },
-                { id: 'demo', label: 'Use demo data', value: 'demo' }
-            ],
-            dataKey: 'setupType'
-        },
-        {
-            title: 'Configure Workspace',
-            type: 'form',
-            fields: [
-                new TextInput('name', 'Workspace Name', '', {
-                    required: true,
-                    placeholder: 'My Tasks'
-                }),
-                new TextInput('owner', 'Your Name', '', {
-                    placeholder: 'John Doe'
-                })
-            ]
-        },
-        {
-            title: 'Preferences',
-            type: 'menu',
-            items: [
-                { id: 'light', label: 'Light Theme', value: 'light' },
-                { id: 'dark', label: 'Dark Theme', value: 'dark' },
-                { id: 'auto', label: 'Auto (System)', value: 'auto' }
-            ],
-            dataKey: 'theme'
-        }
-    ],
-    {
-        title: 'Setup Wizard',
-        onComplete: async (data) => {
-            console.log('Setup complete!', data);
+const deleteCommand = new Command('delete', 'Delete a task', async (args, options) => {
+    const id = parseInt(args[0], 10);
+    const index = getTasks().findIndex(t => t.id === id);
+    if (index === -1) {
+        console.error(id ? `Error: Task ${id} not found` : 'Usage: delete <id> [--force]');
+        return;
+    }
+    const task = getTasks()[index];
+    if (options.force || await cli.confirm(`Delete "${task.title}"?`, 'Delete', false)) {
+        getTasks().splice(index, 1);
+        console.log(`✓ Task ${id} deleted`);
+    } else {
+        console.log('Cancelled.');
+    }
+});
+deleteCommand.addOption({ short: 'f', long: 'force', description: 'Delete without confirmation' });
+
+class DeleteTaskTUI extends TUICommand {
+    constructor() {
+        super('delete', 'Delete a task');
+    }
+
+    async execute(args: string[], terminal: TerminalController, context?: HybridContext): Promise<void> {
+        let chosen: Task | null = null;
+        const items = getTasks().map(task => ({ id: String(task.id), label: `[${task.id}] ${task.title}`, value: task }));
+        await new MenuCommand('delete', 'Delete a task', items, (item) => { chosen = item.value; }, 'Delete which task?')
+            .execute(args, terminal, context);
+        if (!chosen) return;
+        const task: Task = chosen;
+        if (await cli.confirm(`Delete "${task.title}"? This cannot be undone.`, 'Confirm deletion')) {
+            const tasks = getTasks();
+            tasks.splice(tasks.indexOf(task), 1);
+            console.log(`✓ Task ${task.id} deleted`);
         }
     }
-);
+}
 
 // ============================================================================
-// Register commands with the CLI
+// stats — CLI prints counts, TUI shows a progress bar while "calculating"
 // ============================================================================
-cli.addHybridCommand(listCommand, listTUICommand);
-cli.addHybridCommand(addCommand, addTUICommand);
-cli.addHybridCommand(updateCommand, updateTUICommand);
-cli.addHybridCommand(deleteCommand, deleteTUICommand);
-cli.addHybridCommand(statsCommand, statsTUICommand);
+function printStats(): void {
+    const tasks = getTasks();
+    const count = (pred: (t: Task) => boolean) => tasks.filter(pred).length;
+    console.log('\nTask Statistics');
+    console.log('='.repeat(30));
+    for (const status of STATUSES) console.log(`  ${status.padEnd(12)} ${count(t => t.status === status)}`);
+    console.log('');
+    for (const priority of PRIORITIES) console.log(`  ${(priority + ' priority').padEnd(16)} ${count(t => t.priority === priority)}`);
+    console.log('='.repeat(30));
+    console.log(`Total: ${tasks.length}`);
+}
 
-// TUI-only command
+const statsCommand = new Command('stats', 'Show task statistics', printStats);
+
+const statsTUICommand = new ProgressCommand('stats', 'Calculating statistics...', async (progress) => {
+    const steps = ['Loading tasks', 'Counting by status', 'Counting by priority'];
+    for (let i = 0; i < steps.length; i++) {
+        progress(Math.round((i / steps.length) * 100), steps[i] + '...');
+        await new Promise(resolve => setTimeout(resolve, 400));
+    }
+}, 'Task Statistics');
+
+class StatsTUI extends TUICommand {
+    constructor() {
+        super('stats', 'Show task statistics');
+    }
+
+    async execute(args: string[], terminal: TerminalController, context?: HybridContext): Promise<void> {
+        await statsTUICommand.execute(args, terminal, context);
+        printStats();
+    }
+}
+
+// ============================================================================
+// setup — interactive-only wizard
+// ============================================================================
 const setupCommand = new Command('setup', 'Run setup wizard', () => {
-    console.log('Setup wizard is only available in interactive mode.');
-    console.log('Run with -i flag: task-manager -i setup');
+    console.log('The setup wizard is interactive. Run: task-manager -i setup');
 });
+
+const setupTUICommand = new WizardCommand('setup', 'Initial setup wizard', [
+    {
+        title: 'Welcome',
+        type: 'menu',
+        items: [
+            { id: 'new', label: 'Create new workspace', value: 'new' },
+            { id: 'import', label: 'Import existing tasks', value: 'import' },
+            { id: 'demo', label: 'Use demo data', value: 'demo' }
+        ],
+        dataKey: 'setupType'
+    },
+    {
+        title: 'Workspace',
+        type: 'form',
+        fields: [
+            new TextInput('name', 'Workspace Name', '', { required: true, placeholder: 'My Tasks' }),
+            new TextInput('owner', 'Your Name', '', { placeholder: 'Jane Doe' }),
+            new SelectField('theme', 'Theme', ['Dark', 'Light', 'High Contrast', 'Minimal'], 'Dark')
+        ]
+    }
+], {
+    title: 'Setup Wizard',
+    onComplete: (data, context) => {
+        context?.state.set('workspace', data);
+        console.log('Setup complete:', data);
+    }
+});
+
+// ============================================================================
+// Register commands
+// ============================================================================
+cli.addHybridCommand(listCommand, new ListTasksTUI());
+cli.addHybridCommand(addCommand, addTUICommand);
+cli.addHybridCommand(updateCommand, new UpdateTaskTUI());
+cli.addHybridCommand(deleteCommand, new DeleteTaskTUI());
+cli.addHybridCommand(statsCommand, new StatsTUI());
 cli.addHybridCommand(setupCommand, setupTUICommand);
 
-// ============================================================================
-// Parse command line arguments
-// ============================================================================
-if (require.main === module) {
-    // Show a nice header
-    console.log('╔══════════════════════════════════════════════╗');
-    console.log('║           Task Manager CLI v1.0.0            ║');
-    console.log('║                                              ║');
-    console.log('║  Run with -i flag for interactive TUI mode  ║');
-    console.log('╚══════════════════════════════════════════════╝\\n');
-
-    // Remove 'node' and script name from args
-    const args = process.argv.slice(2);
-    
-    // Parse and execute
-    cli.parse(args);
-    
-    // Clean up on exit
-    process.on('exit', () => {
-        cli.dispose();
+if (import.meta.main) {
+    cli.parseAsync(process.argv.slice(2)).catch((error) => {
+        console.error(error instanceof Error ? error.message : error);
+        process.exitCode = 1;
     });
 }
+
+export { cli };

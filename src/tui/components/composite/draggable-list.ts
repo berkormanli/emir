@@ -355,7 +355,7 @@ export class DraggableList extends BaseComponent {
 
         if (this.items.length === 0) {
             const placeholder = this.config.placeholderText;
-            lines.push(theme.applyColor(placeholder, 'muted'));
+            lines.push(this.theme.applyColor(placeholder, 'muted'));
             return lines.join('\n');
         }
 

@@ -119,7 +119,7 @@ export class AccessibilityManager extends EventEmitter {
     private currentFocus: FocusState | null = null;
     private hintVisible: boolean = false;
     private hintContent: HintContent | null = null;
-    private hintTimer: NodeJS.Timeout | null = null;
+    private hintTimer: ReturnType<typeof setTimeout> | null = null;
     private audioContext: any = null; // Web Audio API placeholder
 
     constructor(terminalSize: TerminalSize) {

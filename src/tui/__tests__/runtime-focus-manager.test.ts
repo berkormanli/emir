@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach } from 'vitest';
-import { FocusManager, FocusDirection, FocusEventType } from '../focus-manager';
+import { FocusManager, FocusDirection, FocusEventType } from '../runtime-focus-manager';
 import { Box } from '../index';
 
 describe('FocusManager', () => {

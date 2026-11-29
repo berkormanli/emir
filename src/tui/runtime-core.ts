@@ -1,5 +1,5 @@
 import { EnhancedInputManager } from './enhanced-input-manager';
-import { FocusManager, FocusDirection } from './focus-manager';
+import { FocusManager, FocusDirection, FocusEventType } from './runtime-focus-manager';
 import { Scheduler, TaskPriority, EasingFunction } from './scheduler';
 import { EventBus, EventType } from './event-bus';
 import { StateStore, MutationType } from './state-store';
@@ -444,7 +444,7 @@ export class RuntimeCore {
      */
     private setupFocusIntegration(): void {
         // Listen to focus events
-        this.focusManager.addFocusEventListener('focus', (event) => {
+        this.focusManager.addFocusEventListener(FocusEventType.Focus, (event) => {
             this.stateStore.set(['focus', 'componentId'], event.target.id);
             this.eventBus.emit(EventType.ComponentFocused, {
                 component: event.target,
@@ -452,7 +452,7 @@ export class RuntimeCore {
             });
         });
 
-        this.focusManager.addFocusEventListener('blur', (event) => {
+        this.focusManager.addFocusEventListener(FocusEventType.Blur, (event) => {
             if (this.stateStore.getState(['focus', 'componentId']) === event.target.id) {
                 this.stateStore.set(['focus', 'componentId'], null);
             }

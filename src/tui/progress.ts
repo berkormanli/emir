@@ -24,6 +24,9 @@ export class Progress extends BaseComponent {
     private options: Required<ProgressOptions>;
     private _value: number;
     private _total: number;
+    private _failed = false;
+    private _destroyed = false;
+    private spinnerInterval?: ReturnType<typeof setInterval>;
 
     constructor(id: string, options: ProgressOptions = {}) {
         super(id);
@@ -43,6 +46,21 @@ export class Progress extends BaseComponent {
 
         this._value = this.options.value;
         this._total = this.options.total;
+        this.size = this.getDefaultSize();
+    }
+
+    /**
+     * Width of the bar in cells (the component width).
+     */
+    get width(): number {
+        return this.size.width;
+    }
+
+    /**
+     * Whether the progress bar has been destroyed.
+     */
+    get isDestroyed(): boolean {
+        return this._destroyed;
     }
 
     /**
@@ -108,7 +126,23 @@ export class Progress extends BaseComponent {
      * Reset progress
      */
     reset(): void {
+        this._failed = false;
         this.setValue(0);
+    }
+
+    /**
+     * Mark progress as failed
+     */
+    fail(): void {
+        this._failed = true;
+        this.markDirty();
+    }
+
+    /**
+     * Check if progress has failed
+     */
+    isFailed(): boolean {
+        return this._failed;
     }
 
     /**
@@ -125,7 +159,7 @@ export class Progress extends BaseComponent {
         return this._value > 0;
     }
 
-    protected override onRender(): string {
+    render(): string {
         const { title, showPercentage, showValue, barChar, emptyChar, bracketChars, color } = this.options;
         const percentage = this.percentage;
         const filledLength = Math.round((percentage / 100) * this.width);
@@ -136,7 +170,7 @@ export class Progress extends BaseComponent {
         const progressBar = `${bracketChars[0]}${filledBar}${emptyBar}${bracketChars[1]}`;
 
         // Apply color to progress bar
-        const coloredBar = this.ansi.color(progressBar, color);
+        const coloredBar = `\x1b[${color}m${progressBar}\x1b[0m`;
 
         let output = '';
 
@@ -164,14 +198,16 @@ export class Progress extends BaseComponent {
         }
 
         // Add status
-        if (this.isComplete()) {
+        if (this._failed) {
+            output += ' ✗';
+        } else if (this.isComplete()) {
             output += ' ✓';
         }
 
         return output;
     }
 
-    protected override getDefaultSize(): Size {
+    protected getDefaultSize(): Size {
         return {
             width: 40,
             height: this.options.height + (this.options.title ? 1 : 0)
@@ -254,7 +290,7 @@ export class Progress extends BaseComponent {
         }, 100);
 
         // Store interval for cleanup
-        (progress as any)._spinnerInterval = interval;
+        progress.spinnerInterval = interval;
 
         return progress;
     }
@@ -262,13 +298,16 @@ export class Progress extends BaseComponent {
     /**
      * Dispose of the progress bar
      */
-    override dispose(): void {
-        // Clear spinner interval if exists
-        const interval = (this as any)._spinnerInterval;
-        if (interval) {
-            clearInterval(interval);
-        }
+    dispose(): void {
+        this.destroy();
+    }
 
-        super.dispose();
+    protected override onDestroy(): void {
+        // Clear spinner interval if exists
+        if (this.spinnerInterval) {
+            clearInterval(this.spinnerInterval);
+            this.spinnerInterval = undefined;
+        }
+        this._destroyed = true;
     }
 }

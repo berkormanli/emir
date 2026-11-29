@@ -1,21 +1,8 @@
-import { Box, BoxOptions } from './box';
-import { Position, Size, InputEvent } from './types';
-
-type WindowControl = 'minimize' | 'maximize' | 'close';
-
-interface NormalizedMouseEvent {
-    x: number;
-    y: number;
-    action: 'press' | 'release' | 'drag';
-    button?: 'left' | 'right' | 'middle';
-}
-
-const isPositionLike = (value?: Position | Size): value is Position =>
-    !!value && typeof value.x === 'number' && typeof value.y === 'number';
-
-const isSizeLike = (value?: Position | Size): value is Size =>
-    !!value && typeof value.width === 'number' && typeof value.height === 'number' &&
-    (typeof (value as Position).x !== 'number' || typeof (value as Position).y !== 'number');
+import { Box, type BoxOptions } from './box';
+import { BaseComponent } from './base-component';
+import type { Position, Size, InputEvent, MouseEvent } from './types';
+import { AnsiUtils } from './ansi-utils';
+import { getMouseEvent } from './input-manager';
 
 /**
  * Window state
@@ -26,12 +13,15 @@ export type WindowState = 'normal' | 'minimized' | 'maximized' | 'closed';
  * Window options
  */
 export interface WindowOptions extends BoxOptions {
+    /** Title shown in the top border. Defaults to an empty string. */
     title?: string;
     closable?: boolean;
     minimizable?: boolean;
     maximizable?: boolean;
     resizable?: boolean;
+    /** Whether the window can be dragged by its title bar. */
     draggable?: boolean;
+    /** Alias for `draggable`. */
     movable?: boolean;
     modal?: boolean;
     alwaysOnTop?: boolean;
@@ -50,7 +40,135 @@ export interface WindowOptions extends BoxOptions {
 }
 
 /**
- * Window component - a movable, resizable container
+ * Rectangle used when maximizing a window.
+ */
+export interface WindowBounds {
+    x: number;
+    y: number;
+    width: number;
+    height: number;
+}
+
+/** Default window size when none is given. */
+const DEFAULT_WINDOW_SIZE: Size = { width: 40, height: 10 };
+
+/** Area a maximized window fills when no bounds are supplied. */
+const DEFAULT_MAXIMIZE_BOUNDS: WindowBounds = { x: 0, y: 0, width: 80, height: 24 };
+
+// ---------------------------------------------------------------------------
+// ANSI-aware line compositing
+// ---------------------------------------------------------------------------
+
+interface Cell {
+    ch: string;
+    style: string;
+}
+
+const RESET = '\x1b[0m';
+
+/**
+ * Split a line into terminal cells, remembering the active SGR style of each
+ * cell. Wide characters occupy two cells (the second is an empty placeholder).
+ */
+function parseCells(line: string): Cell[] {
+    const cells: Cell[] = [];
+    const pattern = new RegExp(AnsiUtils.ANSI_PATTERN.source, 'y');
+    let style = '';
+    let i = 0;
+
+    while (i < line.length) {
+        pattern.lastIndex = i;
+        const match = pattern.exec(line);
+        if (match) {
+            const seq = match[0];
+            if (seq.endsWith('m') && seq.startsWith('\x1b[')) {
+                style = seq === RESET || seq === '\x1b[m' ? '' : style + seq;
+            }
+            i += seq.length;
+            continue;
+        }
+
+        const codePoint = line.codePointAt(i)!;
+        const ch = String.fromCodePoint(codePoint);
+        i += ch.length;
+        const width = AnsiUtils.charWidth(codePoint);
+
+        if (width === 0) {
+            if (cells.length > 0) cells[cells.length - 1].ch += ch;
+            continue;
+        }
+        cells.push({ ch, style });
+        if (width === 2) cells.push({ ch: '', style });
+    }
+
+    return cells;
+}
+
+/**
+ * Join cells back into a string, emitting style changes only where needed.
+ */
+function cellsToString(cells: Cell[]): string {
+    let out = '';
+    let current = '';
+    for (const cell of cells) {
+        if (cell.style !== current) {
+            out += (current ? RESET : '') + cell.style;
+            current = cell.style;
+        }
+        out += cell.ch;
+    }
+    if (current) out += RESET;
+    return out;
+}
+
+/**
+ * Draw `overlay` lines on top of `base` lines at column `x`, row `y`.
+ * Both may contain ANSI styling; styles are preserved on both sides of the
+ * overlay. Base lines are extended with spaces when the overlay reaches past
+ * their end. Negative coordinates clip the overlay.
+ *
+ * @returns a new array of lines; `base` is not modified.
+ */
+export function overlayLines(base: string[], overlay: string[], x: number, y: number, maxWidth?: number): string[] {
+    const result = [...base];
+
+    overlay.forEach((overlayLine, row) => {
+        const targetRow = y + row;
+        if (targetRow < 0 || targetRow >= result.length) return;
+
+        const baseCells = parseCells(result[targetRow]);
+        const overCells = parseCells(overlayLine);
+
+        for (let col = 0; col < overCells.length; col++) {
+            const targetCol = x + col;
+            if (targetCol < 0) continue;
+            if (maxWidth !== undefined && targetCol >= maxWidth) break;
+            while (baseCells.length <= targetCol) baseCells.push({ ch: ' ', style: '' });
+            baseCells[targetCol] = overCells[col];
+        }
+
+        result[targetRow] = cellsToString(baseCells);
+    });
+
+    return result;
+}
+
+// ---------------------------------------------------------------------------
+// Window
+// ---------------------------------------------------------------------------
+
+interface WindowControl {
+    kind: 'minimize' | 'maximize' | 'close';
+    glyph: string;
+}
+
+/**
+ * Window component - a bordered, movable, resizable container with a title
+ * bar and minimize / maximize / close controls.
+ *
+ * Layout of the top border (for a 40-column window with all controls):
+ * `┌─ Title ───────────────────── _ □ × ┐`
+ * Controls sit two cells apart, ending two cells before the right corner.
  */
 export class Window extends Box {
     protected windowOptions: WindowOptions;
@@ -63,62 +181,48 @@ export class Window extends Box {
     protected originalSize: Size;
     protected savedPosition: Position | null;
     protected savedSize: Size | null;
+    private preferredSize: boolean;
 
+    /**
+     * @param id unique component id
+     * @param options window options
+     * @param size initial size (defaults to 40x10)
+     * @param position initial position (defaults to 0,0)
+     */
     constructor(
         id: string,
         options: WindowOptions = {},
-        positionOrSize?: Position | Size,
-        sizeOverride?: Size
+        size?: Size,
+        position?: Position
     ) {
-        const {
-            title = '',
-            movable,
-            draggable,
-            ...otherOptions
-        } = options;
-
-        let initialPosition: Position | undefined;
-        let initialSize: Size | undefined = sizeOverride;
-
-        if (isPositionLike(positionOrSize)) {
-            initialPosition = positionOrSize;
-        } else if (!initialSize && isSizeLike(positionOrSize)) {
-            initialSize = positionOrSize;
-        }
-
-        if (!initialSize) {
-            initialSize = { width: 40, height: 20 };
-        }
-
-        const resolvedDraggable = movable ?? draggable ?? true;
-
-        // Ensure window always has a border managed by Window itself
+        // The title lives in the top border, so the Box must not reserve a title row
         const boxOptions: BoxOptions = {
-            ...otherOptions,
+            ...options,
+            title: undefined,
             border: true,
-            borderStyle: otherOptions.borderStyle || 'single'
+            borderStyle: options.borderStyle || 'single'
         };
-        
-        super(id, boxOptions, initialPosition, initialSize);
-        
+
+        super(id, boxOptions, position ? { ...position } : { x: 0, y: 0 }, size ? { ...size } : { ...DEFAULT_WINDOW_SIZE });
+
+        const draggable = options.draggable ?? options.movable ?? true;
+
         this.windowOptions = {
-            title,
+            title: '',
             closable: true,
             minimizable: true,
             maximizable: true,
             resizable: true,
-            draggable: resolvedDraggable,
-            movable: resolvedDraggable,
             modal: false,
             alwaysOnTop: false,
-            minWidth: 10,
+            minWidth: 20,
             minHeight: 5,
-            ...otherOptions,
-            title,
-            draggable: resolvedDraggable,
-            movable: resolvedDraggable
+            ...options,
+            draggable,
+            movable: draggable
         };
-        
+
+        this.preferredSize = size !== undefined;
         this.windowState = 'normal';
         this.zIndex = 0;
         this.isDragging = false;
@@ -131,14 +235,14 @@ export class Window extends Box {
     }
 
     /**
-     * Get window title
+     * Get the window title.
      */
     getTitle(): string {
-        return this.windowOptions.title || '';
+        return this.windowOptions.title ?? '';
     }
 
     /**
-     * Set window title
+     * Change the window title.
      */
     setTitle(title: string): void {
         this.windowOptions.title = title;
@@ -146,30 +250,25 @@ export class Window extends Box {
     }
 
     /**
-     * Check if window is shown (visible)
+     * Whether a size was passed to the constructor. Window managers use their
+     * default size for windows without one.
      */
-    isShown(): boolean {
-        return this.visible && this.windowState !== 'closed' && this.windowState !== 'minimized';
+    hasPreferredSize(): boolean {
+        return this.preferredSize;
     }
 
     /**
-     * Get window state
+     * Get the window state.
      */
-    getWindowState(): WindowState {
+    getState(): WindowState {
         return this.windowState;
     }
 
     /**
-     * Get window state (alias for getWindowState)
+     * Change the window state by minimizing, maximizing, restoring or closing.
+     * The change is ignored when the window does not allow it.
      */
-    getState(): WindowState {
-        return this.getWindowState();
-    }
-
-    /**
-     * Set window state
-     */
-    setWindowState(state: WindowState): void {
+    setState(state: WindowState): void {
         switch (state) {
             case 'minimized':
                 this.minimize();
@@ -187,73 +286,78 @@ export class Window extends Box {
     }
 
     /**
-     * Close the window
+     * Alias of `getState()`.
+     */
+    getWindowState(): WindowState {
+        return this.getState();
+    }
+
+    /**
+     * Alias of `setState()`.
+     */
+    setWindowState(state: WindowState): void {
+        this.setState(state);
+    }
+
+    /**
+     * Close the window (only if it is closable).
      */
     close(): void {
-        if (this.windowOptions.closable) {
-            this.windowState = 'closed';
-            this.setVisible(false);
-            if (this.windowOptions.onClose) {
-                this.windowOptions.onClose();
-            }
-        }
+        if (!this.windowOptions.closable || this.windowState === 'closed') return;
+        this.stopInteraction();
+        this.windowState = 'closed';
+        this.setVisible(false);
+        this.blur();
+        this.windowOptions.onClose?.();
     }
 
     /**
-     * Minimize the window
+     * Minimize the window (only if it is minimizable). The current position and
+     * size are restored by `restore()`.
      */
     minimize(): void {
-        if (this.windowOptions.minimizable && this.windowState !== 'minimized') {
+        if (!this.windowOptions.minimizable || this.windowState === 'minimized' || this.windowState === 'closed') return;
+        this.stopInteraction();
+        if (this.windowState === 'normal') {
             this.savedPosition = { ...this.position };
             this.savedSize = { ...this.size };
-            this.windowState = 'minimized';
-            this.setVisible(false);
-            if (this.windowOptions.onMinimize) {
-                this.windowOptions.onMinimize();
-            }
         }
+        this.windowState = 'minimized';
+        this.setVisible(false);
+        this.windowOptions.onMinimize?.();
     }
 
     /**
-     * Maximize the window
+     * Maximize the window (only if it is maximizable) to fill `bounds`,
+     * defaulting to an 80x24 screen.
      */
-    maximize(): void {
-        if (this.windowOptions.maximizable && this.windowState !== 'maximized') {
+    maximize(bounds?: WindowBounds): void {
+        if (!this.windowOptions.maximizable || this.windowState === 'maximized' || this.windowState === 'closed') return;
+        this.stopInteraction();
+        if (this.windowState === 'normal') {
             this.savedPosition = { ...this.position };
             this.savedSize = { ...this.size };
-            this.windowState = 'maximized';
-            
-            // Set to full screen size (this would need to be provided by the terminal controller)
-            // For now, we'll use a large size
-            this.setPosition({ x: 0, y: 0 });
-            this.setSize({ width: 80, height: 24 }); // Default terminal size
-            this.setVisible(true);
-            
-            if (this.windowOptions.onMaximize) {
-                this.windowOptions.onMaximize();
-            }
         }
+        const area = bounds ?? DEFAULT_MAXIMIZE_BOUNDS;
+        this.windowState = 'maximized';
+        this.setVisible(true);
+        this.setPosition({ x: area.x, y: area.y });
+        this.setSize({ width: area.width, height: area.height });
+        this.windowOptions.onMaximize?.();
     }
 
     /**
-     * Restore the window
+     * Restore a minimized or maximized window to its previous position and size.
      */
     restore(): void {
-        if (this.windowState === 'minimized' || this.windowState === 'maximized') {
-            if (this.savedPosition) {
-                this.setPosition(this.savedPosition);
-            }
-            if (this.savedSize) {
-                this.setSize(this.savedSize);
-            }
-            this.savedPosition = null;
-            this.savedSize = null;
-            this.windowState = 'normal';
-            this.setVisible(true);
-            if (this.windowOptions.onRestore) {
-                this.windowOptions.onRestore();
-            }
-        }
+        if (this.windowState !== 'minimized' && this.windowState !== 'maximized') return;
+        if (this.savedPosition) this.setPosition({ ...this.savedPosition });
+        if (this.savedSize) this.setSize({ ...this.savedSize });
+        this.savedPosition = null;
+        this.savedSize = null;
+        this.windowState = 'normal';
+        this.setVisible(true);
+        this.windowOptions.onRestore?.();
     }
 
     /**
@@ -272,473 +376,21 @@ export class Window extends Box {
     }
 
     /**
-     * Start dragging
+     * Focus or blur the window.
      */
-    protected startDragging(mousePos: Position): void {
-        if (this.windowOptions.draggable && this.windowState === 'normal') {
-            this.isDragging = true;
-            this.dragStart = mousePos;
-            this.originalPosition = { ...this.position };
-        }
-    }
-
-    /**
-     * Stop dragging
-     */
-    protected stopDragging(): void {
-        if (this.isDragging) {
-            this.isDragging = false;
-            this.dragStart = null;
-            if (this.windowOptions.onMove) {
-                this.windowOptions.onMove(this.position);
-            }
-        }
-    }
-
-    /**
-     * Update drag position
-     */
-    protected updateDragPosition(mousePos: Position): void {
-        if (this.isDragging && this.dragStart) {
-            const deltaX = mousePos.x - this.dragStart.x;
-            const deltaY = mousePos.y - this.dragStart.y;
-            
-            this.setPosition({
-                x: this.originalPosition.x + deltaX,
-                y: this.originalPosition.y + deltaY
-            });
-        }
-    }
-
-    /**
-     * Start resizing
-     */
-    protected startResizing(mousePos: Position): void {
-        if (this.windowOptions.resizable && this.windowState === 'normal') {
-            this.isResizing = true;
-            this.dragStart = mousePos;
-            this.originalSize = { ...this.size };
-        }
-    }
-
-    /**
-     * Stop resizing
-     */
-    protected stopResizing(): void {
-        if (this.isResizing) {
-            this.isResizing = false;
-            this.dragStart = null;
-            if (this.windowOptions.onResize) {
-                this.windowOptions.onResize(this.size);
-            }
-        }
-    }
-
-    /**
-     * Update resize
-     */
-    protected updateResize(mousePos: Position): void {
-        if (this.isResizing && this.dragStart) {
-            const deltaX = mousePos.x - this.dragStart.x;
-            const deltaY = mousePos.y - this.dragStart.y;
-            
-            let newWidth = this.originalSize.width + deltaX;
-            let newHeight = this.originalSize.height + deltaY;
-            
-            // Apply min/max constraints
-            if (this.windowOptions.minWidth) {
-                newWidth = Math.max(newWidth, this.windowOptions.minWidth);
-            }
-            if (this.windowOptions.maxWidth) {
-                newWidth = Math.min(newWidth, this.windowOptions.maxWidth);
-            }
-            if (this.windowOptions.minHeight) {
-                newHeight = Math.max(newHeight, this.windowOptions.minHeight);
-            }
-            if (this.windowOptions.maxHeight) {
-                newHeight = Math.min(newHeight, this.windowOptions.maxHeight);
-            }
-            
-            this.setSize({ width: newWidth, height: newHeight });
-        }
-    }
-
-    /**
-     * Check if position is in title bar
-     */
-    protected isInTitleBar(x: number, y: number): boolean {
-        const relX = x - this.position.x;
-        const relY = y - this.position.y;
-        
-        return relX >= 0 && 
-               relX < this.size.width && 
-               relY === 0;
-    }
-
-    /**
-     * Check if position is in resize handle
-     */
-    protected isInResizeHandle(x: number, y: number): boolean {
-        const relX = x - this.position.x;
-        const relY = y - this.position.y;
-        
-        // Bottom-right corner resize handle
-        return relX >= this.size.width - 3 && 
-               relX < this.size.width &&
-               relY >= this.size.height - 2 && 
-               relY < this.size.height;
-    }
-
-    /**
-     * Check if position is close button
-     */
-    protected isInCloseButton(x: number, y: number): boolean {
-        if (!this.windowOptions.closable) return false;
-        const center = this.getControlCenter('close');
-        return center !== null && this.isInControlArea(center, x, y);
-    }
-
-    /**
-     * Check if position is minimize button
-     */
-    protected isInMinimizeButton(x: number, y: number): boolean {
-        if (!this.windowOptions.minimizable) return false;
-        const center = this.getControlCenter('minimize');
-        return center !== null && this.isInControlArea(center, x, y);
-    }
-
-    /**
-     * Check if position is maximize button
-     */
-    protected isInMaximizeButton(x: number, y: number): boolean {
-        if (!this.windowOptions.maximizable) return false;
-        const center = this.getControlCenter('maximize');
-        return center !== null && this.isInControlArea(center, x, y);
-    }
-
-    private getControlOrder(): WindowControl[] {
-        const order: WindowControl[] = [];
-        if (this.windowOptions.minimizable) {
-            order.push('minimize');
-        }
-        if (this.windowOptions.maximizable) {
-            order.push('maximize');
-        }
-        if (this.windowOptions.closable) {
-            order.push('close');
-        }
-        return order;
-    }
-
-    private getControlCenter(control: WindowControl): number | null {
-        const order = this.getControlOrder();
-        const index = order.indexOf(control);
-        if (index === -1) {
-            return null;
-        }
-        const controlsToRight = order.length - index - 1;
-        return this.size.width - (2 * (controlsToRight + 1) + 1);
-    }
-
-    private isInControlArea(center: number, x: number, y: number): boolean {
-        const relX = x - this.position.x;
-        const relY = y - this.position.y;
-        return relY === 0 && relX >= center - 1 && relX <= center + 1;
-    }
-
-    /**
-     * Handle input events
-     */
-    handleInput(input: InputEvent): boolean {
-        if (input.type === 'mouse') {
-            const mouse = this.normalizeMouseInput(input);
-            if (mouse && this.handleMouseInput(mouse)) {
-                return true;
-            }
-        } else if (input.type === 'key') {
-            if (this.handleKeyboardShortcuts(input)) {
-                return true;
-            }
-        }
-
-        // Pass input to children if not handled
-        return super.handleInput(input);
-    }
-
-    private handleMouseInput(mouse: NormalizedMouseEvent): boolean {
-        if (mouse.action === 'press' && mouse.button !== 'left') {
-            return false;
-        }
-
-        const isInteractiveState = this.windowState !== 'closed' && this.windowState !== 'minimized';
-
-        if (mouse.action === 'press' && mouse.button === 'left' && isInteractiveState) {
-            if (this.isInCloseButton(mouse.x, mouse.y)) {
-                this.close();
-                return true;
-            }
-            if (this.isInMinimizeButton(mouse.x, mouse.y)) {
-                this.minimize();
-                return true;
-            }
-            if (this.isInMaximizeButton(mouse.x, mouse.y)) {
-                if (this.windowState === 'maximized') {
-                    this.restore();
-                } else {
-                    this.maximize();
-                }
-                return true;
-            }
-            if (this.isInResizeHandle(mouse.x, mouse.y) && this.windowOptions.resizable && this.windowState === 'normal') {
-                this.startResizing({ x: mouse.x, y: mouse.y });
-                return true;
-            }
-            if (this.isInTitleBar(mouse.x, mouse.y) && this.windowOptions.draggable && this.windowState === 'normal') {
-                this.startDragging({ x: mouse.x, y: mouse.y });
-                return true;
-            }
-        }
-
-        if (mouse.action === 'release') {
-            let handled = false;
-            if (this.isDragging) {
-                this.stopDragging();
-                handled = true;
-            }
-            if (this.isResizing) {
-                this.stopResizing();
-                handled = true;
-            }
-            return handled;
-        }
-
-        if (mouse.action === 'drag') {
-            if (this.isDragging) {
-                this.updateDragPosition({ x: mouse.x, y: mouse.y });
-                return true;
-            }
-            if (this.isResizing) {
-                this.updateResize({ x: mouse.x, y: mouse.y });
-                return true;
-            }
-        }
-
-        return false;
-    }
-
-    private handleKeyboardShortcuts(input: InputEvent): boolean {
-        if (!input.alt || !input.key) {
-            return false;
-        }
-
-        const key = input.key.toLowerCase();
-        switch (key) {
-            case 'f4':
-                if (this.windowOptions.closable) {
-                    this.close();
-                    return true;
-                }
-                break;
-            case 'f9':
-                if (this.windowOptions.minimizable) {
-                    this.minimize();
-                    return true;
-                }
-                break;
-            case 'f10':
-                if (this.windowOptions.maximizable) {
-                    if (this.windowState === 'maximized') {
-                        this.restore();
-                    } else {
-                        this.maximize();
-                    }
-                    return true;
-                }
-                break;
-        }
-
-        return false;
-    }
-
-    private normalizeMouseInput(input: InputEvent): NormalizedMouseEvent | null {
-        if (input.type !== 'mouse') {
-            return null;
-        }
-
-        const raw: any = input;
-        const positionSource = raw.position || raw.mouse || {};
-        const x = typeof raw.x === 'number'
-            ? raw.x
-            : typeof positionSource.x === 'number'
-                ? positionSource.x
-                : undefined;
-        const y = typeof raw.y === 'number'
-            ? raw.y
-            : typeof positionSource.y === 'number'
-                ? positionSource.y
-                : undefined;
-
-        if (typeof x !== 'number' || typeof y !== 'number') {
-            return null;
-        }
-
-        const rawButton = raw.button ?? positionSource.button ?? raw.mouse?.button;
-        let button: 'left' | 'right' | 'middle' | undefined;
-        switch (rawButton) {
-            case 0:
-            case 'left':
-                button = 'left';
-                break;
-            case 1:
-            case 'middle':
-                button = 'middle';
-                break;
-            case 2:
-            case 'right':
-                button = 'right';
-                break;
-        }
-
-        const rawAction = raw.action ?? positionSource.action ?? raw.mouse?.action;
-        let action: 'press' | 'release' | 'drag';
-        if (rawAction === 'press' || rawAction === 'release') {
-            action = rawAction;
-        } else if (rawAction === 'move' || rawAction === 'drag') {
-            action = 'drag';
-        } else if (this.isDragging || this.isResizing) {
-            action = rawButton === undefined ? 'drag' : 'release';
+    setFocused(focused: boolean): void {
+        if (focused) {
+            this.focus();
         } else {
-            action = 'press';
-        }
-
-        return { x, y, button, action };
-    }
-
-    /**
-     * Render the window
-     */
-    render(): string {
-        if (this.windowState === 'closed' || this.windowState === 'minimized') {
-            return '';
-        }
-
-        const lines: string[] = [];
-        const borderChars = this.themeManager.getBorderChars();
-        
-        // Top border with title and controls
-        const controlsWidth = this.calculateControlsWidth();
-        const innerWidth = Math.max(0, this.size.width - 2);
-        let titleAreaWidth = Math.max(0, innerWidth - controlsWidth);
-        const controls = this.renderWindowControls();
-
-        let topLine = this.themeManager.applyBorderColor(borderChars.topLeft);
-        if (titleAreaWidth > 0) {
-            topLine += this.themeManager.applyBorderColor(borderChars.horizontal);
-            titleAreaWidth -= 1;
-        }
-
-        const rawTitle = this.windowOptions.title || 'Window';
-        let displayTitle = titleAreaWidth > 0 ? ` ${rawTitle} ` : '';
-        if (displayTitle.length > titleAreaWidth) {
-            displayTitle = titleAreaWidth > 3
-                ? displayTitle.substring(0, titleAreaWidth - 3) + '...'
-                : displayTitle.substring(0, titleAreaWidth);
-        }
-
-        if (displayTitle.length > 0) {
-            topLine += this.themeManager.applyTypography(displayTitle, 'heading');
-            titleAreaWidth -= displayTitle.length;
-        }
-
-        if (titleAreaWidth > 0) {
-            topLine += this.themeManager.applyBorderColor(borderChars.horizontal.repeat(titleAreaWidth));
-        }
-
-        topLine += controls;
-        topLine += this.themeManager.applyBorderColor(borderChars.topRight);
-        lines.push(topLine);
-        
-        // Render content using Box's render, but skip the top border
-        const baseRender = super.render();
-        const baseLines = baseRender.split('\n');
-        
-        // Skip the first line (top border) and use our custom one
-        for (let i = 1; i < baseLines.length; i++) {
-            lines.push(baseLines[i]);
-        }
-        
-        // Add resize handle indicator if resizable
-        if (this.windowOptions.resizable && this.windowState === 'normal') {
-            const lastLineIndex = lines.length - 1;
-            const lastLine = lines[lastLineIndex];
-            
-            // Add resize handle indicator at bottom-right
-            const handleIndicator = '◢'; // or '⋮⋮'
-            const lineWithoutLastChars = lastLine.substring(0, lastLine.length - 3);
-            lines[lastLineIndex] = lineWithoutLastChars + 
-                                  this.themeManager.applyColor(handleIndicator, 'border') +
-                                  this.themeManager.applyBorderColor(borderChars.bottomRight);
-        }
-        
-        return lines.join('\n');
-    }
-
-    /**
-     * Calculate controls width
-     */
-    private calculateControlsWidth(): number {
-        const count = this.getControlOrder().length;
-        if (count === 0) {
-            return 0;
-        }
-        // Layout: leading space, icons separated by single spaces, trailing space
-        return (count * 2) + 1;
-    }
-
-    /**
-     * Render window controls
-     */
-    private renderWindowControls(): string {
-        const controlOrder = this.getControlOrder();
-        if (controlOrder.length === 0) {
-            return '';
-        }
-
-        const borderSpace = this.themeManager.applyBorderColor(' ');
-        const icons = controlOrder.map(control => {
-            switch (control) {
-                case 'minimize':
-                    return this.themeManager.applyColor('_', 'textPrimary');
-                case 'maximize': {
-                    const icon = this.windowState === 'maximized' ? '◫' : '□';
-                    return this.themeManager.applyColor(icon, 'textPrimary');
-                }
-                case 'close':
-                    return this.themeManager.applyColor('×', 'error');
-            }
-        });
-        
-        return borderSpace + icons.join(borderSpace) + borderSpace;
-    }
-
-    /**
-     * Focus the window
-     */
-    focus(): void {
-        super.focus();
-        if (this.windowOptions.onFocus) {
-            this.windowOptions.onFocus();
+            this.blur();
         }
     }
 
     /**
-     * Blur the window
+     * Position at which `render()` output should be drawn on screen.
      */
-    blur(): void {
-        super.blur();
-        if (this.windowOptions.onBlur) {
-            this.windowOptions.onBlur();
-        }
+    getRenderPosition(): Position {
+        return { ...this.position };
     }
 
     /**
@@ -749,20 +401,361 @@ export class Window extends Box {
     }
 
     /**
-     * Set focused state
-     */
-    setFocused(focused: boolean): void {
-        if (focused && !this.state.focused) {
-            this.focus();
-        } else if (!focused && this.state.focused) {
-            this.blur();
-        }
-    }
-
-    /**
      * Check if window is always on top
      */
     isAlwaysOnTop(): boolean {
         return this.windowOptions.alwaysOnTop || false;
+    }
+
+    // -- Dragging and resizing ---------------------------------------------
+
+    private stopInteraction(): void {
+        this.isDragging = false;
+        this.isResizing = false;
+        this.dragStart = null;
+    }
+
+    protected startDragging(mousePos: Position): void {
+        if (this.windowOptions.draggable && this.windowState === 'normal') {
+            this.isDragging = true;
+            this.dragStart = mousePos;
+            this.originalPosition = { ...this.position };
+        }
+    }
+
+    protected stopDragging(): void {
+        if (this.isDragging) {
+            this.isDragging = false;
+            this.dragStart = null;
+            this.windowOptions.onMove?.(this.getPosition());
+        }
+    }
+
+    protected updateDragPosition(mousePos: Position): void {
+        if (this.isDragging && this.dragStart) {
+            this.setPosition({
+                x: this.originalPosition.x + (mousePos.x - this.dragStart.x),
+                y: this.originalPosition.y + (mousePos.y - this.dragStart.y)
+            });
+        }
+    }
+
+    protected startResizing(mousePos: Position): void {
+        if (this.windowOptions.resizable && this.windowState === 'normal') {
+            this.isResizing = true;
+            this.dragStart = mousePos;
+            this.originalSize = { ...this.size };
+        }
+    }
+
+    protected stopResizing(): void {
+        if (this.isResizing) {
+            this.isResizing = false;
+            this.dragStart = null;
+            this.windowOptions.onResize?.(this.getSize());
+        }
+    }
+
+    protected updateResize(mousePos: Position): void {
+        if (!this.isResizing || !this.dragStart) return;
+
+        let width = this.originalSize.width + (mousePos.x - this.dragStart.x);
+        let height = this.originalSize.height + (mousePos.y - this.dragStart.y);
+
+        const { minWidth, maxWidth, minHeight, maxHeight } = this.windowOptions;
+        if (minWidth) width = Math.max(width, minWidth);
+        if (maxWidth) width = Math.min(width, maxWidth);
+        if (minHeight) height = Math.max(height, minHeight);
+        if (maxHeight) height = Math.min(height, maxHeight);
+
+        this.setSize({ width: Math.max(2, width), height: Math.max(2, height) });
+    }
+
+    // -- Hit testing ---------------------------------------------------------
+
+    /**
+     * Enabled title-bar controls, left to right.
+     */
+    protected getControls(): WindowControl[] {
+        const controls: WindowControl[] = [];
+        if (this.windowOptions.minimizable) controls.push({ kind: 'minimize', glyph: '_' });
+        if (this.windowOptions.maximizable) {
+            controls.push({ kind: 'maximize', glyph: this.windowState === 'maximized' ? '◫' : '□' });
+        }
+        if (this.windowOptions.closable) controls.push({ kind: 'close', glyph: '×' });
+        return controls;
+    }
+
+    /**
+     * Column (relative to the window) of the first control.
+     */
+    private controlsStart(count: number): number {
+        return this.size.width - 1 - 2 * count;
+    }
+
+    /**
+     * Which control, if any, is at the given absolute position.
+     */
+    protected controlAt(x: number, y: number): WindowControl['kind'] | null {
+        const relX = x - this.position.x;
+        const relY = y - this.position.y;
+        if (relY !== 0) return null;
+
+        const controls = this.getControls();
+        const start = this.controlsStart(controls.length);
+        if (start < 2) return null;
+
+        for (let i = 0; i < controls.length; i++) {
+            const col = start + 2 * i;
+            if (relX === col || relX === col + 1) return controls[i].kind;
+        }
+        return null;
+    }
+
+    protected isInTitleBar(x: number, y: number): boolean {
+        const relX = x - this.position.x;
+        const relY = y - this.position.y;
+        return relY === 0 && relX >= 0 && relX < this.size.width;
+    }
+
+    protected isInResizeHandle(x: number, y: number): boolean {
+        const relX = x - this.position.x;
+        const relY = y - this.position.y;
+        return relY === this.size.height - 1 && relX >= this.size.width - 2 && relX < this.size.width;
+    }
+
+    protected isInCloseButton(x: number, y: number): boolean {
+        return this.controlAt(x, y) === 'close';
+    }
+
+    protected isInMinimizeButton(x: number, y: number): boolean {
+        return this.controlAt(x, y) === 'minimize';
+    }
+
+    protected isInMaximizeButton(x: number, y: number): boolean {
+        return this.controlAt(x, y) === 'maximize';
+    }
+
+    // -- Input ---------------------------------------------------------------
+
+    /**
+     * Handle mouse events: window controls, title-bar dragging and
+     * bottom-right resizing. Returns `true` for any event inside the window.
+     */
+    protected handleMouse(mouse: MouseEvent, input: InputEvent): boolean {
+        const { x, y } = mouse;
+
+        // An ongoing drag/resize receives all motion until the button goes up
+        if (this.isDragging || this.isResizing) {
+            if (mouse.action === 'move' || mouse.action === 'drag') {
+                if (this.isDragging) this.updateDragPosition({ x, y });
+                else this.updateResize({ x, y });
+                return true;
+            }
+            if (mouse.action === 'press' || mouse.action === 'release') {
+                if (this.isDragging) {
+                    this.updateDragPosition({ x, y });
+                    this.stopDragging();
+                } else {
+                    this.updateResize({ x, y });
+                    this.stopResizing();
+                }
+                return true;
+            }
+        }
+
+        if (!this.containsPoint(x, y)) return false;
+
+        if (mouse.action === 'press' && mouse.button === 'left') {
+            const control = this.controlAt(x, y);
+            if (control === 'close') {
+                this.close();
+                return true;
+            }
+            if (control === 'minimize') {
+                this.minimize();
+                return true;
+            }
+            if (control === 'maximize') {
+                if (this.windowState === 'maximized') this.restore();
+                else this.maximize();
+                return true;
+            }
+            if (this.windowOptions.resizable && this.windowState === 'normal' && this.isInResizeHandle(x, y)) {
+                this.startResizing({ x, y });
+                return true;
+            }
+            if (this.isInTitleBar(x, y)) {
+                this.startDragging({ x, y });
+                return true;
+            }
+        }
+
+        // Inside the window: let children react, but consume the event either way
+        super.handleInput(input);
+        return true;
+    }
+
+    /**
+     * Handle input events. Keyboard shortcuts: Alt+F4 closes, Alt+F9
+     * minimizes, Alt+F10 toggles maximize. Other keys go to the focused child.
+     */
+    handleInput(input: InputEvent): boolean {
+        if (this.windowState === 'closed' || this.windowState === 'minimized') {
+            return false;
+        }
+
+        const mouse = getMouseEvent(input);
+        if (mouse) {
+            return this.handleMouse(mouse, input);
+        }
+
+        if (input.type === 'key' && input.alt) {
+            switch (input.key) {
+                case 'f4':
+                    if (this.windowOptions.closable) {
+                        this.close();
+                        return true;
+                    }
+                    break;
+                case 'f9':
+                    if (this.windowOptions.minimizable) {
+                        this.minimize();
+                        return true;
+                    }
+                    break;
+                case 'f10':
+                    if (this.windowOptions.maximizable) {
+                        if (this.windowState === 'maximized') this.restore();
+                        else this.maximize();
+                        return true;
+                    }
+                    break;
+            }
+        }
+
+        return super.handleInput(input);
+    }
+
+    // -- Rendering -----------------------------------------------------------
+
+    /**
+     * Render the content area. Subclasses override this to draw their own
+     * content; the default composites visible children at their positions.
+     *
+     * @param width inner width (window width minus borders)
+     * @param height inner height (window height minus borders)
+     */
+    protected renderContent(width: number, height: number): string[] {
+        let canvas: string[] = Array.from({ length: height }, () => ' '.repeat(width));
+
+        for (const child of this.children) {
+            if (typeof child.isVisible === 'function' && !child.isVisible()) continue;
+            const content = child.render();
+            if (!content) continue;
+            const pos = child.getPosition();
+            // Child positions include the border offset; convert to content coordinates
+            const cx = Math.max(0, pos.x - 1) - this.scrollOffset.x;
+            const cy = Math.max(0, pos.y - 1) - this.scrollOffset.y;
+            canvas = overlayLines(canvas, content.split('\n'), cx, cy, width);
+        }
+
+        return canvas;
+    }
+
+    /**
+     * Render the window: bordered frame, title, controls and content.
+     */
+    render(): string {
+        if (this.windowState === 'closed' || this.windowState === 'minimized' || !this.visible) {
+            return '';
+        }
+
+        const width = this.size.width;
+        const height = this.size.height;
+        if (width < 2 || height < 2) return '';
+
+        const b = this.themeManager.getBorderChars();
+        const border = (s: string) => (s ? this.themeManager.applyBorderColor(s) : '');
+        const lines: string[] = [];
+
+        // Top border: corner, title, filler, controls, corner
+        const controls = this.getControls();
+        const start = controls.length > 0 ? this.controlsStart(controls.length) : width - 1;
+        const showControls = controls.length > 0 && start >= 2;
+        const titleArea = (showControls ? start - 1 : width - 1) - 1; // cells between left corner and controls
+        let top = border(b.topLeft);
+        let used = 0;
+
+        const title = this.getTitle();
+        if (title && titleArea >= 4) {
+            const titleText = AnsiUtils.truncate(` ${title} `, titleArea - 1, '… ');
+            top += border(b.horizontal);
+            top += this.themeManager.applyTypography(titleText, 'heading');
+            used = 1 + AnsiUtils.visibleLength(titleText);
+        }
+        top += border(b.horizontal.repeat(Math.max(0, titleArea - used)));
+
+        if (showControls) {
+            top += ' ';
+            for (const control of controls) {
+                const color = control.kind === 'close' ? 'error' : 'textPrimary';
+                top += this.themeManager.applyColor(control.glyph, color) + ' ';
+            }
+        }
+        top += border(b.topRight);
+        lines.push(top);
+
+        // Content rows
+        const innerWidth = width - 2;
+        const innerHeight = height - 2;
+        const content = this.renderContent(innerWidth, innerHeight);
+        const bg = this.options.backgroundColor;
+        for (let row = 0; row < innerHeight; row++) {
+            let line = AnsiUtils.fit(content[row] ?? '', innerWidth);
+            if (bg !== undefined) {
+                line = AnsiUtils.setBackgroundColor(bg) + line + AnsiUtils.reset();
+            }
+            lines.push(border(b.vertical) + line + border(b.vertical));
+        }
+
+        // Bottom border with optional resize handle
+        const showHandle = this.windowOptions.resizable && this.windowState === 'normal' && innerWidth >= 1;
+        let bottom = border(b.bottomLeft);
+        bottom += border(b.horizontal.repeat(Math.max(0, innerWidth - (showHandle ? 1 : 0))));
+        if (showHandle) bottom += this.themeManager.applyColor('◢', 'border');
+        bottom += border(b.bottomRight);
+        lines.push(bottom);
+
+        this.markClean();
+        return lines.join('\n');
+    }
+
+    // -- Focus ---------------------------------------------------------------
+
+    /**
+     * Focus the window and its first child.
+     */
+    focus(): void {
+        const wasFocused = this.state.focused;
+        BaseComponent.prototype.focus.call(this);
+        const first: any = this.children[0];
+        if (first && typeof first.focus === 'function' &&
+            (typeof first.isFocused !== 'function' || !first.isFocused())) {
+            first.focus();
+        }
+        if (!wasFocused) this.windowOptions.onFocus?.();
+    }
+
+    /**
+     * Blur the window and its children.
+     */
+    blur(): void {
+        const wasFocused = this.state.focused;
+        BaseComponent.prototype.blur.call(this);
+        for (const child of this.children as any[]) {
+            if (typeof child.blur === 'function') child.blur();
+        }
+        if (wasFocused) this.windowOptions.onBlur?.();
     }
 }

@@ -6,7 +6,7 @@ export interface ValidationRule {
 }
 
 export interface FieldSchema {
-    type: 'text' | 'number' | 'email' | 'password' | 'date' | 'select' | 'checkbox' | 'radio' | 'textarea';
+    type: 'text' | 'number' | 'email' | 'password' | 'date' | 'select' | 'checkbox' | 'radio' | 'textarea' | 'color' | 'rich';
     label: string;
     name: string;
     placeholder?: string;

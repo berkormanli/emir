@@ -1,4 +1,4 @@
-import { Component, Position, Size, ComponentState, InputEvent, ValidationState } from './types';
+import type { Component, Position, Size, ComponentState, InputEvent, ValidationState } from './types';
 
 /**
  * Abstract base class for all TUI components
@@ -9,6 +9,8 @@ export abstract class BaseComponent implements Component {
     public position: Position;
     public size: Size;
     public visible: boolean;
+    /** Set to false for components that should never receive focus (e.g. labels). */
+    public focusable?: boolean;
     public state: ComponentState;
 
     constructor(

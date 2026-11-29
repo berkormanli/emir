@@ -1,49 +1,68 @@
-import { TUICommand } from './hybrid-cli';
-import { TerminalController } from '../tui/terminal-controller';
-import { TUI } from '../tui/tui';
-import { Menu, MenuItem } from '../tui/menu';
-import { Form, FormField, TextInput, NumberInput, FormData } from '../tui/form';
-import { Table, TableColumn } from '../tui/table';
+import { TUICommand, type HybridContext } from './hybrid-cli';
+import type { TerminalController } from '../tui/terminal-controller';
+import type { TUI } from '../tui/tui';
+import { Menu, type MenuItem } from '../tui/menu';
+import { Form, TextInput, NumberInput, SelectField, CheckboxField, type FormField, type FormData, type SelectOption } from '../tui/form';
+import { Table, type TableColumn } from '../tui/table';
 import { ProgressBar } from '../tui/progress-bar';
-import { Dialog, DialogResult } from '../tui/dialog';
+import { Dialog, type DialogResult } from '../tui/dialog';
 import { Box } from '../tui/box';
 import { Flex } from '../tui/flex';
 
 /**
- * Menu-based TUI command
+ * Run a TUI until it stops, making sure it is stopped if setup fails.
+ */
+async function runTUI(tui: TUI): Promise<void> {
+    try {
+        await tui.run();
+    } finally {
+        tui.stop();
+    }
+}
+
+/**
+ * Menu-based TUI command. Supports nested menus through `subItems`.
  */
 export class MenuCommand extends TUICommand {
     private items: MenuItem[];
-    private onSelect: (item: MenuItem) => void | Promise<void>;
+    private onSelect: (item: MenuItem, context?: HybridContext) => void | Promise<void>;
+    private menuTitle?: string;
 
     constructor(
-        name: string, 
+        name: string,
         description: string,
         items: MenuItem[],
-        onSelect: (item: MenuItem) => void | Promise<void>
+        onSelect: (item: MenuItem, context?: HybridContext) => void | Promise<void>,
+        menuTitle?: string
     ) {
         super(name, description);
         this.items = items;
         this.onSelect = onSelect;
+        this.menuTitle = menuTitle;
     }
 
-    async execute(args: string[], terminal: TerminalController): Promise<void> {
-        const tui = new TUI(this.name, '1.0.0', this.description);
-        
-        const menu = new Menu('command-menu', {
-            title: this.description,
+    async execute(args: string[], terminal: TerminalController, context?: HybridContext): Promise<void> {
+        const tui = this.createTUI(context);
+        let selected: MenuItem | null = null;
+
+        const menu = new Menu('command-menu', this.items, {
+            title: this.menuTitle || this.description,
             showBorder: true
         });
 
-        this.items.forEach(item => menu.addItem(item));
-        
-        menu.setOnSelect(async (item) => {
-            await this.onSelect(item);
+        menu.setOnSelect((item) => {
+            selected = item;
             tui.stop();
         });
+        menu.setOnCancel(() => tui.stop());
 
         tui.setRootComponent(menu);
-        await tui.start();
+        await runTUI(tui);
+
+        // Run the callback after the TUI is gone so it can print normally
+        if (selected) {
+            await this.onSelect(selected, context);
+        }
     }
 }
 
@@ -52,14 +71,14 @@ export class MenuCommand extends TUICommand {
  */
 export class FormCommand extends TUICommand {
     private fields: FormField[];
-    private onSubmit: (data: FormData) => void | Promise<void>;
+    private onSubmit: (data: FormData, context?: HybridContext) => void | Promise<void>;
     private formTitle?: string;
 
     constructor(
         name: string,
         description: string,
         fields: FormField[],
-        onSubmit: (data: FormData) => void | Promise<void>,
+        onSubmit: (data: FormData, context?: HybridContext) => void | Promise<void>,
         formTitle?: string
     ) {
         super(name, description);
@@ -68,29 +87,29 @@ export class FormCommand extends TUICommand {
         this.formTitle = formTitle;
     }
 
-    async execute(args: string[], terminal: TerminalController): Promise<void> {
-        const tui = new TUI(this.name, '1.0.0', this.description);
-        
-        const form = new Form('command-form', {
+    async execute(args: string[], terminal: TerminalController, context?: HybridContext): Promise<void> {
+        const tui = this.createTUI(context, { exitOnEscape: false });
+        let submitted: FormData | null = null;
+
+        const form = new Form('command-form', this.fields, {
             title: this.formTitle || this.description,
             showBorder: true,
             submitText: 'Submit',
             cancelText: 'Cancel'
         });
 
-        this.fields.forEach(field => form.addField(field));
-        
-        form.setOnSubmit(async (data) => {
-            await this.onSubmit(data);
+        form.setOnSubmit((data) => {
+            submitted = data;
             tui.stop();
         });
-
-        form.setOnCancel(() => {
-            tui.stop();
-        });
+        form.setOnCancel(() => tui.stop());
 
         tui.setRootComponent(form);
-        await tui.start();
+        await runTUI(tui);
+
+        if (submitted) {
+            await this.onSubmit(submitted, context);
+        }
     }
 
     /**
@@ -126,16 +145,42 @@ export class FormCommand extends TUICommand {
             max
         });
     }
+
+    /**
+     * Helper to create a select field
+     */
+    static createSelectField(
+        name: string,
+        label: string,
+        options: Array<SelectOption | string>,
+        defaultValue?: any,
+        required: boolean = false
+    ): SelectField {
+        return new SelectField(name, label, options, defaultValue, { required });
+    }
+
+    /**
+     * Helper to create a checkbox field
+     */
+    static createCheckboxField(
+        name: string,
+        label: string,
+        defaultValue: boolean = false,
+        required: boolean = false
+    ): CheckboxField {
+        return new CheckboxField(name, label, defaultValue, { required });
+    }
 }
 
 /**
- * Table-based TUI command for displaying data
+ * Table-based TUI command for displaying data. Press Enter to pick a row
+ * (when `onSelect` is given), `q` or Escape to close.
  */
 export class TableCommand extends TUICommand {
     private columns: TableColumn[];
     private data: any[];
     private tableTitle?: string;
-    private onSelect?: (row: any) => void | Promise<void>;
+    private onSelect?: (row: any, context?: HybridContext) => void | Promise<void>;
 
     constructor(
         name: string,
@@ -144,7 +189,7 @@ export class TableCommand extends TUICommand {
         data: any[],
         options?: {
             title?: string;
-            onSelect?: (row: any) => void | Promise<void>;
+            onSelect?: (row: any, context?: HybridContext) => void | Promise<void>;
         }
     ) {
         super(name, description);
@@ -154,13 +199,17 @@ export class TableCommand extends TUICommand {
         this.onSelect = options?.onSelect;
     }
 
-    async execute(args: string[], terminal: TerminalController): Promise<void> {
-        const tui = new TUI(this.name, '1.0.0', this.description);
-        
+    async execute(args: string[], terminal: TerminalController, context?: HybridContext): Promise<void> {
+        const tui = this.createTUI(context);
+        let selectedRow: any = undefined;
+
         const container = new Box('table-container', {
             border: true,
             borderStyle: 'single',
-            title: this.tableTitle || this.description
+            title: this.tableTitle || this.description,
+            padding: [0, 1],
+            horizontalAlign: 'stretch',
+            verticalAlign: 'stretch'
         });
 
         const table = new Table('command-table', this.columns, this.data, {
@@ -170,39 +219,41 @@ export class TableCommand extends TUICommand {
         });
 
         if (this.onSelect) {
-            table.setOnSelect(async (row) => {
-                await this.onSelect!(row);
+            table.setOnSelect((row) => {
+                selectedRow = row;
                 tui.stop();
             });
         }
 
         container.addChild(table);
         tui.setRootComponent(container);
-        
-        // Add keyboard shortcut to exit
+        table.focus();
+
+        // Keyboard shortcuts to exit
         tui.onKey('q', () => {
             tui.stop();
         });
 
-        tui.onKey('escape', () => {
-            tui.stop();
-        });
+        await runTUI(tui);
 
-        await tui.start();
+        if (selectedRow !== undefined && this.onSelect) {
+            await this.onSelect(selectedRow, context);
+        }
     }
 }
 
 /**
- * Progress command for long-running operations
+ * Progress command for long-running operations. The task receives a
+ * `progress(value, label?)` callback with values from 0 to 100.
  */
 export class ProgressCommand extends TUICommand {
-    private task: (progress: (value: number, label?: string) => void) => Promise<void>;
+    private task: (progress: (value: number, label?: string) => void, context?: HybridContext) => Promise<void>;
     private progressTitle?: string;
 
     constructor(
         name: string,
         description: string,
-        task: (progress: (value: number, label?: string) => void) => Promise<void>,
+        task: (progress: (value: number, label?: string) => void, context?: HybridContext) => Promise<void>,
         progressTitle?: string
     ) {
         super(name, description);
@@ -210,20 +261,19 @@ export class ProgressCommand extends TUICommand {
         this.progressTitle = progressTitle;
     }
 
-    async execute(args: string[], terminal: TerminalController): Promise<void> {
-        const tui = new TUI(this.name, '1.0.0', this.description);
-        
+    async execute(args: string[], terminal: TerminalController, context?: HybridContext): Promise<void> {
+        const tui = this.createTUI(context, { exitOnEscape: false, refreshInterval: 80 });
+
         const container = new Flex('progress-container', {
             direction: 'column',
             justifyContent: 'center',
             alignItems: 'center',
-            padding: 2
+            gap: 1
         });
 
-        const titleBox = new Box('title', {
-            border: false
-        });
-        titleBox.setContent(this.progressTitle || this.description);
+        const titleText = this.progressTitle || this.description;
+        const titleBox = new Box('title', { border: false }, undefined, { width: Math.min(60, titleText.length), height: 1 });
+        titleBox.setContent(titleText);
 
         const progressBar = new ProgressBar('command-progress', {
             width: 60,
@@ -235,39 +285,38 @@ export class ProgressCommand extends TUICommand {
         container.addFlexItem({ component: progressBar });
 
         tui.setRootComponent(container);
-        
-        // Start the TUI
-        const startPromise = tui.start();
 
-        // Run the task
+        await tui.start();
+
         try {
             await this.task((value, label) => {
                 progressBar.setProgress(value);
                 if (label) {
                     progressBar.setLabel(label);
                 }
-            });
-            
-            // Show completion
+                tui.requestRender();
+            }, context);
+
             progressBar.setProgress(100);
             progressBar.setLabel('Complete!');
-            
-            // Wait a moment before closing
-            await new Promise(resolve => setTimeout(resolve, 1000));
+            tui.render();
+
+            // Leave the result visible for a moment
+            await new Promise(resolve => setTimeout(resolve, 600));
         } finally {
             tui.stop();
-            await startPromise;
         }
     }
 }
 
 /**
- * Wizard command for multi-step processes
+ * Wizard command for multi-step processes. Each step is a form or a menu;
+ * Cancel/Escape on a form goes back one step (or exits on the first step).
  */
 export class WizardCommand extends TUICommand {
     private steps: WizardStep[];
     private wizardTitle?: string;
-    private onComplete?: (data: any) => void | Promise<void>;
+    private onComplete?: (data: any, context?: HybridContext) => void | Promise<void>;
 
     constructor(
         name: string,
@@ -275,7 +324,7 @@ export class WizardCommand extends TUICommand {
         steps: WizardStep[],
         options?: {
             title?: string;
-            onComplete?: (data: any) => void | Promise<void>;
+            onComplete?: (data: any, context?: HybridContext) => void | Promise<void>;
         }
     ) {
         super(name, description);
@@ -284,93 +333,68 @@ export class WizardCommand extends TUICommand {
         this.onComplete = options?.onComplete;
     }
 
-    async execute(args: string[], terminal: TerminalController): Promise<void> {
-        const tui = new TUI(this.name, '1.0.0', this.description);
+    async execute(args: string[], terminal: TerminalController, context?: HybridContext): Promise<void> {
+        const tui = this.createTUI(context, { exitOnEscape: false });
         const wizardData: any = {};
-        let currentStep = 0;
+        let completed = false;
 
-        const showStep = async (stepIndex: number): Promise<boolean> => {
-            if (stepIndex < 0 || stepIndex >= this.steps.length) {
-                return false;
-            }
-
+        const showStep = (stepIndex: number): void => {
             const step = this.steps[stepIndex];
             const isLastStep = stepIndex === this.steps.length - 1;
+            const heading = `${this.wizardTitle || this.description} — Step ${stepIndex + 1} of ${this.steps.length}: ${step.title}`;
 
-            const container = new Flex('wizard-container', {
-                direction: 'column',
-                padding: 1
-            });
+            const next = () => {
+                if (isLastStep) {
+                    completed = true;
+                    tui.stop();
+                } else {
+                    showStep(stepIndex + 1);
+                }
+            };
+            const back = () => {
+                if (stepIndex > 0) showStep(stepIndex - 1);
+                else tui.stop();
+            };
 
-            // Title
-            const titleBox = new Box('wizard-title', {
-                border: false
-            });
-            titleBox.setContent(`${this.wizardTitle || this.description}\nStep ${stepIndex + 1} of ${this.steps.length}: ${step.title}`);
-            container.addFlexItem({ component: titleBox });
-
-            // Step content
             if (step.type === 'form') {
-                const form = new Form(`step-${stepIndex}`, {
+                const form = new Form(`step-${stepIndex}`, step.fields ?? [], {
+                    title: heading,
                     showBorder: true,
                     submitText: isLastStep ? 'Finish' : 'Next',
                     cancelText: stepIndex > 0 ? 'Back' : 'Cancel'
                 });
-
-                step.fields?.forEach(field => form.addField(field));
-
-                form.setOnSubmit(async (data) => {
+                form.setData(wizardData);
+                form.setOnSubmit((data) => {
                     Object.assign(wizardData, data);
-                    if (isLastStep) {
-                        if (this.onComplete) {
-                            await this.onComplete(wizardData);
-                        }
-                        tui.stop();
-                    } else {
-                        currentStep++;
-                        await showStep(currentStep);
-                    }
+                    next();
                 });
-
-                form.setOnCancel(() => {
-                    if (stepIndex > 0) {
-                        currentStep--;
-                        showStep(currentStep);
-                    } else {
-                        tui.stop();
-                    }
-                });
-
-                container.addFlexItem({ component: form, flexGrow: 1 });
+                form.setOnCancel(back);
+                tui.setRootComponent(form);
             } else if (step.type === 'menu') {
-                const menu = new Menu(`step-${stepIndex}`, {
+                const menu = new Menu(`step-${stepIndex}`, step.items ?? [], {
+                    title: heading,
                     showBorder: true
                 });
-
-                step.items?.forEach(item => menu.addItem(item));
-
-                menu.setOnSelect(async (item) => {
-                    wizardData[step.dataKey || `step${stepIndex}`] = item.value;
-                    if (isLastStep) {
-                        if (this.onComplete) {
-                            await this.onComplete(wizardData);
-                        }
-                        tui.stop();
-                    } else {
-                        currentStep++;
-                        await showStep(currentStep);
-                    }
+                menu.setOnSelect((item) => {
+                    wizardData[step.dataKey || `step${stepIndex}`] = item.value ?? item.id;
+                    next();
                 });
-
-                container.addFlexItem({ component: menu, flexGrow: 1 });
+                menu.setOnCancel(back);
+                tui.setRootComponent(menu);
+            } else if (step.component) {
+                // Custom step: the component calls `step.onDone` via the
+                // provided callbacks
+                step.onShow?.({ next, back, data: wizardData });
+                tui.setRootComponent(step.component);
             }
-
-            tui.setRootComponent(container);
-            return true;
         };
 
-        await showStep(0);
-        await tui.start();
+        showStep(0);
+        await runTUI(tui);
+
+        if (completed && this.onComplete) {
+            await this.onComplete(wizardData, context);
+        }
     }
 }
 
@@ -383,6 +407,8 @@ export interface WizardStep {
     fields?: FormField[];  // For form type
     items?: MenuItem[];    // For menu type
     component?: any;       // For custom type
+    /** For custom steps: receives callbacks to continue or go back. */
+    onShow?: (controls: { next: () => void; back: () => void; data: any }) => void;
     dataKey?: string;      // Key to store step data in wizard result
 }
 
@@ -391,18 +417,18 @@ export interface WizardStep {
  */
 export class ConfirmCommand extends TUICommand {
     private message: string;
-    private onConfirm: () => void | Promise<void>;
-    private onCancel?: () => void | Promise<void>;
+    private onConfirm: (context?: HybridContext) => void | Promise<void>;
+    private onCancel?: (context?: HybridContext) => void | Promise<void>;
     private title?: string;
 
     constructor(
         name: string,
         description: string,
         message: string,
-        onConfirm: () => void | Promise<void>,
+        onConfirm: (context?: HybridContext) => void | Promise<void>,
         options?: {
             title?: string;
-            onCancel?: () => void | Promise<void>;
+            onCancel?: (context?: HybridContext) => void | Promise<void>;
         }
     ) {
         super(name, description);
@@ -412,43 +438,49 @@ export class ConfirmCommand extends TUICommand {
         this.onCancel = options?.onCancel;
     }
 
-    async execute(args: string[], terminal: TerminalController): Promise<void> {
-        const tui = new TUI(this.name, '1.0.0', this.description);
-        
+    async execute(args: string[], terminal: TerminalController, context?: HybridContext): Promise<void> {
+        const tui = this.createTUI(context, { exitOnEscape: false });
+        let result: DialogResult = { buttonId: 'no', cancelled: true };
+
         const dialog = new Dialog('confirm-dialog', {
             type: 'confirm',
             title: this.title || 'Confirm',
             message: this.message,
-            buttons: 'yes-no'
+            buttons: 'yes-no',
+            overlay: false
         });
 
-        dialog.setOnResult(async (result: DialogResult) => {
-            if (result.buttonId === 'yes') {
-                await this.onConfirm();
-            } else if (this.onCancel) {
-                await this.onCancel();
-            }
+        dialog.setOnResult((r: DialogResult) => {
+            result = r;
             tui.stop();
         });
 
         tui.setRootComponent(dialog);
-        await tui.start();
+        dialog.show();
+        await runTUI(tui);
+
+        if (result.buttonId === 'yes') {
+            await this.onConfirm(context);
+        } else if (this.onCancel) {
+            await this.onCancel(context);
+        }
     }
 }
 
 /**
- * File selector command (simulated with menu for now)
+ * File selector command. Directories open in place; picking a file calls
+ * `onSelect` with its full path.
  */
 export class FileSelectorCommand extends TUICommand {
     private directory: string;
     private filter?: RegExp;
-    private onSelect: (path: string) => void | Promise<void>;
+    private onSelect: (path: string, context?: HybridContext) => void | Promise<void>;
 
     constructor(
         name: string,
         description: string,
         directory: string,
-        onSelect: (path: string) => void | Promise<void>,
+        onSelect: (path: string, context?: HybridContext) => void | Promise<void>,
         filter?: RegExp
     ) {
         super(name, description);
@@ -457,44 +489,71 @@ export class FileSelectorCommand extends TUICommand {
         this.onSelect = onSelect;
     }
 
-    async execute(args: string[], terminal: TerminalController): Promise<void> {
-        const fs = await import('fs/promises');
-        const path = await import('path');
-        
-        const tui = new TUI(this.name, '1.0.0', this.description);
-        
-        // Read directory contents
-        const files = await fs.readdir(this.directory);
-        const filteredFiles = this.filter 
-            ? files.filter(f => this.filter!.test(f))
-            : files;
+    async execute(args: string[], terminal: TerminalController, context?: HybridContext): Promise<void> {
+        const fs = await import('node:fs/promises');
+        const path = await import('node:path');
 
-        const menuItems: MenuItem[] = filteredFiles.map(file => ({
-            id: file,
-            label: file,
-            value: path.join(this.directory, file)
-        }));
+        const tui = this.createTUI(context);
+        let selectedPath: string | null = null;
+        const maxRows = Math.max(5, tui.getTerminalSize().height - 6);
 
-        // Add parent directory option
-        menuItems.unshift({
-            id: '..',
-            label: '.. (Parent Directory)',
-            value: path.dirname(this.directory)
-        });
+        const listDirectory = async (directory: string): Promise<MenuItem[]> => {
+            const entries = await fs.readdir(directory, { withFileTypes: true });
+            const dirs = entries.filter(e => e.isDirectory()).sort((a, b) => a.name.localeCompare(b.name));
+            const files = entries
+                .filter(e => !e.isDirectory())
+                .filter(e => !this.filter || this.filter.test(e.name))
+                .sort((a, b) => a.name.localeCompare(b.name));
 
-        const menu = new Menu('file-selector', {
-            title: `Select File - ${this.directory}`,
-            showBorder: true
-        });
+            const items: MenuItem[] = [{
+                id: '..',
+                label: '.. (Parent Directory)',
+                value: { path: path.dirname(directory), dir: true }
+            }];
+            for (const dir of dirs) {
+                items.push({ id: `d:${dir.name}`, label: dir.name + '/', value: { path: path.join(directory, dir.name), dir: true } });
+            }
+            for (const file of files) {
+                items.push({ id: `f:${file.name}`, label: file.name, value: { path: path.join(directory, file.name), dir: false } });
+            }
+            return items;
+        };
 
-        menuItems.forEach(item => menu.addItem(item));
+        const open = async (directory: string): Promise<void> => {
+            let items: MenuItem[];
+            try {
+                items = await listDirectory(directory);
+            } catch (error) {
+                items = [{ id: '..', label: '.. (Parent Directory)', value: { path: path.dirname(directory), dir: true } },
+                    { id: 'error', label: `Cannot read directory: ${(error as Error).message}`, disabled: true }];
+            }
 
-        menu.setOnSelect(async (item) => {
-            await this.onSelect(item.value as string);
-            tui.stop();
-        });
+            const menu = new Menu('file-selector', items, {
+                title: `Select File - ${directory}`,
+                showBorder: true,
+                showShortcuts: false,
+                maxVisibleItems: maxRows
+            });
 
-        tui.setRootComponent(menu);
-        await tui.start();
+            menu.setOnSelect((item) => {
+                const target = item.value as { path: string; dir: boolean };
+                if (target.dir) {
+                    void open(target.path);
+                } else {
+                    selectedPath = target.path;
+                    tui.stop();
+                }
+            });
+            menu.setOnCancel(() => tui.stop());
+
+            tui.setRootComponent(menu);
+        };
+
+        await open(path.resolve(this.directory));
+        await runTUI(tui);
+
+        if (selectedPath) {
+            await this.onSelect(selectedPath, context);
+        }
     }
 }

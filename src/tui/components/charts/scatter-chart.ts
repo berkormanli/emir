@@ -1,6 +1,6 @@
 import { BaseComponent } from '../../base-component';
 import { InputEvent, Position, Size } from '../../types';
-import { ThemeManager } from '../../theme';
+import { ThemeManager, type ColorScheme } from '../../theme';
 
 export interface ScatterPoint {
     x: number;
@@ -346,9 +346,9 @@ export class ScatterChart extends BaseComponent {
                 if (y < this.config.padding || y >= this.size.height - this.config.padding ||
                     x < this.config.padding || x >= this.size.width - this.config.padding) {
                     if (this.config.showGrid && this.shouldDrawGridLine(x, y)) {
-                        line += this.theme.applyColor('·', 'muted');
+                        line += this.colorize('·', 'muted');
                     } else if (this.shouldDrawAxis(x, y)) {
-                        line += this.theme.applyColor('│', 'border');
+                        line += this.colorize('│', 'border');
                     } else {
                         line += ' ';
                     }
@@ -405,7 +405,7 @@ export class ScatterChart extends BaseComponent {
                 if (distance < threshold) {
                     const color = regression.color ?? this.getSeriesColor(this.series.findIndex(s => s.name === seriesName));
                     const char = regression.dashed && (Math.floor(screenX) % 4 < 2) ? '·' : '─';
-                    return this.theme.applyColor(char, color);
+                    return this.colorize(char, color);
                 }
             }
         }
@@ -416,7 +416,7 @@ export class ScatterChart extends BaseComponent {
             const color = series?.color ?? this.getSeriesColor(this.series.findIndex(s => s.name === nearest.series));
             const shape = series?.pointShape ?? 'circle';
             const char = this.getPointChar(shape);
-            return this.theme.applyColor(char, color);
+            return this.colorize(char, color);
         }
 
         return ' ';
@@ -448,7 +448,7 @@ export class ScatterChart extends BaseComponent {
             const char = this.getPointChar(shape);
 
             if (i > 0) legend += '  ';
-            legend += this.theme.applyColor(char, color) + ' ' + series.name;
+            legend += this.colorize(char, color) + ' ' + series.name;
 
             const regression = this.regressionLines.get(series.name);
             if (regression && regression.r2 !== undefined) {
@@ -466,7 +466,7 @@ export class ScatterChart extends BaseComponent {
         const series = this.series.find(s => s.name === this.hoveredPoint!.series);
         const color = series?.color ?? this.getSeriesColor(this.series.findIndex(s => s.name === this.hoveredPoint!.series));
 
-        let tooltip = this.theme.applyColor('●', color) + ' ';
+        let tooltip = this.colorize('●', color) + ' ';
         tooltip += this.hoveredPoint.series;
         tooltip += ': (' + this.hoveredPoint.point.x.toFixed(2) + ', ' + this.hoveredPoint.point.y.toFixed(2) + ')';
 
@@ -479,5 +479,17 @@ export class ScatterChart extends BaseComponent {
         }
 
         return tooltip;
+    }
+
+    /**
+     * Color text with a theme color given by name (e.g. 'primary', 'error').
+     * Names that are not keys of the theme's color scheme leave the text uncolored.
+     */
+    private colorize(text: string, color: string): string {
+        const colors = this.theme.getCurrentTheme().colors;
+        if (Object.prototype.hasOwnProperty.call(colors, color)) {
+            return this.theme.applyColor(text, color as keyof ColorScheme);
+        }
+        return text;
     }
 }

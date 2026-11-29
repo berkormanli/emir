@@ -1,5 +1,5 @@
 import { BaseComponent } from './base-component.js';
-import type { Position, Size } from './types.js';
+import type { Position, Size, InputEvent } from './types.js';
 
 /**
  * Virtual item interface
@@ -311,24 +311,35 @@ export abstract class VirtualizedRenderer extends BaseComponent {
     /**
      * Handle input
      */
-    handleInput(input: string): boolean {
+    handleInput(input: InputEvent | string): boolean {
+        // Accept both parsed key events and raw escape sequences
+        const key = typeof input === 'string'
+            ? input
+            : input.type === 'key' ? input.key : undefined;
+
         // Handle scroll
-        switch (input) {
+        switch (key) {
+            case 'up':
             case '\u001b[A': // Up arrow
                 this.scrollUp();
                 return true;
+            case 'down':
             case '\u001b[B': // Down arrow
                 this.scrollDown();
                 return true;
+            case 'pageup':
             case '\u001b[5~': // Page up
                 this.pageUp();
                 return true;
+            case 'pagedown':
             case '\u001b[6~': // Page down
                 this.pageDown();
                 return true;
+            case 'home':
             case '\u001b[H': // Home
                 this.scrollToTop();
                 return true;
+            case 'end':
             case '\u001b[F': // End
                 this.scrollToBottom();
                 return true;
@@ -720,7 +731,7 @@ export class VirtualizedLog extends VirtualizedRenderer {
      */
     private calculateLogHeight(entry: LogEntry): number {
         const message = entry.message;
-        const width = this.size.width - this.getLogPrefixWidth();
+        const width = this.size.width - this.getLogPrefixWidth(entry);
 
         // Word wrap calculation
         const words = message.split(' ');
@@ -742,11 +753,11 @@ export class VirtualizedLog extends VirtualizedRenderer {
     /**
      * Get width of log prefix (timestamp, level, source)
      */
-    private getLogPrefixWidth(): number {
+    private getLogPrefixWidth(entry?: LogEntry): number {
         let width = 2; // Selection indicator
         if (this.showTimestamp) width += 19; // [HH:MM:SS.mmm]
         if (this.showLevel) width += 7; // [LEVEL]
-        if (this.showSource && entry.source) width + entry.source.length + 3;
+        if (this.showSource && entry?.source) width += entry.source.length + 3; // [source]
         return width;
     }
 

@@ -184,7 +184,7 @@ export class StateStore {
 
         // Immediate call if requested
         if (subscription.immediate) {
-            const state = this.getState(pathArray[0]);
+            const state = this.getState(pathArray[0].split('.'));
             handler(state);
         }
 
@@ -601,7 +601,7 @@ export class StateStore {
 
                 if (shouldNotify) {
                     try {
-                        const state = this.getState(subscription.paths[0]);
+                        const state = this.getState(subscription.paths[0].split('.'));
                         subscription.handler(state, mutation);
                     } catch (error) {
                         console.error('State subscription error:', error);
@@ -618,7 +618,7 @@ export class StateStore {
         for (const [path, subscriptions] of this.subscriptions) {
             for (const subscription of subscriptions) {
                 try {
-                    const state = this.getState(subscription.paths[0]);
+                    const state = this.getState(subscription.paths[0].split('.'));
                     subscription.handler(state, mutation);
                 } catch (error) {
                     console.error('State subscription error:', error);

@@ -1,591 +1,202 @@
-import type { Component, InputEvent, Position } from './types';
-import type { NormalizedInputEvent } from './input-types';
+import type { Component, InputEvent } from './types';
+import { getMouseEvent, type InputTarget } from './input-manager';
 
 /**
- * Focus container interface for managing groups of focusable components
+ * Whether a component takes part in focus handling. Components that keep a
+ * `state` object (every `BaseComponent`) are focusable unless they set
+ * `focusable = false`.
  */
-export interface FocusContainer {
-    id: string;
-    components: Component[];
-    focusCycle: boolean;
-    wrapAround: boolean;
-    focusIndex?: number;
-    parent?: FocusContainer;
-    children: FocusContainer[];
+export function isFocusable(component: Component): boolean {
+    const flag = (component as { focusable?: boolean }).focusable;
+    if (flag !== undefined) return flag;
+    return component.state !== undefined;
+}
+
+function isFocused(component: Component): boolean {
+    return !!component.state?.focused;
+}
+
+function contains(component: Component, x: number, y: number): boolean {
+    const { x: cx, y: cy } = component.position;
+    const { width, height } = component.size;
+    return x >= cx && x < cx + width && y >= cy && y < cy + height;
 }
 
 /**
- * Focus traversal direction
+ * Tracks which component has keyboard focus and routes input events.
+ *
+ * - Key events go to the focused component only, so components never
+ *   compete for the same keystroke. If it does not handle Tab/Shift+Tab,
+ *   focus moves to the next/previous focusable component.
+ * - Mouse events go to the topmost visible component under the pointer; a
+ *   press there also moves focus to it.
+ * - When nothing is focused, key events are offered to each visible
+ *   component in order until one handles them.
  */
-export enum FocusDirection {
-    Forward = 'forward',
-    Backward = 'backward',
-    Up = 'up',
-    Down = 'down',
-    Left = 'left',
-    Right = 'right',
-    Next = 'next',
-    Previous = 'previous'
-}
+export class FocusManager implements InputTarget {
+    private components: Component[] = [];
+    private focused: Component | null = null;
+    private onFocusChange?: (component: Component | null) => void;
 
-/**
- * Focus event types
- */
-export enum FocusEventType {
-    Focus = 'focus',
-    Blur = 'blur',
-    FocusEnter = 'focus-enter',
-    FocusLeave = 'focus-leave',
-    FocusChange = 'focus-change'
-}
-
-/**
- * Focus event interface
- */
-export interface FocusEvent {
-    type: FocusEventType;
-    target: Component;
-    relatedTarget?: Component;
-    container?: FocusContainer;
-    preventDefault?: () => void;
-}
-
-/**
- * Focus policy for determining focus behavior
- */
-export enum FocusPolicy {
-    Click = 'click',
-    Tab = 'tab',
-    Programmatic = 'programmatic',
-    Automatic = 'automatic'
-}
-
-/**
- * Focus manager for handling component focus and event routing
- */
-export class FocusManager {
-    private containers: Map<string, FocusContainer>;
-    private activeContainer: FocusContainer | null;
-    private focusedComponent: Component | null;
-    private focusHistory: Component[];
-    private focusableComponents: Set<Component>;
-    private focusOrder: Map<string, number>;
-    private focusGroups: Map<string, Component[]>;
-    private eventListeners: Map<FocusEventType, Function[]>;
-    private focusPolicy: Set<FocusPolicy>;
-    private modalStack: FocusContainer[];
-    private disabledComponents: Set<Component>;
-    private hiddenComponents: Set<Component>;
-
-    constructor() {
-        this.containers = new Map();
-        this.activeContainer = null;
-        this.focusedComponent = null;
-        this.focusHistory = [];
-        this.focusableComponents = new Set();
-        this.focusOrder = new Map();
-        this.focusGroups = new Map();
-        this.eventListeners = new Map();
-        this.focusPolicy = new Set([FocusPolicy.Tab, FocusPolicy.Click, FocusPolicy.Programmatic]);
-        this.modalStack = [];
-        this.disabledComponents = new Set();
-        this.hiddenComponents = new Set();
-
-        // Initialize event listeners
-        for (const eventType of Object.values(FocusEventType)) {
-            this.eventListeners.set(eventType as FocusEventType, []);
+    /**
+     * Replace the list of components managed (in render order; later
+     * components are drawn on top).
+     */
+    setComponents(components: Component[]): void {
+        this.components = components;
+        if (this.focused && !components.includes(this.focused)) {
+            this.focused = null;
         }
     }
 
     /**
-     * Create a new focus container
+     * Register a callback for focus changes.
      */
-    createContainer(id: string, focusCycle = true, wrapAround = true): FocusContainer {
-        const container: FocusContainer = {
-            id,
-            components: [],
-            focusCycle,
-            wrapAround,
-            children: []
-        };
-
-        this.containers.set(id, container);
-        return container;
+    setOnFocusChange(callback: (component: Component | null) => void): void {
+        this.onFocusChange = callback;
     }
 
     /**
-     * Add a component to a focus container
+     * The component that currently has focus, if any.
      */
-    addComponent(component: Component, containerId: string, focusOrder?: number): void {
-        const container = this.containers.get(containerId);
-        if (!container) {
-            throw new Error(`Container '${containerId}' not found`);
+    getFocused(): Component | null {
+        // Pick up focus changes made directly on components
+        if (this.focused && !isFocused(this.focused) && this.focused.state) {
+            this.focused = this.components.find(c => isFocused(c)) ?? null;
         }
-
-        container.components.push(component);
-
-        if (focusOrder !== undefined) {
-            this.focusOrder.set(component.id, focusOrder);
-            this.sortContainerComponents(container);
+        if (!this.focused) {
+            const actual = this.components.find(c => isFocused(c) && c.visible);
+            if (actual) this.focused = actual;
         }
-
-        this.focusableComponents.add(component);
-
-        // If no component is focused, focus the first one
-        if (!this.focusedComponent && this.isFocusable(component)) {
-            this.focusComponent(component);
-        }
+        return this.focused;
     }
 
     /**
-     * Remove a component from focus management
+     * Components that can currently receive focus, in order.
      */
-    removeComponent(component: Component): void {
-        this.focusableComponents.delete(component);
-        this.focusOrder.delete(component.id);
-        this.disabledComponents.delete(component);
-        this.hiddenComponents.delete(component);
-
-        // Remove from containers
-        for (const container of this.containers.values()) {
-            const index = container.components.indexOf(component);
-            if (index !== -1) {
-                container.components.splice(index, 1);
-                if (container.focusIndex !== undefined && container.focusIndex >= index) {
-                    container.focusIndex--;
-                }
-            }
-        }
-
-        // Update focused component if necessary
-        if (this.focusedComponent === component) {
-            this.focusedComponent = null;
-            this.focusNext();
-        }
+    getFocusableComponents(): Component[] {
+        return this.components.filter(c => c.visible && isFocusable(c));
     }
 
     /**
-     * Set the active focus container
+     * Move focus to a component (or clear focus with `null`).
      */
-    setActiveContainer(containerId: string): void {
-        const container = this.containers.get(containerId);
-        if (!container) {
-            throw new Error(`Container '${containerId}' not found`);
+    focus(component: Component | null): void {
+        const current = this.getFocused();
+        if (current === component) {
+            if (component && !isFocused(component)) component.focus();
+            return;
         }
-
-        this.activeContainer = container;
+        if (current) current.blur();
+        this.focused = component;
+        if (component) component.focus();
+        this.onFocusChange?.(component);
     }
 
     /**
-     * Focus a specific component
+     * Focus a component by id. Returns false if no such component exists.
      */
-    focusComponent(component: Component, source?: FocusPolicy): boolean {
-        if (!this.isFocusable(component)) {
-            return false;
-        }
-
-        // Check focus policy
-        if (source && !this.focusPolicy.has(source)) {
-            return false;
-        }
-
-        const previousFocus = this.focusedComponent;
-        const previousContainer = this.activeContainer;
-
-        // Blur previous component
-        if (previousFocus && previousFocus !== component) {
-            this.blurComponent(previousFocus);
-        }
-
-        // Find and set active container
-        for (const container of this.containers.values()) {
-            if (container.components.includes(component)) {
-                this.activeContainer = container;
-                container.focusIndex = container.components.indexOf(component);
-                break;
-            }
-        }
-
-        // Focus new component
-        this.focusedComponent = component;
-        this.focusHistory.push(component);
-
-        // Keep focus history manageable
-        if (this.focusHistory.length > 50) {
-            this.focusHistory.shift();
-        }
-
-        // Update component state
-        component.state.focused = true;
-
-        // Emit focus events
-        this.emitFocusEvent(FocusEventType.Focus, component, previousFocus);
-        if (previousFocus !== component) {
-            this.emitFocusEvent(FocusEventType.FocusChange, component, previousFocus);
-            if (previousContainer !== this.activeContainer) {
-                this.emitFocusEvent(FocusEventType.FocusEnter, component);
-            }
-        }
-
+    focusById(id: string): boolean {
+        const component = this.components.find(c => c.id === id);
+        if (!component) return false;
+        this.focus(component);
         return true;
     }
 
     /**
-     * Blur a component
+     * Focus the first focusable component if nothing has focus yet.
      */
-    blurComponent(component: Component): void {
-        if (this.focusedComponent === component) {
-            this.focusedComponent = null;
-
-            // Update component state
-            component.state.focused = false;
-
-            // Emit blur event
-            this.emitFocusEvent(FocusEventType.Blur, component);
-
-            // Check if leaving container
-            if (this.activeContainer?.components.includes(component)) {
-                const stillInContainer = this.focusHistory
-                    .slice(-2)
-                    .some(c => this.activeContainer?.components.includes(c));
-                if (!stillInContainer) {
-                    this.emitFocusEvent(FocusEventType.FocusLeave, component);
-                }
-            }
-        }
+    focusFirst(): Component | null {
+        const current = this.getFocused();
+        if (current) return current;
+        const first = this.getFocusableComponents()[0] ?? null;
+        if (first) this.focus(first);
+        return first;
     }
 
     /**
-     * Focus the next component in the active container
+     * Move focus to the next focusable component (wrapping around).
      */
-    focusNext(direction = FocusDirection.Forward): boolean {
-        if (!this.activeContainer || this.activeContainer.components.length === 0) {
-            return false;
+    focusNext(): Component | null {
+        return this.moveFocus(1);
+    }
+
+    /**
+     * Move focus to the previous focusable component (wrapping around).
+     */
+    focusPrevious(): Component | null {
+        return this.moveFocus(-1);
+    }
+
+    private moveFocus(step: number): Component | null {
+        const focusable = this.getFocusableComponents();
+        if (focusable.length === 0) return null;
+        const current = this.getFocused();
+        const index = current ? focusable.indexOf(current) : -1;
+        const nextIndex = index === -1
+            ? (step > 0 ? 0 : focusable.length - 1)
+            : (index + step + focusable.length) % focusable.length;
+        const next = focusable[nextIndex];
+        this.focus(next);
+        return next;
+    }
+
+    /**
+     * The topmost visible component at a screen position.
+     */
+    componentAt(x: number, y: number): Component | null {
+        for (let i = this.components.length - 1; i >= 0; i--) {
+            const component = this.components[i];
+            if (component.visible && contains(component, x, y)) {
+                return component;
+            }
+        }
+        return null;
+    }
+
+    /**
+     * Route an input event. Returns true if a component handled it.
+     */
+    handleInput(event: InputEvent): boolean {
+        if (event.type === 'mouse') {
+            return this.handleMouse(event);
         }
 
-        const currentIndex = this.activeContainer.focusIndex ?? -1;
-        let nextIndex = this.calculateNextIndex(currentIndex, direction);
-
-        // Find next focusable component
-        let attempts = 0;
-        while (attempts < this.activeContainer.components.length) {
-            const component = this.activeContainer.components[nextIndex];
-            if (this.isFocusable(component)) {
-                return this.focusComponent(component, FocusPolicy.Tab);
+        const focused = this.getFocused();
+        if (focused && focused.visible) {
+            if (focused.handleInput(event)) return true;
+        } else {
+            for (const component of this.components) {
+                if (component.visible && component.handleInput(event)) return true;
             }
-            nextIndex = this.calculateNextIndex(nextIndex, direction);
-            attempts++;
+        }
+
+        if (event.key === 'tab' && !event.ctrl && !event.alt && this.getFocusableComponents().length > 1) {
+            if (event.shift) this.focusPrevious();
+            else this.focusNext();
+            return true;
         }
 
         return false;
     }
 
-    /**
-     * Focus the previous component
-     */
-    focusPrevious(): boolean {
-        return this.focusNext(FocusDirection.Backward);
-    }
+    private handleMouse(event: InputEvent): boolean {
+        const mouse = getMouseEvent(event);
+        if (!mouse) return false;
 
-    /**
-     * Move focus in a specific direction (grid navigation)
-     */
-    moveFocus(direction: FocusDirection): boolean {
-        if (!this.focusedComponent || !this.activeContainer) {
-            return this.focusNext();
+        // Drags and releases belong to the focused component (e.g. a window
+        // being moved), even when the pointer leaves it.
+        const focused = this.getFocused();
+        if ((mouse.action === 'drag' || mouse.action === 'release') && focused?.visible) {
+            if (focused.handleInput(event)) return true;
         }
 
-        const currentIndex = this.activeContainer.components.indexOf(this.focusedComponent);
-        const component = this.findComponentInDirection(this.focusedComponent, direction);
+        const target = this.componentAt(mouse.x, mouse.y);
+        if (!target) return false;
 
-        if (component && this.isFocusable(component)) {
-            return this.focusComponent(component, FocusPolicy.Programmatic);
+        if (mouse.action === 'press' && isFocusable(target) && target !== focused) {
+            this.focus(target);
         }
-
-        return false;
-    }
-
-    /**
-     * Set focus policy
-     */
-    setFocusPolicy(...policies: FocusPolicy[]): void {
-        this.focusPolicy = new Set(policies);
-    }
-
-    /**
-     * Add focus group for components that should be focused together
-     */
-    addFocusGroup(groupId: string, components: Component[]): void {
-        this.focusGroups.set(groupId, components);
-    }
-
-    /**
-     * Enable/disable a component for focus
-     */
-    setComponentEnabled(component: Component, enabled: boolean): void {
-        if (enabled) {
-            this.disabledComponents.delete(component);
-        } else {
-            this.disabledComponents.add(component);
-
-            // If component is focused, move focus
-            if (this.focusedComponent === component) {
-                this.focusNext();
-            }
-        }
-    }
-
-    /**
-     * Show/hide a component
-     */
-    setComponentVisible(component: Component, visible: boolean): void {
-        if (visible) {
-            this.hiddenComponents.delete(component);
-        } else {
-            this.hiddenComponents.add(component);
-
-            // If component is focused, move focus
-            if (this.focusedComponent === component) {
-                this.focusNext();
-            }
-        }
-    }
-
-    /**
-     * Push modal container to stack
-     */
-    pushModal(containerId: string): void {
-        const container = this.containers.get(containerId);
-        if (!container) {
-            throw new Error(`Container '${containerId}' not found`);
-        }
-
-        this.modalStack.push(container);
-        this.setActiveContainer(containerId);
-    }
-
-    /**
-     * Pop modal container from stack
-     */
-    popModal(): void {
-        if (this.modalStack.length > 0) {
-            this.modalStack.pop();
-
-            if (this.modalStack.length > 0) {
-                const topModal = this.modalStack[this.modalStack.length - 1];
-                this.setActiveContainer(topModal.id);
-            } else if (this.focusHistory.length > 0) {
-                // Restore focus to previously focused component
-                const previous = this.focusHistory[this.focusHistory.length - 2];
-                if (previous) {
-                    this.focusComponent(previous);
-                }
-            }
-        }
-    }
-
-    /**
-     * Route input event to focused component
-     */
-    routeInputEvent(event: NormalizedInputEvent): boolean {
-        if (!this.focusedComponent) {
-            return false;
-        }
-
-        // Check for focus navigation keys
-        if (event.type === 'key') {
-            switch (event.key) {
-                case 'tab':
-                    if (!event.shift) {
-                        return this.focusNext(FocusDirection.Forward);
-                    } else {
-                        return this.focusNext(FocusDirection.Backward);
-                    }
-                case 'up':
-                case 'down':
-                case 'left':
-                case 'right':
-                    return this.moveFocus(
-                        event.key === 'up' ? FocusDirection.Up :
-                        event.key === 'down' ? FocusDirection.Down :
-                        event.key === 'left' ? FocusDirection.Left :
-                        FocusDirection.Right
-                    );
-            }
-        }
-
-        // Route to focused component
-        return this.focusedComponent.handleInput(event);
-    }
-
-    /**
-     * Add focus event listener
-     */
-    addFocusEventListener(eventType: FocusEventType, listener: (event: FocusEvent) => void): void {
-        const listeners = this.eventListeners.get(eventType) || [];
-        listeners.push(listener);
-        this.eventListeners.set(eventType, listeners);
-    }
-
-    /**
-     * Remove focus event listener
-     */
-    removeFocusEventListener(eventType: FocusEventType, listener: (event: FocusEvent) => void): void {
-        const listeners = this.eventListeners.get(eventType);
-        if (listeners) {
-            const index = listeners.indexOf(listener);
-            if (index !== -1) {
-                listeners.splice(index, 1);
-            }
-        }
-    }
-
-    /**
-     * Get current focused component
-     */
-    getFocusedComponent(): Component | null {
-        return this.focusedComponent;
-    }
-
-    /**
-     * Get active focus container
-     */
-    getActiveContainer(): FocusContainer | null {
-        return this.activeContainer;
-    }
-
-    /**
-     * Get focus history
-     */
-    getFocusHistory(): Component[] {
-        return [...this.focusHistory];
-    }
-
-    /**
-     * Check if component is focusable
-     */
-    private isFocusable(component: Component): boolean {
-        return component.visible &&
-               !this.disabledComponents.has(component) &&
-               !this.hiddenComponents.has(component);
-    }
-
-    /**
-     * Calculate next focus index based on direction
-     */
-    private calculateNextIndex(currentIndex: number, direction: FocusDirection): number {
-        if (!this.activeContainer) return currentIndex;
-
-        const count = this.activeContainer.components.length;
-
-        switch (direction) {
-            case FocusDirection.Forward:
-            case FocusDirection.Next:
-            case FocusDirection.Down:
-            case FocusDirection.Right:
-                currentIndex++;
-                if (currentIndex >= count) {
-                    currentIndex = this.activeContainer.wrapAround ? 0 : count - 1;
-                }
-                break;
-
-            case FocusDirection.Backward:
-            case FocusDirection.Previous:
-            case FocusDirection.Up:
-            case FocusDirection.Left:
-                currentIndex--;
-                if (currentIndex < 0) {
-                    currentIndex = this.activeContainer.wrapAround ? count - 1 : 0;
-                }
-                break;
-        }
-
-        return currentIndex;
-    }
-
-    /**
-     * Find component in specific direction (for grid navigation)
-     */
-    private findComponentInDirection(from: Component, direction: FocusDirection): Component | null {
-        if (!this.activeContainer) return null;
-
-        const fromPos = from.position;
-        const components = this.activeContainer.components;
-        let candidates: Component[] = [];
-
-        for (const component of components) {
-            if (component === from || !this.isFocusable(component)) continue;
-
-            const pos = component.position;
-
-            switch (direction) {
-                case FocusDirection.Up:
-                    if (pos.y < fromPos.y && Math.abs(pos.x - fromPos.x) < 5) {
-                        candidates.push(component);
-                    }
-                    break;
-                case FocusDirection.Down:
-                    if (pos.y > fromPos.y && Math.abs(pos.x - fromPos.x) < 5) {
-                        candidates.push(component);
-                    }
-                    break;
-                case FocusDirection.Left:
-                    if (pos.x < fromPos.x && Math.abs(pos.y - fromPos.y) < 2) {
-                        candidates.push(component);
-                    }
-                    break;
-                case FocusDirection.Right:
-                    if (pos.x > fromPos.x && Math.abs(pos.y - fromPos.y) < 2) {
-                        candidates.push(component);
-                    }
-                    break;
-            }
-        }
-
-        if (candidates.length === 0) return null;
-
-        // Sort by distance and return closest
-        candidates.sort((a, b) => {
-            const distA = Math.abs(a.position.x - fromPos.x) + Math.abs(a.position.y - fromPos.y);
-            const distB = Math.abs(b.position.x - fromPos.x) + Math.abs(b.position.y - fromPos.y);
-            return distA - distB;
-        });
-
-        return candidates[0];
-    }
-
-    /**
-     * Sort container components by focus order
-     */
-    private sortContainerComponents(container: FocusContainer): void {
-        container.components.sort((a, b) => {
-            const orderA = this.focusOrder.get(a.id) ?? 0;
-            const orderB = this.focusOrder.get(b.id) ?? 0;
-            return orderA - orderB;
-        });
-    }
-
-    /**
-     * Emit focus event
-     */
-    private emitFocusEvent(type: FocusEventType, target: Component, relatedTarget?: Component): void {
-        const listeners = this.eventListeners.get(type) || [];
-        if (listeners.length === 0) return;
-
-        const event: FocusEvent = {
-            type,
-            target,
-            relatedTarget,
-            container: this.activeContainer || undefined,
-            preventDefault: () => {} // Could be implemented for event cancellation
-        };
-
-        for (const listener of listeners) {
-            try {
-                listener(event);
-            } catch (error) {
-                console.error('Focus event listener error:', error);
-            }
-        }
+        return target.handleInput(event);
     }
 }
