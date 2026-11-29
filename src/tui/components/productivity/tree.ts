@@ -1,6 +1,7 @@
 import { BaseComponent } from '../../base-component';
 import { InputEvent, Position, Size } from '../../types';
 import { ThemeManager } from '../../theme';
+import { AnsiUtils } from '../../ansi-utils';
 
 export interface TreeNode {
     id: string;
@@ -241,7 +242,7 @@ export class Tree extends BaseComponent {
         }
 
         if (this.config.virtualScrolling) {
-            const viewportHeight = Math.floor(this.size.height / this.config.itemHeight);
+            const viewportHeight = this.getViewportRows();
             const maxOffset = Math.max(0, this.visibleNodes.length - viewportHeight);
             this.virtualOffset = Math.min(this.virtualOffset, maxOffset);
         }
@@ -437,7 +438,7 @@ export class Tree extends BaseComponent {
     private ensureSelectedVisible(): void {
         if (!this.config.virtualScrolling) return;
 
-        const viewportHeight = Math.floor(this.size.height / this.config.itemHeight);
+        const viewportHeight = this.getViewportRows();
 
         if (this.selectedIndex < this.virtualOffset) {
             this.virtualOffset = this.selectedIndex;
@@ -446,8 +447,16 @@ export class Tree extends BaseComponent {
         }
     }
 
+    /**
+     * Rows available for nodes (the search line takes one when searchable).
+     */
+    private getViewportRows(): number {
+        const rows = Math.floor(this.size.height / Math.max(1, this.config.itemHeight));
+        return Math.max(0, rows - (this.config.searchable ? 1 : 0));
+    }
+
     render(): string {
-        const theme = this.theme.getCurrentTheme();
+        const { width, height } = this.size;
         const lines: string[] = [];
 
         if (this.config.searchable) {
@@ -455,14 +464,11 @@ export class Tree extends BaseComponent {
             if (this.isSearching) {
                 searchLine += '_';
             }
-            lines.push(this.theme.applyColor(searchLine, 'textSecondary'));
+            lines.push(this.theme.applyColor(AnsiUtils.fit(searchLine, width), 'textSecondary'));
         }
 
         const startIdx = this.virtualOffset;
-        const endIdx = Math.min(
-            this.visibleNodes.length,
-            this.virtualOffset + Math.floor(this.size.height / this.config.itemHeight) - (this.config.searchable ? 1 : 0)
-        );
+        const endIdx = Math.min(this.visibleNodes.length, this.virtualOffset + this.getViewportRows());
 
         for (let i = startIdx; i < endIdx; i++) {
             const node = this.visibleNodes[i];
@@ -492,6 +498,9 @@ export class Tree extends BaseComponent {
                 line += ` (${node.children.length})`;
             }
 
+            // Fit to the width first so highlights span the whole row
+            line = AnsiUtils.fit(line, width);
+
             if (isSelected) {
                 line = this.theme.applyColor(line, 'selection');
             } else if (isFocused) {
@@ -505,6 +514,10 @@ export class Tree extends BaseComponent {
             lines.push(line);
         }
 
-        return lines.join('\n');
+        while (lines.length < height) {
+            lines.push(' '.repeat(Math.max(0, width)));
+        }
+
+        return lines.slice(0, Math.max(0, height)).join('\n');
     }
 }
