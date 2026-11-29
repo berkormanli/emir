@@ -1,62 +1,19 @@
-export class Command {
-    name: string;
-    description: string;
-    action: (...args: any[]) => void;
-    args: string[] = [];
+/**
+ * emir — a small CLI and TUI building library for Bun and Node.
+ *
+ * - `CLI` / `Command`: classic command-line parsing.
+ * - `TUI` and components (`Menu`, `Form`, `Table`, `ProgressBar`, layouts,
+ *   windows, dialogs, charts): interactive terminal interfaces.
+ * - `HybridCLI` and the ready-made TUI commands: one program that works both
+ *   as a regular CLI and, with `-i`, as an interactive TUI.
+ *
+ * @packageDocumentation
+ */
 
-    constructor(name: string, description: string, action: (...args: any[]) => void) {
-        this.name = name;
-        this.description = description;
-        this.action = action;
-    }
+export { CLI, Command, type Option, type CommandAction } from './cli.js';
 
-    parseArgs(args: string[]): void {
-        this.args = args;
-        this.action(...this.args);
-    }
-}
+// Text user interface: terminal control, input, layout and components
+export * from './tui/index.js';
 
-export class CLI {
-    commands: Command[] = [];
-    name: string;
-    version: string;
-    description: string;
-
-    constructor(name: string, version: string, description: string) {
-        this.name = name;
-        this.version = version;
-        this.description = description;
-    }
-
-    addCommand(command: Command): void {
-        this.commands.push(command);
-    }
-
-    parse(args: string[]): void {
-        const [commandName, ...commandArgs] = args;
-        const command = this.commands.find(cmd => cmd.name === commandName);
-
-        if (command) {
-            command.parseArgs(commandArgs);
-        } else {
-            console.log('Unknown command');
-        }
-    }
-
-
-    showVersion(): void {
-        console.log(`${this.name} v${this.version}`);
-    }
-
-    showHelp(): void {
-        console.log(`${this.name}: ${this.description}\n`);
-        console.log("Usage: <command> [options]");
-        console.log("\nCommands:");
-        this.commands.forEach(command => {
-            console.log(`  ${command.name}\t\t${command.description}`);
-        });
-        console.log("\nOptions:");
-        console.log("  -v, --version\t\tShow version number");
-        console.log("  -h, --help\t\tShow help message");
-    }
-}
+// CLI ↔ TUI integration
+export * from './cli-tui/index.js';
