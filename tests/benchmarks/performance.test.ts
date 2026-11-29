@@ -3,33 +3,50 @@
  */
 
 import { describe, it, expect } from 'vitest';
-import { createBenchmarkSuite } from '../../src/testing/benchmark';
+import { existsSync } from 'fs';
+import { createBenchmarkSuite, type BenchmarkOptions } from '../../src/testing/benchmark';
 import { PseudoTerminal } from '../../src/testing/pseudoterminal';
 import { join } from 'path';
 
-describe('Performance Benchmarks', () => {
+// A small CLI app built on the published bundle (dist/index.js). It implements
+// every command used below; see tests/fixtures/bench-cli.mjs.
+const FIXTURE = join(process.cwd(), 'tests/fixtures/bench-cli.mjs');
+
+// `bun run test:benchmark` builds first. A plain `vitest run` without a build
+// skips the benchmarks instead of failing them.
+const hasBuild = existsSync(join(process.cwd(), 'dist/index.js'));
+if (!hasBuild) {
+    console.warn('Skipping benchmarks: dist/index.js is missing (run `bun run test:benchmark`).');
+}
+
+// Fixed sample counts keep the whole suite to about 15 seconds and make runs
+// comparable between branches. Each sample times `iterations` calls.
+const samples = (iterations: number): BenchmarkOptions => ({
+    iterations,
+    warmup: 1,
+    minSamples: 5,
+    maxSamples: 5
+});
+
+describe.skipIf(!hasBuild)('Performance Benchmarks', () => {
     const suite = createBenchmarkSuite('./tests/benchmark-results');
 
     describe('CLI Performance', () => {
         it('benchmark: CLI startup time', async () => {
             await suite.add('CLI Startup', async () => {
                 const terminal = new PseudoTerminal();
-                await terminal.spawn('node', [join(process.cwd(), 'dist/index.js'), '--version']);
+                await terminal.spawn('node', [FIXTURE, '--version']);
                 const exitCode = await terminal.getExitCode();
                 terminal.dispose();
                 expect(exitCode).toBe(0);
-            }, {
-                iterations: 50,
-                warmup: 5,
-                minSamples: 10
-            });
+            }, samples(5));
         }, 60000);
 
         it('benchmark: Command parsing', async () => {
             await suite.add('Command Parsing', async () => {
                 const terminal = new PseudoTerminal();
                 await terminal.spawn('node', [
-                    join(process.cwd(), 'dist/index.js'),
+                    FIXTURE,
                     'hello',
                     '--name',
                     'Benchmark Test',
@@ -37,29 +54,23 @@ describe('Performance Benchmarks', () => {
                 ]);
                 const exitCode = await terminal.getExitCode();
                 terminal.dispose();
-            }, {
-                iterations: 100,
-                warmup: 10
-            });
+            }, samples(5));
         }, 60000);
 
         it('benchmark: Help generation', async () => {
             await suite.add('Help Generation', async () => {
                 const terminal = new PseudoTerminal();
-                await terminal.spawn('node', [join(process.cwd(), 'dist/index.js'), '--help']);
+                await terminal.spawn('node', [FIXTURE, '--help']);
                 await terminal.waitFor('Usage:');
                 terminal.dispose();
-            }, {
-                iterations: 30,
-                warmup: 3
-            });
+            }, samples(5));
         }, 60000);
 
         it('benchmark: Argument validation', async () => {
             await suite.add('Argument Validation', async () => {
                 const terminal = new PseudoTerminal();
                 await terminal.spawn('node', [
-                    join(process.cwd(), 'dist/index.js'),
+                    FIXTURE,
                     'validate',
                     '--string', 'test',
                     '--number', '42',
@@ -68,10 +79,7 @@ describe('Performance Benchmarks', () => {
                 ]);
                 const exitCode = await terminal.getExitCode();
                 terminal.dispose();
-            }, {
-                iterations: 80,
-                warmup: 8
-            });
+            }, samples(5));
         }, 60000);
     });
 
@@ -80,57 +88,47 @@ describe('Performance Benchmarks', () => {
             await suite.add('TUI Startup', async () => {
                 const terminal = new PseudoTerminal({ cols: 80, rows: 24 });
                 await terminal.spawn('node', [
-                    join(process.cwd(), 'dist/index.js'),
+                    FIXTURE,
                     '--interactive'
                 ]);
                 await terminal.waitFor(/Menu|Interactive/, 5000);
                 terminal.sendKey('ctrl-c');
                 await terminal.getExitCode();
                 terminal.dispose();
-            }, {
-                iterations: 20,
-                warmup: 2,
-                timeout: 10000
-            });
+            }, samples(3));
         }, 60000);
 
         it('benchmark: Component rendering', async () => {
             await suite.add('Component Rendering', async () => {
                 const terminal = new PseudoTerminal({ cols: 80, rows: 24 });
                 await terminal.spawn('node', [
-                    join(process.cwd(), 'dist/index.js'),
+                    FIXTURE,
                     'render-test'
                 ]);
                 await terminal.waitFor('Rendered', 2000);
                 terminal.sendKey('ctrl-c');
                 terminal.dispose();
-            }, {
-                iterations: 30,
-                warmup: 3
-            });
+            }, samples(3));
         }, 60000);
 
         it('benchmark: Layout calculations', async () => {
             await suite.add('Layout Calculations', async () => {
                 const terminal = new PseudoTerminal({ cols: 120, rows: 40 });
                 await terminal.spawn('node', [
-                    join(process.cwd(), 'dist/index.js'),
+                    FIXTURE,
                     'layout-test'
                 ]);
                 await terminal.waitFor('Layout complete', 2000);
                 terminal.sendKey('ctrl-c');
                 terminal.dispose();
-            }, {
-                iterations: 25,
-                warmup: 2
-            });
+            }, samples(3));
         }, 60000);
 
         it('benchmark: Input handling', async () => {
             await suite.add('Input Handling', async () => {
                 const terminal = new PseudoTerminal();
                 await terminal.spawn('node', [
-                    join(process.cwd(), 'dist/index.js'),
+                    FIXTURE,
                     'input-test'
                 ]);
 
@@ -143,10 +141,7 @@ describe('Performance Benchmarks', () => {
                 terminal.sendKey('enter');
                 await terminal.waitFor('Done', 3000);
                 terminal.dispose();
-            }, {
-                iterations: 15,
-                warmup: 2
-            });
+            }, samples(3));
         }, 60000);
     });
 
@@ -158,7 +153,7 @@ describe('Performance Benchmarks', () => {
                 // Multiple operations
                 for (let i = 0; i < 10; i++) {
                     await terminal.spawn('node', [
-                        join(process.cwd(), 'dist/index.js'),
+                        FIXTURE,
                         'process',
                         '--items', '100'
                     ]);
@@ -166,17 +161,14 @@ describe('Performance Benchmarks', () => {
                 }
 
                 terminal.dispose();
-            }, {
-                iterations: 10,
-                warmup: 1
-            });
+            }, samples(1));
         }, 60000);
 
         it('benchmark: Memory usage - TUI operations', async () => {
             await suite.add('Memory - TUI Operations', async () => {
                 const terminal = new PseudoTerminal();
                 await terminal.spawn('node', [
-                    join(process.cwd(), 'dist/index.js'),
+                    FIXTURE,
                     'memory-tui-test'
                 ]);
 
@@ -187,11 +179,9 @@ describe('Performance Benchmarks', () => {
                 }
 
                 terminal.sendKey('ctrl-c');
+                await terminal.getExitCode();
                 terminal.dispose();
-            }, {
-                iterations: 5,
-                warmup: 1
-            });
+            }, samples(2));
         }, 60000);
 
         it('benchmark: Garbage collection', async () => {
@@ -214,10 +204,7 @@ describe('Performance Benchmarks', () => {
                 if (global.gc) {
                     global.gc();
                 }
-            }, {
-                iterations: 10,
-                warmup: 1
-            });
+            }, samples(50));
         }, 60000);
     });
 
@@ -226,23 +213,20 @@ describe('Performance Benchmarks', () => {
             await suite.add('File Operations', async () => {
                 const terminal = new PseudoTerminal();
                 await terminal.spawn('node', [
-                    join(process.cwd(), 'dist/index.js'),
+                    FIXTURE,
                     'file-ops',
                     '--count', '100'
                 ]);
                 await terminal.waitFor('Processed 100 files', 5000);
                 terminal.dispose();
-            }, {
-                iterations: 20,
-                warmup: 2
-            });
+            }, samples(3));
         }, 60000);
 
         it('benchmark: Stream processing', async () => {
             await suite.add('Stream Processing', async () => {
                 const terminal = new PseudoTerminal();
                 await terminal.spawn('node', [
-                    join(process.cwd(), 'dist/index.js'),
+                    FIXTURE,
                     'stream-test'
                 ]);
 
@@ -254,26 +238,20 @@ describe('Performance Benchmarks', () => {
                 terminal.sendKey('ctrl-d');
                 await terminal.waitFor('Stream complete', 5000);
                 terminal.dispose();
-            }, {
-                iterations: 15,
-                warmup: 2
-            });
+            }, samples(3));
         }, 60000);
 
         it('benchmark: Configuration loading', async () => {
             await suite.add('Configuration Loading', async () => {
                 const terminal = new PseudoTerminal();
                 await terminal.spawn('node', [
-                    join(process.cwd(), 'dist/index.js'),
+                    FIXTURE,
                     '--config',
                     'test-config.json'
                 ]);
                 await terminal.waitFor('Config loaded', 2000);
                 terminal.dispose();
-            }, {
-                iterations: 40,
-                warmup: 4
-            });
+            }, samples(5));
         }, 60000);
     });
 
@@ -282,7 +260,7 @@ describe('Performance Benchmarks', () => {
             await suite.add('Project Generation', async () => {
                 const terminal = new PseudoTerminal({ cwd: '/tmp' });
                 await terminal.spawn('node', [
-                    join(process.cwd(), 'dist/index.js'),
+                    FIXTURE,
                     'scaffold',
                     'create',
                     `test-${Date.now()}`,
@@ -290,27 +268,21 @@ describe('Performance Benchmarks', () => {
                 ]);
                 await terminal.waitFor('Project created', 5000);
                 terminal.dispose();
-            }, {
-                iterations: 5,
-                warmup: 1
-            });
+            }, samples(2));
         }, 60000);
 
         it('benchmark: Template processing', async () => {
             await suite.add('Template Processing', async () => {
                 const terminal = new PseudoTerminal();
                 await terminal.spawn('node', [
-                    join(process.cwd(), 'dist/index.js'),
+                    FIXTURE,
                     'scaffold',
                     'process-template',
                     'cli-app'
                 ]);
                 await terminal.waitFor('Template processed', 3000);
                 terminal.dispose();
-            }, {
-                iterations: 20,
-                warmup: 2
-            });
+            }, samples(3));
         }, 60000);
     });
 

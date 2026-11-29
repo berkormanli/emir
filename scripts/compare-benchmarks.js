@@ -4,16 +4,36 @@
  * Compare benchmark results between two runs
  */
 
-import { readFileSync, writeFileSync, existsSync } from 'fs';
+import { readFileSync, writeFileSync, existsSync, mkdirSync } from 'fs';
 import { join } from 'path';
 
+/**
+ * Load a results file written by BenchmarkSuite (an array of metrics) or the
+ * older `{ benchmarks: [...] }` shape. Returns null when there is no usable
+ * file, for example when the baseline branch has no runnable benchmarks.
+ */
 function loadResults(filePath) {
     if (!existsSync(filePath)) {
         console.warn(`Warning: Benchmark results file not found: ${filePath}`);
-        return { benchmarks: [] };
+        return null;
     }
-    return JSON.parse(readFileSync(filePath, 'utf8'));
+    try {
+        const data = JSON.parse(readFileSync(filePath, 'utf8'));
+        const benchmarks = Array.isArray(data) ? data : data?.benchmarks;
+        if (!Array.isArray(benchmarks)) {
+            console.warn(`Warning: Unrecognized benchmark results format: ${filePath}`);
+            return null;
+        }
+        return { benchmarks };
+    } catch (error) {
+        console.warn(`Warning: Could not read ${filePath}: ${error.message}`);
+        return null;
+    }
 }
+
+// Percent change in ops/sec that counts as improved or regressed. Timing on
+// shared CI runners is noisy, so the workflow can raise it.
+const THRESHOLD = Number(process.env.BENCHMARK_REGRESSION_THRESHOLD ?? 5);
 
 function compareResults(main, pr) {
     const mainBenchmarks = {};
@@ -60,7 +80,7 @@ function compareResults(main, pr) {
 
         comparison.push({
             name,
-            status: improvement > 5 ? 'improved' : improvement < -5 ? 'regressed' : 'stable',
+            status: improvement > THRESHOLD ? 'improved' : improvement < -THRESHOLD ? 'regressed' : 'stable',
             improvement,
             durationChange,
             opsPerSecond: {
@@ -161,19 +181,29 @@ if (!mainFile || !prFile) {
 
 const mainResults = loadResults(mainFile);
 const prResults = loadResults(prFile);
-const comparison = compareResults(mainResults, prResults);
 
-// Generate markdown report
-const markdown = generateMarkdownReport(comparison);
+if (!prResults || prResults.benchmarks.length === 0) {
+    console.error('\n❌ The benchmarks on this branch did not produce results.');
+    process.exit(1);
+}
+
+const hasBaseline = Boolean(mainResults && mainResults.benchmarks.length > 0);
+const comparison = compareResults(hasBaseline ? mainResults : { benchmarks: [] }, prResults);
+
+let markdown = generateMarkdownReport(comparison);
+if (!hasBaseline) {
+    markdown = '_No baseline: the base branch did not produce benchmark results, so every benchmark is listed as new._\n\n' + markdown;
+}
 
 // Save comparison
+mkdirSync('tests/benchmark-results', { recursive: true });
 const outputPath = join('tests/benchmark-results', 'comparison.md');
 writeFileSync(outputPath, markdown);
 
 // Also save detailed JSON
 writeFileSync(
     join('tests/benchmark-results', 'comparison.json'),
-    JSON.stringify({ comparison, main: mainResults, pr: prResults }, null, 2)
+    JSON.stringify({ comparison, threshold: THRESHOLD, main: mainResults, pr: prResults }, null, 2)
 );
 
 // Print to console

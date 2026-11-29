@@ -19,7 +19,7 @@
     "test:unit": "vitest run tests/**/*.test.ts",
     "test:e2e": "bun scripts/run-e2e-tests.ts",
     "test:ci": "bun run test && bun run test:e2e",
-    "test:benchmark": "vitest run tests/benchmarks/",
+    "test:benchmark": "bun run build && vitest run tests/benchmarks/",
     "demo:runtime": "bun examples/runtime-demo.ts",
     "docs:build": "typedoc && bun run docs:generate-examples",
     "docs:generate-examples": "bun scripts/generate-examples.ts",
