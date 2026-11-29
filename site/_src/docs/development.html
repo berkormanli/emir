@@ -1,0 +1,57 @@
+<!-- title: Development | lede: Work on emir itself: run the tests, type-check, build the package and edit this site. -->
+
+<h2>Setup</h2>
+<pre data-lang="bash">
+git clone https://github.com/berkormanli/emir.git
+cd emir
+bun install
+</pre>
+
+<h2>Scripts</h2>
+<div class="table-wrap"><table>
+    <thead><tr><th>Command</th><th>What it does</th></tr></thead>
+    <tbody>
+        <tr><td><code>bun run test</code></td><td>Vitest: unit, integration and performance tests</td></tr>
+        <tr><td><code>bun run test:watch</code></td><td>Vitest in watch mode</td></tr>
+        <tr><td><code>bun run test:e2e</code></td><td>End-to-end tests that drive the CLI and TUI in a pseudo-terminal</td></tr>
+        <tr><td><code>bun run test:ci</code></td><td>Unit and end-to-end tests together</td></tr>
+        <tr><td><code>bun run bench</code></td><td>Rendering performance tests in <code>tests/perf</code></td></tr>
+        <tr><td><code>bun run typecheck</code></td><td>Type-check the library and the examples</td></tr>
+        <tr><td><code>bun run build</code></td><td>Build <code>dist/index.js</code> and the type declarations</td></tr>
+        <tr><td><code>bun run docs:build</code></td><td>Generate TypeDoc API documentation</td></tr>
+    </tbody>
+</table></div>
+
+<h2>Repository layout</h2>
+<div class="table-wrap"><table>
+    <thead><tr><th>Path</th><th>Contents</th></tr></thead>
+    <tbody>
+        <tr><td><code>src/cli.ts</code></td><td><code>CLI</code> and <code>Command</code></td></tr>
+        <tr><td><code>src/tui/</code></td><td>The TUI, its components, input, rendering and runtime core</td></tr>
+        <tr><td><code>src/tui/components/</code></td><td>The extended component library</td></tr>
+        <tr><td><code>src/cli-tui/</code></td><td><code>HybridCLI</code>, TUI commands and scaffolding</td></tr>
+        <tr><td><code>src/testing/</code></td><td>Pseudo-terminal and benchmark helpers for tests</td></tr>
+        <tr><td><code>tests/</code></td><td>CLI, TUI, hybrid, end-to-end, performance and benchmark tests</td></tr>
+        <tr><td><code>examples/</code></td><td>Runnable demos</td></tr>
+        <tr><td><code>site/</code></td><td>This website</td></tr>
+    </tbody>
+</table></div>
+
+<h2>Testing TUIs</h2>
+<p><code>tui.sendInput(data)</code> feeds raw input to a running TUI, so tests can press keys without a real terminal. The end-to-end suite uses the pseudo-terminal helper in <code>src/testing/pseudoterminal.ts</code> to run whole programs and inspect what they draw.</p>
+
+<h2>Editing this site</h2>
+<p>The site is plain static HTML in <code>site/</code>, with no framework and no dependencies. Pages are built from fragments in <code>site/_src/</code>:</p>
+<pre data-lang="bash">
+bun site/build.mjs          # or: node site/build.mjs
+bunx serve site             # or any static file server
+</pre>
+<ul>
+    <li><code>site/_src/index.html</code> is the landing page.</li>
+    <li><code>site/_src/docs/*.html</code> are the docs pages. The first line of each holds its title and summary. The sidebar order is the <code>NAV</code> list in <code>site/build.mjs</code>.</li>
+    <li>Write code samples as <code>&lt;pre data-lang="ts"&gt;</code> (or <code>bash</code> or <code>text</code>), escaping <code>&lt;</code> as <code>&amp;lt;</code>. The build highlights them and adds copy buttons.</li>
+    <li>The generated <code>site/index.html</code> and <code>site/docs/</code> are committed, so the folder can be served as it is by GitHub Pages or any static host.</li>
+</ul>
+
+<h2>Contributing</h2>
+<p>Bug reports and pull requests are welcome on <a href="https://github.com/berkormanli/emir">GitHub</a>. Run <code>bun run test</code> and <code>bun run typecheck</code> before you open a pull request, and add an example or test for new components.</p>

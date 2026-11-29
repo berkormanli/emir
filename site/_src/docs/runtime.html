@@ -1,0 +1,130 @@
+<!-- title: Runtime core | lede: A lower-level runtime for larger apps: task scheduling and animation, an event bus, a reactive state store, advanced input handling and diagnostics. -->
+
+<div class="callout"><p>The <code>TUI</code> class is enough for most apps. Reach for <code>RuntimeCore</code> when you need scheduled work, cross-component events or centralized state. The runtime uses its own <code>RuntimeFocusManager</code>, separate from the <code>FocusManager</code> that <code>TUI</code> uses.</p></div>
+
+<h2>Starting the runtime</h2>
+<pre data-lang="ts">
+import { RuntimeCore } from 'emir';
+
+const runtime = new RuntimeCore({
+    enableDiagnostics: true,
+    enableMetrics: true,
+    targetFPS: 60
+});
+
+await runtime.initialize();
+await runtime.start();
+
+runtime.registerComponent(myComponent);
+await runtime.handleInput(inputEvent);
+</pre>
+<div class="table-wrap"><table>
+    <thead><tr><th>Config</th><th>Meaning</th></tr></thead>
+    <tbody>
+        <tr><td><code>enableDiagnostics</code></td><td>Turn on the diagnostics system</td></tr>
+        <tr><td><code>enableMetrics</code></td><td>Collect performance metrics</td></tr>
+        <tr><td><code>enableLogging</code></td><td>Verbose logging</td></tr>
+        <tr><td><code>targetFPS</code></td><td>Target frame rate (default 60)</td></tr>
+        <tr><td><code>maxHistorySize</code></td><td>Event history size</td></tr>
+        <tr><td><code>maxQueueSize</code></td><td>Maximum event queue size</td></tr>
+    </tbody>
+</table></div>
+
+<h2>Scheduler</h2>
+<p>Five priority levels, one-off and repeating tasks, property animations with easing, and throttling.</p>
+<pre data-lang="ts">
+import { TaskPriority, EasingFunction } from 'emir';
+
+runtime.scheduler.scheduleTask(() => refresh(), TaskPriority.High, 1000);        // once, after 1 s
+runtime.scheduler.scheduleRepeatingTask(() => poll(), 5000, 10, TaskPriority.Normal); // every 5 s, 10 times
+
+runtime.scheduler.animate(
+    bar, 'progress', 0, 100, 2000, EasingFunction.EaseOut,
+    (value) => bar.setProgress(value),
+    () => console.error('done')
+);
+
+const throttled = runtime.scheduler.throttle(() => redraw(), 60);
+</pre>
+<p>Easing functions: <code>Linear</code>, <code>EaseIn</code>, <code>EaseOut</code>, <code>EaseInOut</code>, <code>EaseInQuad</code>, <code>EaseOutQuad</code>, <code>EaseInCubic</code>, <code>EaseOutCubic</code>, <code>Bounce</code> and <code>Elastic</code>.</p>
+
+<h2>Event bus</h2>
+<p>Typed events with priorities, filters, middleware and a history for debugging.</p>
+<pre data-lang="ts">
+import { EventType, EventPriority } from 'emir';
+
+runtime.eventBus.subscribe(EventType.ComponentStateChanged, (event) => {
+    console.error('changed', event.data);
+}, { priority: EventPriority.High, filter: (event) => event.source === myComponent });
+
+await runtime.eventBus.emit(EventType.UserAction, { action: 'save' }, myComponent);
+
+runtime.eventBus.use((event, next) => {
+    console.error('event', event.type);
+    next();
+});
+</pre>
+
+<h2>State store</h2>
+<p>Path-based reactive state with selective subscriptions, batching and snapshots you can restore.</p>
+<pre data-lang="ts">
+runtime.stateStore.subscribe(['user', 'profile'], (state) => renderProfile(state));
+
+await runtime.stateStore.set(['user', 'name'], 'Ada');
+await runtime.stateStore.merge(['settings'], { theme: 'dark', fontSize: 14 });
+
+await runtime.stateStore.batch(async () => {
+    await runtime.stateStore.set(['loading'], true);
+    await runtime.stateStore.delete(['errors']);
+    await runtime.stateStore.push(['history'], action);
+});
+
+const snapshot = runtime.stateStore.createSnapshot('Before save');
+await runtime.stateStore.restoreSnapshot(snapshot);
+</pre>
+<p>Mutation types (<code>MutationType</code>): set, update, delete, merge, push, pop, shift, unshift and splice.</p>
+
+<h2>Enhanced input</h2>
+<p><code>EnhancedInputManager</code> adds keymaps, input modes and macro recording on top of the basic parser.</p>
+<pre data-lang="ts">
+const vim = {
+    name: 'vim',
+    bindings: new Map([
+        ['h', { command: 'move-left' }],
+        ['j', { command: 'move-down' }],
+        ['k', { command: 'move-up' }],
+        ['l', { command: 'move-right' }]
+    ])
+};
+runtime.inputManager.registerKeymap('vim', vim);
+runtime.inputManager.setActiveKeymap('vim');
+
+runtime.inputManager.startRecordingMacro('demo');
+// ... input happens ...
+runtime.inputManager.stopRecordingMacro();
+runtime.inputManager.playMacro('demo');
+</pre>
+
+<h2>Focus containers</h2>
+<pre data-lang="ts">
+import { FocusDirection } from 'emir';
+
+runtime.focusManager.createContainer('main-form', true, true);
+runtime.focusManager.addComponent(nameInput, 'main-form', 1);
+runtime.focusManager.focusComponent(nameInput);
+runtime.focusManager.moveFocus(FocusDirection.Up); // directional navigation in grids
+</pre>
+
+<h2>Diagnostics</h2>
+<pre data-lang="ts">
+import { DiagnosticCategory } from 'emir';
+
+runtime.diagnostics.error(DiagnosticCategory.Network, 'Failed to fetch data', apiComponent, err);
+runtime.diagnostics.warning(DiagnosticCategory.Performance, 'Slow render', 'renderer', { frameTime: 45 });
+
+runtime.diagnostics.configureErrorOverlay({ enabled: true, maxErrors: 10, showStackTrace: true });
+runtime.diagnostics.configurePerfCounter({ enabled: true, position: 'top-right', showFPS: true, showMemory: true });
+
+console.error(runtime.diagnostics.generateReport());
+</pre>
+<p>Run <code>bun examples/runtime-demo.ts</code> to see all of this together. The original design notes are in <a href="https://github.com/berkormanli/emir/blob/main/docs/RUNTIME_CORE.md"><code>docs/RUNTIME_CORE.md</code></a>.</p>

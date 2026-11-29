@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Keys, mouse and focus · emir docs</title>
+<meta name="description" content="Raw terminal input becomes structured InputEvents. Keys go to the focused component, shortcuts run first, and the mouse focuses whatever you click.">
+<link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;700&family=Schibsted+Grotesk:wght@400;500;600;700;800&display=swap">
+<link rel="stylesheet" href="../assets/site.css">
+</head>
+<body>
+<a class="skip-link" href="#main">Skip to content</a>
+<header class="topbar topbar--docs">
+    <div class="topbar__inner">
+        <a class="brand" href="../index.html" aria-label="emir home"><span class="brand__prompt">$</span>emir<span class="brand__cursor" aria-hidden="true"></span></a>
+        <span class="topbar__version">v0.0.1</span>
+        <nav class="topnav" aria-label="Site">
+            <a href="../docs/index.html" aria-current="page">Docs</a>
+            <a href="../docs/components.html">Components</a>
+            <a href="../docs/examples.html">Examples</a>
+            <a href="https://github.com/berkormanli/emir">GitHub</a>
+        </nav>
+        <button class="menu-toggle" type="button" aria-expanded="false" aria-controls="sidebar" data-menu-toggle>Contents</button>
+    </div>
+</header>
+<div class="docs">
+    <nav class="sidebar" id="sidebar" aria-label="Documentation">
+        <h2>Start here</h2>
+        <ul><li><a href="index.html">Introduction</a></li><li><a href="getting-started.html">Getting started</a></li></ul>
+        <h2>Guides</h2>
+        <ul><li><a href="cli.html">Commands and options</a></li><li><a href="tui.html">The TUI class</a></li><li><a href="components.html">Components</a></li><li><a href="input.html" aria-current="page">Keys, mouse and focus</a></li><li><a href="rendering.html">Rendering</a></li><li><a href="themes.html">Themes and terminals</a></li><li><a href="hybrid.html">Hybrid CLI/TUI apps</a></li></ul>
+        <h2>Going further</h2>
+        <ul><li><a href="runtime.html">Runtime core</a></li><li><a href="extended.html">Extended components</a></li><li><a href="examples.html">Examples</a></li><li><a href="api.html">API overview</a></li><li><a href="development.html">Development</a></li></ul>
+    </nav>
+    <main class="article" id="main">
+        <h1>Keys, mouse and focus</h1>
+        <p class="lede">Raw terminal input becomes structured InputEvents. Keys go to the focused component, shortcuts run first, and the mouse focuses whatever you click.</p>
+<h2 id="input-events">Input events<a class="anchor" href="#input-events" aria-label="Link to this section">#</a></h2>
+<div class="codeblock"><pre><code class="language-ts">{ <span class="tok-k">type</span>: <span class="tok-s">'key'</span>, key: <span class="tok-s">'up'</span>, ctrl: <span class="tok-k">false</span>, alt: <span class="tok-k">false</span>, shift: <span class="tok-k">false</span> }
+{ <span class="tok-k">type</span>: <span class="tok-s">'mouse'</span>, mouse: { x: <span class="tok-n">10</span>, y: <span class="tok-n">4</span>, button: <span class="tok-s">'left'</span>, action: <span class="tok-s">'press'</span> } } <span class="tok-c">// 0-based cells</span></code></pre><button class="copy" type="button" data-copy>Copy</button></div>
+
+<h2 id="keys">Keys<a class="anchor" href="#keys" aria-label="Link to this section">#</a></h2>
+<ul>
+    <li>Printable characters, plus <code>enter</code>, <code>escape</code>, <code>tab</code>, <code>backspace</code>, <code>delete</code>, <code>space</code>, the arrows, <code>home</code>/<code>end</code>, <code>pageup</code>/<code>pagedown</code>, <code>insert</code> and <code>f1</code>–<code>f12</code>.</li>
+    <li>Ctrl, Alt and Shift modifiers, for example Ctrl+↑ and Shift+Tab.</li>
+    <li>Several keys arriving in one read, such as a paste, become separate events.</li>
+    <li>Escape sequences split across reads are reassembled.</li>
+</ul>
+
+<h2 id="shortcuts">Shortcuts<a class="anchor" href="#shortcuts" aria-label="Link to this section">#</a></h2>
+<div class="codeblock"><pre><code class="language-ts">tui.<span class="tok-f">onKey</span>(<span class="tok-s">'ctrl+s'</span>, () =&gt; <span class="tok-f">save</span>());
+tui.<span class="tok-f">onKey</span>(<span class="tok-s">'f1'</span>, () =&gt; <span class="tok-f">showHelp</span>());
+tui.<span class="tok-f">onKey</span>(<span class="tok-s">'alt+x'</span>, () =&gt; tui.<span class="tok-f">stop</span>());
+tui.<span class="tok-f">onKey</span>(<span class="tok-s">'shift+tab'</span>, () =&gt; <span class="tok-k">false</span>); <span class="tok-c">// return false to let the key through</span></code></pre><button class="copy" type="button" data-copy>Copy</button></div>
+<p>Shortcuts run before the focused component. Return <code>false</code> from the handler to pass the key on. Remove a shortcut with <code>tui.offKey(combo)</code>.</p>
+<div class="callout"><p>Avoid binding plain letters if a text field might need them. A shortcut on <code>q</code> fires even while someone types in a form.</p></div>
+
+<h2 id="mouse">Mouse<a class="anchor" href="#mouse" aria-label="Link to this section">#</a></h2>
+<p>Enable it with <code>new TUI(..., { mouse: true })</code>. emir reports <code>press</code>, <code>release</code>, <code>drag</code>, <code>move</code> and <code>scroll</code> (<code>wheel-up</code>/<code>wheel-down</code>) using SGR encoding, so coordinates stay correct on wide terminals.</p>
+<div class="codeblock"><pre><code class="language-ts"><span class="tok-k">import</span> { getMouseEvent } <span class="tok-k">from</span> <span class="tok-s">'emir'</span>;
+
+tui.<span class="tok-f">onMouse</span>((event) =&gt; {
+    <span class="tok-k">const</span> mouse = <span class="tok-f">getMouseEvent</span>(event);
+    <span class="tok-k">if</span> (mouse?.action === <span class="tok-s">'press'</span>) console.<span class="tok-f">error</span>(mouse.x, mouse.y);
+});</code></pre><button class="copy" type="button" data-copy>Copy</button></div>
+<p><code>getMouseEvent(event)</code> also accepts the shorthand <code>{ type: 'mouse', position, button }</code> form.</p>
+
+<h2 id="focus">Focus<a class="anchor" href="#focus" aria-label="Link to this section">#</a></h2>
+<ul>
+    <li>Key events go only to the focused component, so components never compete for a key.</li>
+    <li><kbd>Tab</kbd>/<kbd>Shift</kbd>+<kbd>Tab</kbd> cycle focus when the focused component doesn't use Tab itself.</li>
+    <li>A mouse press focuses the topmost component under the pointer. Drags and releases stay with the component that received the press.</li>
+    <li>Move focus from code with <code>tui.focus(id)</code>, <code>focusNext()</code> and <code>focusPrevious()</code>, and read it with <code>getFocusedComponent()</code>.</li>
+</ul>
+
+<h2 id="built-in-keys">Built-in keys<a class="anchor" href="#built-in-keys" aria-label="Link to this section">#</a></h2>
+<div class="table-wrap"><table>
+    <thead><tr><th>Key</th><th>Default</th><th>Option</th></tr></thead>
+    <tbody>
+        <tr><td><kbd>Ctrl</kbd>+<kbd>C</kbd></td><td>Stops the app</td><td><code>exitOnCtrlC</code></td></tr>
+        <tr><td><kbd>Esc</kbd></td><td>Stops the app, but only if no component handled it</td><td><code>exitOnEscape</code></td></tr>
+        <tr><td><kbd>Ctrl</kbd>+<kbd>Z</kbd></td><td>Suspends to the shell (not on Windows)</td><td><code>suspendOnCtrlZ</code></td></tr>
+    </tbody>
+</table></div>
+
+<h2 id="lower-level-pieces">Lower-level pieces<a class="anchor" href="#lower-level-pieces" aria-label="Link to this section">#</a></h2>
+<p><code>InputManager</code>, <code>FocusManager</code>, <code>parseInputSequence</code>, <code>normalizeKeyCombo</code> and <code>eventToKeyCombo</code> are exported for custom setups. For keymaps, modes and macros, see <code>EnhancedInputManager</code> in <a href="runtime.html">Runtime core</a>.</p>
+        <nav class="pager" aria-label="Previous and next page">
+            <a href="components.html"><small>Previous</small>Components</a>
+            <a class="pager__next" href="rendering.html"><small>Next</small>Rendering</a>
+        </nav>
+        <p class="edit"><a href="https://github.com/berkormanli/emir/edit/main/site/_src/docs/input.html">Edit this page on GitHub</a></p>
+    </main>
+    <aside class="toc" aria-label="On this page">
+        <h2>On this page</h2>
+        <ul><li><a href="#input-events">Input events</a></li><li><a href="#keys">Keys</a></li><li><a href="#shortcuts">Shortcuts</a></li><li><a href="#mouse">Mouse</a></li><li><a href="#focus">Focus</a></li><li><a href="#built-in-keys">Built-in keys</a></li><li><a href="#lower-level-pieces">Lower-level pieces</a></li></ul>
+    </aside>
+</div>
+<footer class="footer">
+    <div class="wrap">
+        <span>emir is MIT licensed. Built for Bun, runs on Node 18+.</span>
+        <nav aria-label="Footer">
+            <a href="../docs/index.html">Docs</a>
+            <a href="../docs/getting-started.html">Getting started</a>
+            <a href="https://github.com/berkormanli/emir">Source</a>
+            <a href="https://github.com/berkormanli/emir/issues">Issues</a>
+            <a href="https://github.com/berkormanli/emir/blob/main/LICENSE">License</a>
+        </nav>
+    </div>
+</footer>
+<script src="../assets/site.js" defer></script>
+</body>
+</html>

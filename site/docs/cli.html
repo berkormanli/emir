@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Commands and options · emir docs</title>
+<meta name="description" content="The CLI class dispatches to commands. Each command declares its options and receives the parsed arguments and option values.">
+<link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;700&family=Schibsted+Grotesk:wght@400;500;600;700;800&display=swap">
+<link rel="stylesheet" href="../assets/site.css">
+</head>
+<body>
+<a class="skip-link" href="#main">Skip to content</a>
+<header class="topbar topbar--docs">
+    <div class="topbar__inner">
+        <a class="brand" href="../index.html" aria-label="emir home"><span class="brand__prompt">$</span>emir<span class="brand__cursor" aria-hidden="true"></span></a>
+        <span class="topbar__version">v0.0.1</span>
+        <nav class="topnav" aria-label="Site">
+            <a href="../docs/index.html" aria-current="page">Docs</a>
+            <a href="../docs/components.html">Components</a>
+            <a href="../docs/examples.html">Examples</a>
+            <a href="https://github.com/berkormanli/emir">GitHub</a>
+        </nav>
+        <button class="menu-toggle" type="button" aria-expanded="false" aria-controls="sidebar" data-menu-toggle>Contents</button>
+    </div>
+</header>
+<div class="docs">
+    <nav class="sidebar" id="sidebar" aria-label="Documentation">
+        <h2>Start here</h2>
+        <ul><li><a href="index.html">Introduction</a></li><li><a href="getting-started.html">Getting started</a></li></ul>
+        <h2>Guides</h2>
+        <ul><li><a href="cli.html" aria-current="page">Commands and options</a></li><li><a href="tui.html">The TUI class</a></li><li><a href="components.html">Components</a></li><li><a href="input.html">Keys, mouse and focus</a></li><li><a href="rendering.html">Rendering</a></li><li><a href="themes.html">Themes and terminals</a></li><li><a href="hybrid.html">Hybrid CLI/TUI apps</a></li></ul>
+        <h2>Going further</h2>
+        <ul><li><a href="runtime.html">Runtime core</a></li><li><a href="extended.html">Extended components</a></li><li><a href="examples.html">Examples</a></li><li><a href="api.html">API overview</a></li><li><a href="development.html">Development</a></li></ul>
+    </nav>
+    <main class="article" id="main">
+        <h1>Commands and options</h1>
+        <p class="lede">The CLI class dispatches to commands. Each command declares its options and receives the parsed arguments and option values.</p>
+<h2 id="a-complete-example">A complete example<a class="anchor" href="#a-complete-example" aria-label="Link to this section">#</a></h2>
+<div class="codeblock"><pre><code class="language-ts"><span class="tok-k">import</span> { <span class="tok-t">CLI</span>, <span class="tok-t">Command</span> } <span class="tok-k">from</span> <span class="tok-s">'emir'</span>;
+
+<span class="tok-k">const</span> cli = <span class="tok-k">new</span> <span class="tok-f">CLI</span>(<span class="tok-s">'myapp'</span>, <span class="tok-s">'1.0.0'</span>, <span class="tok-s">'A sample CLI application'</span>);
+
+cli.<span class="tok-f">addGlobalOption</span>({
+    short: <span class="tok-s">'c'</span>,
+    long: <span class="tok-s">'config'</span>,
+    description: <span class="tok-s">'Specify config file path'</span>,
+    hasValue: <span class="tok-k">true</span>,
+    defaultValue: <span class="tok-s">'./config.json'</span>
+});
+
+<span class="tok-k">const</span> build = <span class="tok-k">new</span> <span class="tok-f">Command</span>(<span class="tok-s">'build'</span>, <span class="tok-s">'Build the project'</span>, (args, options) =&gt; {
+    console.<span class="tok-f">log</span>(<span class="tok-s">'Building'</span>, args, options);
+});
+build.<span class="tok-f">addOption</span>({ short: <span class="tok-s">'w'</span>, long: <span class="tok-s">'watch'</span>, description: <span class="tok-s">'Enable watch mode'</span> });
+build.<span class="tok-f">addOption</span>({ short: <span class="tok-s">'o'</span>, long: <span class="tok-s">'output'</span>, description: <span class="tok-s">'Output directory'</span>, hasValue: <span class="tok-k">true</span>, defaultValue: <span class="tok-s">'./dist'</span> });
+
+cli.<span class="tok-f">addCommand</span>(build);
+<span class="tok-k">await</span> cli.<span class="tok-f">parse</span>(process.argv.<span class="tok-f">slice</span>(<span class="tok-n">2</span>)); <span class="tok-c">// returns the action's promise for async actions</span></code></pre><button class="copy" type="button" data-copy>Copy</button></div>
+<div class="codeblock"><pre><code class="language-bash"><span class="tok-f">myapp</span> build src <span class="tok-p">--watch</span> <span class="tok-p">-o</span> out
+<span class="tok-c"># Building [ "src" ] { watch: true, output: "out", ... }</span></code></pre><button class="copy" type="button" data-copy>Copy</button></div>
+
+<h2 id="options">Options<a class="anchor" href="#options" aria-label="Link to this section">#</a></h2>
+<p>An option is a plain object:</p>
+<div class="codeblock"><pre><code class="language-ts"><span class="tok-k">interface</span> <span class="tok-t">Option</span> {
+    short?: string;        <span class="tok-c">// single letter, used as -x</span>
+    long: string;          <span class="tok-c">// used as --name, and as the key in `options`</span>
+    description: string;   <span class="tok-c">// shown in help</span>
+    hasValue?: boolean;    <span class="tok-c">// takes a value instead of being a flag</span>
+    defaultValue?: any;    <span class="tok-c">// used when the option is omitted</span>
+}</code></pre><button class="copy" type="button" data-copy>Copy</button></div>
+<p>Add options to one command with <code>command.addOption()</code>, or to every command with <code>cli.addGlobalOption()</code>.</p>
+
+<h2 id="parsing-rules">Parsing rules<a class="anchor" href="#parsing-rules" aria-label="Link to this section">#</a></h2>
+<div class="table-wrap"><table>
+    <thead><tr><th>Input</th><th>Result</th></tr></thead>
+    <tbody>
+        <tr><td><code>--watch</code>, <code>-w</code></td><td>Boolean flag, parsed as <code>true</code></td></tr>
+        <tr><td><code>--output dist</code></td><td>Value in the next argument</td></tr>
+        <tr><td><code>--output=dist</code></td><td>Value after <code>=</code></td></tr>
+        <tr><td><code>-o dist</code></td><td>Short option with a value</td></tr>
+        <tr><td>Option omitted</td><td><code>defaultValue</code>, if set</td></tr>
+        <tr><td><code>-- anything --here</code></td><td>Everything after <code>--</code> is passed through as positional arguments</td></tr>
+    </tbody>
+</table></div>
+<p>Positional arguments arrive in the action's <code>args</code> array in order. Option values arrive in <code>options</code>, keyed by the long name.</p>
+
+<h2 id="actions">Actions<a class="anchor" href="#actions" aria-label="Link to this section">#</a></h2>
+<div class="codeblock"><pre><code class="language-ts"><span class="tok-k">type</span> <span class="tok-t">CommandAction</span> = (args: string[], options: <span class="tok-t">Record</span>&lt;string, any&gt;) =&gt; <span class="tok-k">void</span> | <span class="tok-t">Promise</span>&lt;<span class="tok-k">void</span>&gt;;</code></pre><button class="copy" type="button" data-copy>Copy</button></div>
+<p>Actions can be async. <code>cli.parse()</code> returns the action's promise, so <code>await</code> it when the action does I/O and you want errors to surface where you called it.</p>
+
+<h2 id="help-and-version">Help and version<a class="anchor" href="#help-and-version" aria-label="Link to this section">#</a></h2>
+<p>These are generated from the names, descriptions and options you declared:</p>
+<div class="codeblock"><pre><code class="language-bash"><span class="tok-f">myapp</span> <span class="tok-p">--help</span>          <span class="tok-c"># program description, commands and global options</span>
+<span class="tok-f">myapp</span> build <span class="tok-p">--help</span>    <span class="tok-c"># one command's options and defaults</span>
+<span class="tok-f">myapp</span> <span class="tok-p">--version</span>       <span class="tok-c"># 1.0.0</span></code></pre><button class="copy" type="button" data-copy>Copy</button></div>
+<p>You can also call <code>cli.showHelp()</code>, <code>cli.showCommandHelp(name)</code>, <code>cli.showVersion()</code> and <code>command.showHelp()</code> yourself, and look a command up with <code>cli.getCommand(name)</code>.</p>
+
+<h2 id="upgrading-to-a-hybrid-app">Upgrading to a hybrid app<a class="anchor" href="#upgrading-to-a-hybrid-app" aria-label="Link to this section">#</a></h2>
+<p><code>HybridCLI</code> extends <code>CLI</code>, so swapping the class keeps every command working and adds <code>-i</code>. See <a href="hybrid.html">Hybrid CLI/TUI apps</a>.</p>
+        <nav class="pager" aria-label="Previous and next page">
+            <a href="getting-started.html"><small>Previous</small>Getting started</a>
+            <a class="pager__next" href="tui.html"><small>Next</small>The TUI class</a>
+        </nav>
+        <p class="edit"><a href="https://github.com/berkormanli/emir/edit/main/site/_src/docs/cli.html">Edit this page on GitHub</a></p>
+    </main>
+    <aside class="toc" aria-label="On this page">
+        <h2>On this page</h2>
+        <ul><li><a href="#a-complete-example">A complete example</a></li><li><a href="#options">Options</a></li><li><a href="#parsing-rules">Parsing rules</a></li><li><a href="#actions">Actions</a></li><li><a href="#help-and-version">Help and version</a></li><li><a href="#upgrading-to-a-hybrid-app">Upgrading to a hybrid app</a></li></ul>
+    </aside>
+</div>
+<footer class="footer">
+    <div class="wrap">
+        <span>emir is MIT licensed. Built for Bun, runs on Node 18+.</span>
+        <nav aria-label="Footer">
+            <a href="../docs/index.html">Docs</a>
+            <a href="../docs/getting-started.html">Getting started</a>
+            <a href="https://github.com/berkormanli/emir">Source</a>
+            <a href="https://github.com/berkormanli/emir/issues">Issues</a>
+            <a href="https://github.com/berkormanli/emir/blob/main/LICENSE">License</a>
+        </nav>
+    </div>
+</footer>
+<script src="../assets/site.js" defer></script>
+</body>
+</html>

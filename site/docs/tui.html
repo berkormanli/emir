@@ -1,0 +1,152 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The TUI class · emir docs</title>
+<meta name="description" content="TUI owns the terminal while your app runs. It sets up raw mode and the alternate screen, routes input to components, renders frames and puts everything back when it stops.">
+<link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;700&family=Schibsted+Grotesk:wght@400;500;600;700;800&display=swap">
+<link rel="stylesheet" href="../assets/site.css">
+</head>
+<body>
+<a class="skip-link" href="#main">Skip to content</a>
+<header class="topbar topbar--docs">
+    <div class="topbar__inner">
+        <a class="brand" href="../index.html" aria-label="emir home"><span class="brand__prompt">$</span>emir<span class="brand__cursor" aria-hidden="true"></span></a>
+        <span class="topbar__version">v0.0.1</span>
+        <nav class="topnav" aria-label="Site">
+            <a href="../docs/index.html" aria-current="page">Docs</a>
+            <a href="../docs/components.html">Components</a>
+            <a href="../docs/examples.html">Examples</a>
+            <a href="https://github.com/berkormanli/emir">GitHub</a>
+        </nav>
+        <button class="menu-toggle" type="button" aria-expanded="false" aria-controls="sidebar" data-menu-toggle>Contents</button>
+    </div>
+</header>
+<div class="docs">
+    <nav class="sidebar" id="sidebar" aria-label="Documentation">
+        <h2>Start here</h2>
+        <ul><li><a href="index.html">Introduction</a></li><li><a href="getting-started.html">Getting started</a></li></ul>
+        <h2>Guides</h2>
+        <ul><li><a href="cli.html">Commands and options</a></li><li><a href="tui.html" aria-current="page">The TUI class</a></li><li><a href="components.html">Components</a></li><li><a href="input.html">Keys, mouse and focus</a></li><li><a href="rendering.html">Rendering</a></li><li><a href="themes.html">Themes and terminals</a></li><li><a href="hybrid.html">Hybrid CLI/TUI apps</a></li></ul>
+        <h2>Going further</h2>
+        <ul><li><a href="runtime.html">Runtime core</a></li><li><a href="extended.html">Extended components</a></li><li><a href="examples.html">Examples</a></li><li><a href="api.html">API overview</a></li><li><a href="development.html">Development</a></li></ul>
+    </nav>
+    <main class="article" id="main">
+        <h1>The TUI class</h1>
+        <p class="lede">TUI owns the terminal while your app runs. It sets up raw mode and the alternate screen, routes input to components, renders frames and puts everything back when it stops.</p>
+<h2 id="lifecycle">Lifecycle<a class="anchor" href="#lifecycle" aria-label="Link to this section">#</a></h2>
+<div class="codeblock"><pre><code class="language-ts"><span class="tok-k">import</span> { <span class="tok-t">TUI</span> } <span class="tok-k">from</span> <span class="tok-s">'emir'</span>;
+
+<span class="tok-k">const</span> tui = <span class="tok-k">new</span> <span class="tok-f">TUI</span>(<span class="tok-s">'demo'</span>, <span class="tok-s">'1.0.0'</span>, <span class="tok-s">'Demo app'</span>, { exitProcess: <span class="tok-k">false</span> });
+tui.<span class="tok-f">setRootComponent</span>(myComponent);
+<span class="tok-k">await</span> tui.<span class="tok-f">run</span>();        <span class="tok-c">// start() and wait until the TUI stops</span></code></pre><button class="copy" type="button" data-copy>Copy</button></div>
+<ul>
+    <li><code>start()</code> takes over the terminal and resolves once the first frame is drawn. It rejects with an explanation when there is no usable terminal.</li>
+    <li><code>run()</code> starts and then resolves when the TUI stops. <code>waitUntilExit()</code> waits for an already-started TUI.</li>
+    <li><code>stop()</code> restores the terminal. emir also restores it on process exit, SIGINT, SIGTERM and uncaught errors, so a crash never leaves the shell in raw mode.</li>
+    <li><code>suspend()</code> drops back to the shell. Ctrl+Z does this by default and <code>fg</code> resumes and redraws (not on Windows).</li>
+</ul>
+
+<h2 id="options">Options<a class="anchor" href="#options" aria-label="Link to this section">#</a></h2>
+<div class="table-wrap"><table>
+    <thead><tr><th>Option</th><th>Default</th><th>Meaning</th></tr></thead>
+    <tbody>
+        <tr><td><code>renderMode</code></td><td><code>'full'</code></td><td><code>'diff'</code> redraws only changed cells. See <a href="rendering.html">Rendering</a>.</td></tr>
+        <tr><td><code>mouse</code></td><td><code>false</code></td><td>Enable mouse clicks, drags and wheel</td></tr>
+        <tr><td><code>exitOnCtrlC</code></td><td><code>true</code></td><td>Stop on Ctrl+C</td></tr>
+        <tr><td><code>exitOnEscape</code></td><td><code>true</code></td><td>Stop on an Escape no component handled</td></tr>
+        <tr><td><code>exitProcess</code></td><td><code>true</code></td><td>Call <code>process.exit(0)</code> after stopping on Ctrl+C or Escape. Set <code>false</code> to return from <code>run()</code> instead.</td></tr>
+        <tr><td><code>alternateScreen</code></td><td><code>true</code></td><td>Restore the previous terminal content on exit</td></tr>
+        <tr><td><code>autoFocus</code></td><td><code>true</code></td><td>Focus the first focusable component on start</td></tr>
+        <tr><td><code>suspendOnCtrlZ</code></td><td><code>true</code></td><td>Ctrl+Z suspends to the shell</td></tr>
+        <tr><td><code>refreshInterval</code></td><td><code>0</code></td><td>Re-render dirty components every N ms, for animations and background updates</td></tr>
+        <tr><td><code>theme</code></td><td></td><td>Theme name or object applied on start</td></tr>
+    </tbody>
+</table></div>
+
+<h2 id="adding-components">Adding components<a class="anchor" href="#adding-components" aria-label="Link to this section">#</a></h2>
+<p>Most apps have one root component, usually a layout container:</p>
+<div class="codeblock"><pre><code class="language-ts">tui.<span class="tok-f">setRootComponent</span>(layout);                    <span class="tok-c">// layouts fill the terminal</span>
+tui.<span class="tok-f">setRootComponent</span>(dialog, { center: <span class="tok-k">true</span> });  <span class="tok-c">// others are centered</span></code></pre><button class="copy" type="button" data-copy>Copy</button></div>
+<p><code>setRootComponent()</code> stretches layout containers (<code>Box</code>, <code>Flex</code>, <code>Grid</code>) to fill the terminal and keeps them sized as it resizes. Other components are centered. Pass <code>{ fill, center }</code> to choose.</p>
+<p>For several independently positioned components, use <code>addComponent()</code>, <code>removeComponent(id)</code> and <code>getComponent(id)</code>.</p>
+
+<h2 id="useful-methods">Useful methods<a class="anchor" href="#useful-methods" aria-label="Link to this section">#</a></h2>
+<div class="table-wrap"><table>
+    <thead><tr><th>Method</th><th>What it does</th></tr></thead>
+    <tbody>
+        <tr><td><code>focus(id)</code>, <code>focusNext()</code>, <code>focusPrevious()</code></td><td>Move keyboard focus</td></tr>
+        <tr><td><code>onKey(combo, handler)</code>, <code>offKey(combo)</code></td><td>Global shortcuts such as <code>'ctrl+s'</code></td></tr>
+        <tr><td><code>onMouse(handler)</code></td><td>Receive every mouse event</td></tr>
+        <tr><td><code>onResize(cb)</code>, <code>onStop(cb)</code></td><td>React to terminal resizes and shutdown</td></tr>
+        <tr><td><code>requestRender()</code></td><td>Schedule a frame. Several calls coalesce into one.</td></tr>
+        <tr><td><code>setRenderMode(mode)</code></td><td>Switch between <code>'full'</code> and <code>'diff'</code> at runtime</td></tr>
+        <tr><td><code>sendInput(data)</code></td><td>Feed raw input, which is handy in tests</td></tr>
+        <tr><td><code>getTerminalSize()</code>, <code>getCapabilities()</code></td><td>Inspect the terminal</td></tr>
+        <tr><td><code>isRunning()</code></td><td>Whether the TUI currently owns the terminal</td></tr>
+    </tbody>
+</table></div>
+
+<h2 id="writing-a-component">Writing a component<a class="anchor" href="#writing-a-component" aria-label="Link to this section">#</a></h2>
+<p>Extend <code>BaseComponent</code> and implement <code>render()</code>, which returns the component's text. Override <code>handleInput()</code> to react to input, and return <code>true</code> when you handled the event so it doesn't propagate.</p>
+<div class="codeblock"><pre><code class="language-ts"><span class="tok-k">import</span> { <span class="tok-t">BaseComponent</span>, <span class="tok-k">type</span> <span class="tok-t">InputEvent</span> } <span class="tok-k">from</span> <span class="tok-s">'emir'</span>;
+
+<span class="tok-k">class</span> <span class="tok-t">Counter</span> <span class="tok-k">extends</span> <span class="tok-t">BaseComponent</span> {
+    <span class="tok-k">private</span> count = <span class="tok-n">0</span>;
+
+    <span class="tok-f">constructor</span>(id: string) {
+        <span class="tok-k">super</span>(id, { x: <span class="tok-n">2</span>, y: <span class="tok-n">1</span> }, { width: <span class="tok-n">20</span>, height: <span class="tok-n">1</span> });
+    }
+
+    <span class="tok-f">handleInput</span>(event: <span class="tok-t">InputEvent</span>): boolean {
+        <span class="tok-k">if</span> (event.<span class="tok-k">type</span> === <span class="tok-s">'key'</span> &amp;&amp; event.key === <span class="tok-s">'space'</span>) {
+            <span class="tok-k">this</span>.count++;
+            <span class="tok-k">this</span>.<span class="tok-f">markDirty</span>();   <span class="tok-c">// ask for a redraw</span>
+            <span class="tok-k">return</span> <span class="tok-k">true</span>;
+        }
+        <span class="tok-k">return</span> <span class="tok-k">false</span>;
+    }
+
+    <span class="tok-f">render</span>(): string {
+        <span class="tok-k">this</span>.<span class="tok-f">markClean</span>();
+        <span class="tok-k">return</span> <span class="tok-s">`Count: ${this.count} (space)`</span>;
+    }
+}</code></pre><button class="copy" type="button" data-copy>Copy</button></div>
+<ul>
+    <li>The constructor takes an id, a position and a size, all in terminal cells.</li>
+    <li>Call <code>markDirty()</code> whenever what you draw changes. The renderer skips clean components in diff mode.</li>
+    <li>Set <code>focusable = false</code> on components that should never take focus, such as labels.</li>
+</ul>
+
+<h2 id="live-updates">Live updates<a class="anchor" href="#live-updates" aria-label="Link to this section">#</a></h2>
+<p>For a clock, a log tail or a progress bar fed by background work, change the component's state, call <code>markDirty()</code>, then either call <code>tui.requestRender()</code> or set <code>refreshInterval</code> so dirty components redraw on a timer. Pair this with <code>renderMode: 'diff'</code> so each update writes only the changed cells.</p>
+        <nav class="pager" aria-label="Previous and next page">
+            <a href="cli.html"><small>Previous</small>Commands and options</a>
+            <a class="pager__next" href="components.html"><small>Next</small>Components</a>
+        </nav>
+        <p class="edit"><a href="https://github.com/berkormanli/emir/edit/main/site/_src/docs/tui.html">Edit this page on GitHub</a></p>
+    </main>
+    <aside class="toc" aria-label="On this page">
+        <h2>On this page</h2>
+        <ul><li><a href="#lifecycle">Lifecycle</a></li><li><a href="#options">Options</a></li><li><a href="#adding-components">Adding components</a></li><li><a href="#useful-methods">Useful methods</a></li><li><a href="#writing-a-component">Writing a component</a></li><li><a href="#live-updates">Live updates</a></li></ul>
+    </aside>
+</div>
+<footer class="footer">
+    <div class="wrap">
+        <span>emir is MIT licensed. Built for Bun, runs on Node 18+.</span>
+        <nav aria-label="Footer">
+            <a href="../docs/index.html">Docs</a>
+            <a href="../docs/getting-started.html">Getting started</a>
+            <a href="https://github.com/berkormanli/emir">Source</a>
+            <a href="https://github.com/berkormanli/emir/issues">Issues</a>
+            <a href="https://github.com/berkormanli/emir/blob/main/LICENSE">License</a>
+        </nav>
+    </div>
+</footer>
+<script src="../assets/site.js" defer></script>
+</body>
+</html>

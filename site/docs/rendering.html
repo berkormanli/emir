@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rendering · emir docs</title>
+<meta name="description" content="Components produce text, and the TUI turns it into terminal output. Choose between redrawing every frame and writing only what changed.">
+<link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;700&family=Schibsted+Grotesk:wght@400;500;600;700;800&display=swap">
+<link rel="stylesheet" href="../assets/site.css">
+</head>
+<body>
+<a class="skip-link" href="#main">Skip to content</a>
+<header class="topbar topbar--docs">
+    <div class="topbar__inner">
+        <a class="brand" href="../index.html" aria-label="emir home"><span class="brand__prompt">$</span>emir<span class="brand__cursor" aria-hidden="true"></span></a>
+        <span class="topbar__version">v0.0.1</span>
+        <nav class="topnav" aria-label="Site">
+            <a href="../docs/index.html" aria-current="page">Docs</a>
+            <a href="../docs/components.html">Components</a>
+            <a href="../docs/examples.html">Examples</a>
+            <a href="https://github.com/berkormanli/emir">GitHub</a>
+        </nav>
+        <button class="menu-toggle" type="button" aria-expanded="false" aria-controls="sidebar" data-menu-toggle>Contents</button>
+    </div>
+</header>
+<div class="docs">
+    <nav class="sidebar" id="sidebar" aria-label="Documentation">
+        <h2>Start here</h2>
+        <ul><li><a href="index.html">Introduction</a></li><li><a href="getting-started.html">Getting started</a></li></ul>
+        <h2>Guides</h2>
+        <ul><li><a href="cli.html">Commands and options</a></li><li><a href="tui.html">The TUI class</a></li><li><a href="components.html">Components</a></li><li><a href="input.html">Keys, mouse and focus</a></li><li><a href="rendering.html" aria-current="page">Rendering</a></li><li><a href="themes.html">Themes and terminals</a></li><li><a href="hybrid.html">Hybrid CLI/TUI apps</a></li></ul>
+        <h2>Going further</h2>
+        <ul><li><a href="runtime.html">Runtime core</a></li><li><a href="extended.html">Extended components</a></li><li><a href="examples.html">Examples</a></li><li><a href="api.html">API overview</a></li><li><a href="development.html">Development</a></li></ul>
+    </nav>
+    <main class="article" id="main">
+        <h1>Rendering</h1>
+        <p class="lede">Components produce text, and the TUI turns it into terminal output. Choose between redrawing every frame and writing only what changed.</p>
+<h2 id="two-render-modes">Two render modes<a class="anchor" href="#two-render-modes" aria-label="Link to this section">#</a></h2>
+<div class="table-wrap"><table>
+    <thead><tr><th>Mode</th><th>How it works</th><th>Best for</th></tr></thead>
+    <tbody>
+        <tr><td><code>'full'</code> (default)</td><td>Clears the screen and redraws every frame</td><td>Simple apps and maximum compatibility</td></tr>
+        <tr><td><code>'diff'</code></td><td>Draws into an off-screen <code>ScreenBuffer</code>, compares it with the previous frame and writes only the changed cells</td><td>Dashboards, clocks, logs and anything that updates often</td></tr>
+    </tbody>
+</table></div>
+<div class="codeblock"><pre><code class="language-ts"><span class="tok-k">const</span> tui = <span class="tok-k">new</span> <span class="tok-f">TUI</span>(<span class="tok-s">'dash'</span>, <span class="tok-s">'1.0.0'</span>, <span class="tok-s">'Dashboard'</span>, { renderMode: <span class="tok-s">'diff'</span>, refreshInterval: <span class="tok-n">250</span> });
+tui.<span class="tok-f">setRenderMode</span>(<span class="tok-s">'full'</span>); <span class="tok-c">// can be switched at runtime</span></code></pre><button class="copy" type="button" data-copy>Copy</button></div>
+
+<h2 id="what-the-diff-renderer-saves">What the diff renderer saves<a class="anchor" href="#what-the-diff-renderer-saves" aria-label="Link to this section">#</a></h2>
+<ul>
+    <li>An unchanged frame writes nothing, and a one-character change writes a few bytes.</li>
+    <li>It caches the output of components that are not dirty.</li>
+    <li>It skips components that are off-screen.</li>
+    <li>It reuses its cell buffers between frames instead of allocating new ones.</li>
+</ul>
+<p><code>tui.getLastFrameSize()</code> reports how many bytes the last frame wrote, which is useful when you tune an app.</p>
+
+<h2 id="dirty-tracking">Dirty tracking<a class="anchor" href="#dirty-tracking" aria-label="Link to this section">#</a></h2>
+<p>Components mark themselves dirty when they change (<code>markDirty()</code>) and clean when they render (<code>markClean()</code>). <code>tui.requestRender()</code> coalesces several updates into one frame, so updating ten components in a loop costs one redraw.</p>
+
+<h2 id="lower-level-engine">Lower-level engine<a class="anchor" href="#lower-level-engine" aria-label="Link to this section">#</a></h2>
+<p>For custom pipelines the package also exports <code>RenderEngine</code>, <code>RenderBuffer</code> (with dirty regions), <code>FrameThrottler</code>, <code>AdvancedContainer</code>, <code>EnhancedWindowManager</code> (snapping and tiling), and virtualized views (<code>VirtualizedList</code>, <code>VirtualizedTable</code> and <code>VirtualizedLog</code>) that render only the visible rows of very large data sets. <code>examples/rendering-layout-demo.ts</code> shows them working together.</p>
+        <nav class="pager" aria-label="Previous and next page">
+            <a href="input.html"><small>Previous</small>Keys, mouse and focus</a>
+            <a class="pager__next" href="themes.html"><small>Next</small>Themes and terminals</a>
+        </nav>
+        <p class="edit"><a href="https://github.com/berkormanli/emir/edit/main/site/_src/docs/rendering.html">Edit this page on GitHub</a></p>
+    </main>
+    <aside class="toc" aria-label="On this page">
+        <h2>On this page</h2>
+        <ul><li><a href="#two-render-modes">Two render modes</a></li><li><a href="#what-the-diff-renderer-saves">What the diff renderer saves</a></li><li><a href="#dirty-tracking">Dirty tracking</a></li><li><a href="#lower-level-engine">Lower-level engine</a></li></ul>
+    </aside>
+</div>
+<footer class="footer">
+    <div class="wrap">
+        <span>emir is MIT licensed. Built for Bun, runs on Node 18+.</span>
+        <nav aria-label="Footer">
+            <a href="../docs/index.html">Docs</a>
+            <a href="../docs/getting-started.html">Getting started</a>
+            <a href="https://github.com/berkormanli/emir">Source</a>
+            <a href="https://github.com/berkormanli/emir/issues">Issues</a>
+            <a href="https://github.com/berkormanli/emir/blob/main/LICENSE">License</a>
+        </nav>
+    </div>
+</footer>
+<script src="../assets/site.js" defer></script>
+</body>
+</html>

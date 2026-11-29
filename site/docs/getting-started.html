@@ -1,0 +1,150 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Getting started · emir docs</title>
+<meta name="description" content="Install emir, then build the same small tool three ways: as a command-line program, as a full-screen app and as a hybrid of both.">
+<link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;700&family=Schibsted+Grotesk:wght@400;500;600;700;800&display=swap">
+<link rel="stylesheet" href="../assets/site.css">
+</head>
+<body>
+<a class="skip-link" href="#main">Skip to content</a>
+<header class="topbar topbar--docs">
+    <div class="topbar__inner">
+        <a class="brand" href="../index.html" aria-label="emir home"><span class="brand__prompt">$</span>emir<span class="brand__cursor" aria-hidden="true"></span></a>
+        <span class="topbar__version">v0.0.1</span>
+        <nav class="topnav" aria-label="Site">
+            <a href="../docs/index.html" aria-current="page">Docs</a>
+            <a href="../docs/components.html">Components</a>
+            <a href="../docs/examples.html">Examples</a>
+            <a href="https://github.com/berkormanli/emir">GitHub</a>
+        </nav>
+        <button class="menu-toggle" type="button" aria-expanded="false" aria-controls="sidebar" data-menu-toggle>Contents</button>
+    </div>
+</header>
+<div class="docs">
+    <nav class="sidebar" id="sidebar" aria-label="Documentation">
+        <h2>Start here</h2>
+        <ul><li><a href="index.html">Introduction</a></li><li><a href="getting-started.html" aria-current="page">Getting started</a></li></ul>
+        <h2>Guides</h2>
+        <ul><li><a href="cli.html">Commands and options</a></li><li><a href="tui.html">The TUI class</a></li><li><a href="components.html">Components</a></li><li><a href="input.html">Keys, mouse and focus</a></li><li><a href="rendering.html">Rendering</a></li><li><a href="themes.html">Themes and terminals</a></li><li><a href="hybrid.html">Hybrid CLI/TUI apps</a></li></ul>
+        <h2>Going further</h2>
+        <ul><li><a href="runtime.html">Runtime core</a></li><li><a href="extended.html">Extended components</a></li><li><a href="examples.html">Examples</a></li><li><a href="api.html">API overview</a></li><li><a href="development.html">Development</a></li></ul>
+    </nav>
+    <main class="article" id="main">
+        <h1>Getting started</h1>
+        <p class="lede">Install emir, then build the same small tool three ways: as a command-line program, as a full-screen app and as a hybrid of both.</p>
+<h2 id="requirements">Requirements<a class="anchor" href="#requirements" aria-label="Link to this section">#</a></h2>
+<ul>
+    <li><a href="https://bun.sh">Bun</a>, or Node.js 18 or later</li>
+    <li>TypeScript 5 (a peer dependency, for the type declarations)</li>
+    <li>A terminal for the TUI parts. Without one, the CLI still works and the TUI explains why it can't start.</li>
+</ul>
+
+<h2 id="install">Install<a class="anchor" href="#install" aria-label="Link to this section">#</a></h2>
+<div class="codeblock"><pre><code class="language-bash"><span class="tok-f">bun</span> add emir</code></pre><button class="copy" type="button" data-copy>Copy</button></div>
+<p>With npm, run <code>npm install emir</code>. emir is an ES module, so with Node your project needs <code>"type": "module"</code> or <code>.mjs</code>/<code>.mts</code> files.</p>
+
+<h2 id="your-first-cli">Your first CLI<a class="anchor" href="#your-first-cli" aria-label="Link to this section">#</a></h2>
+<p>Create <code>greet.ts</code>:</p>
+<div class="codeblock"><pre><code class="language-ts"><span class="tok-k">import</span> { <span class="tok-t">CLI</span>, <span class="tok-t">Command</span> } <span class="tok-k">from</span> <span class="tok-s">'emir'</span>;
+
+<span class="tok-k">const</span> cli = <span class="tok-k">new</span> <span class="tok-f">CLI</span>(<span class="tok-s">'greet'</span>, <span class="tok-s">'1.0.0'</span>, <span class="tok-s">'Say hello from the terminal'</span>);
+
+<span class="tok-k">const</span> hello = <span class="tok-k">new</span> <span class="tok-f">Command</span>(<span class="tok-s">'hello'</span>, <span class="tok-s">'Greet someone'</span>, (args, options) =&gt; {
+    <span class="tok-k">const</span> name = args[<span class="tok-n">0</span>] ?? <span class="tok-s">'world'</span>;
+    <span class="tok-k">const</span> text = <span class="tok-s">`Hello, ${name}!`</span>;
+    console.<span class="tok-f">log</span>(options.shout ? text.<span class="tok-f">toUpperCase</span>() : text);
+});
+hello.<span class="tok-f">addOption</span>({ short: <span class="tok-s">'s'</span>, long: <span class="tok-s">'shout'</span>, description: <span class="tok-s">'Print in capitals'</span> });
+
+cli.<span class="tok-f">addCommand</span>(hello);
+<span class="tok-k">await</span> cli.<span class="tok-f">parse</span>(process.argv.<span class="tok-f">slice</span>(<span class="tok-n">2</span>));</code></pre><button class="copy" type="button" data-copy>Copy</button></div>
+<div class="codeblock"><pre><code class="language-bash"><span class="tok-f">bun</span> greet.ts hello Ada           <span class="tok-c"># Hello, Ada!</span>
+<span class="tok-f">bun</span> greet.ts hello Ada <span class="tok-p">--shout</span>   <span class="tok-c"># HELLO, ADA!</span>
+<span class="tok-f">bun</span> greet.ts <span class="tok-p">--help</span>              <span class="tok-c"># lists commands and global options</span>
+<span class="tok-f">bun</span> greet.ts hello <span class="tok-p">--help</span>        <span class="tok-c"># options for one command</span></code></pre><button class="copy" type="button" data-copy>Copy</button></div>
+<p>The full parsing rules are in <a href="cli.html">Commands and options</a>.</p>
+
+<h2 id="your-first-tui">Your first TUI<a class="anchor" href="#your-first-tui" aria-label="Link to this section">#</a></h2>
+<p>A TUI owns the whole terminal until it stops. Give it a root component and call <code>run()</code>:</p>
+<div class="codeblock"><pre><code class="language-ts"><span class="tok-k">import</span> { <span class="tok-t">TUI</span>, <span class="tok-t">Menu</span> } <span class="tok-k">from</span> <span class="tok-s">'emir'</span>;
+
+<span class="tok-k">const</span> tui = <span class="tok-k">new</span> <span class="tok-f">TUI</span>(<span class="tok-s">'demo'</span>, <span class="tok-s">'1.0.0'</span>, <span class="tok-s">'Demo app'</span>, { exitProcess: <span class="tok-k">false</span> });
+
+<span class="tok-k">const</span> menu = <span class="tok-k">new</span> <span class="tok-f">Menu</span>(<span class="tok-s">'main'</span>, [
+    { id: <span class="tok-s">'new'</span>, label: <span class="tok-s">'New file'</span>, shortcut: <span class="tok-s">'N'</span> },
+    { id: <span class="tok-s">'open'</span>, label: <span class="tok-s">'Open…'</span>, shortcut: <span class="tok-s">'O'</span> },
+    { id: <span class="tok-s">'quit'</span>, label: <span class="tok-s">'Quit'</span>, shortcut: <span class="tok-s">'Q'</span> }
+], { title: <span class="tok-s">'File'</span> });
+
+menu.<span class="tok-f">setOnSelect</span>((item) =&gt; {
+    <span class="tok-k">if</span> (item.id === <span class="tok-s">'quit'</span>) tui.<span class="tok-f">stop</span>();
+});
+
+tui.<span class="tok-f">setRootComponent</span>(menu); <span class="tok-c">// centered and focused</span>
+<span class="tok-k">await</span> tui.<span class="tok-f">run</span>();            <span class="tok-c">// resolves when the TUI stops</span>
+console.<span class="tok-f">log</span>(<span class="tok-s">'Back in the shell'</span>);</code></pre><button class="copy" type="button" data-copy>Copy</button></div>
+<p>Use the arrow keys to move and Enter to select, or press a shortcut letter. Ctrl+C or Escape also stops it. Because the TUI uses the alternate screen, your shell scrollback reappears untouched when it exits.</p>
+<div class="callout"><p><code>exitProcess: false</code> makes <code>run()</code> return instead of ending the process when the user presses Ctrl+C or Escape, so code after it still runs.</p></div>
+
+<h2 id="your-first-hybrid-app">Your first hybrid app<a class="anchor" href="#your-first-hybrid-app" aria-label="Link to this section">#</a></h2>
+<p><code>HybridCLI</code> is a <code>CLI</code> that also knows how to run commands interactively. Pair each command with an optional TUI version:</p>
+<div class="codeblock"><pre><code class="language-ts"><span class="tok-k">import</span> { <span class="tok-t">HybridCLI</span>, <span class="tok-t">Command</span>, <span class="tok-t">FormCommand</span>, <span class="tok-t">TextInput</span>, <span class="tok-t">CheckboxField</span> } <span class="tok-k">from</span> <span class="tok-s">'emir'</span>;
+
+<span class="tok-k">const</span> cli = <span class="tok-k">new</span> <span class="tok-f">HybridCLI</span>(<span class="tok-s">'greet'</span>, <span class="tok-s">'1.0.0'</span>, <span class="tok-s">'Say hello'</span>);
+
+<span class="tok-k">const</span> hello = <span class="tok-k">new</span> <span class="tok-f">Command</span>(<span class="tok-s">'hello'</span>, <span class="tok-s">'Greet someone'</span>, (args, options) =&gt; {
+    console.<span class="tok-f">log</span>(<span class="tok-s">`Hello, ${args[0] ?? 'world'}${options.shout ? '!!!' : '.'}`</span>);
+});
+hello.<span class="tok-f">addOption</span>({ short: <span class="tok-s">'s'</span>, long: <span class="tok-s">'shout'</span>, description: <span class="tok-s">'Add emphasis'</span> });
+
+<span class="tok-k">const</span> helloForm = <span class="tok-k">new</span> <span class="tok-f">FormCommand</span>(<span class="tok-s">'hello'</span>, <span class="tok-s">'Greet someone'</span>, [
+    <span class="tok-k">new</span> <span class="tok-f">TextInput</span>(<span class="tok-s">'name'</span>, <span class="tok-s">'Name'</span>, <span class="tok-s">''</span>, { required: <span class="tok-k">true</span> }),
+    <span class="tok-k">new</span> <span class="tok-f">CheckboxField</span>(<span class="tok-s">'shout'</span>, <span class="tok-s">'Shout'</span>, <span class="tok-k">false</span>, { text: <span class="tok-s">'Add emphasis'</span> })
+], (data) =&gt; {
+    console.<span class="tok-f">log</span>(<span class="tok-s">`Hello, ${data.name}${data.shout ? '!!!' : '.'}`</span>);
+});
+
+cli.<span class="tok-f">addHybridCommand</span>(hello, helloForm);
+<span class="tok-k">await</span> cli.<span class="tok-f">parseAsync</span>(process.argv.<span class="tok-f">slice</span>(<span class="tok-n">2</span>));</code></pre><button class="copy" type="button" data-copy>Copy</button></div>
+<div class="codeblock"><pre><code class="language-bash"><span class="tok-f">bun</span> greet.ts hello Ada <span class="tok-p">-s</span>   <span class="tok-c"># the CLI action</span>
+<span class="tok-f">bun</span> greet.ts <span class="tok-p">-i</span>             <span class="tok-c"># a menu of every command</span>
+<span class="tok-f">bun</span> greet.ts <span class="tok-p">-i</span> hello       <span class="tok-c"># straight to the form</span></code></pre><button class="copy" type="button" data-copy>Copy</button></div>
+
+<h2 id="next-steps">Next steps<a class="anchor" href="#next-steps" aria-label="Link to this section">#</a></h2>
+<ul>
+    <li><a href="tui.html">The TUI class</a> covers options, lifecycle and writing your own components.</li>
+    <li><a href="components.html">Components</a> documents every built-in component.</li>
+    <li><a href="hybrid.html">Hybrid apps</a> explains modes, shared state and dialogs that fall back to text prompts.</li>
+</ul>
+        <nav class="pager" aria-label="Previous and next page">
+            <a href="index.html"><small>Previous</small>Introduction</a>
+            <a class="pager__next" href="cli.html"><small>Next</small>Commands and options</a>
+        </nav>
+        <p class="edit"><a href="https://github.com/berkormanli/emir/edit/main/site/_src/docs/getting-started.html">Edit this page on GitHub</a></p>
+    </main>
+    <aside class="toc" aria-label="On this page">
+        <h2>On this page</h2>
+        <ul><li><a href="#requirements">Requirements</a></li><li><a href="#install">Install</a></li><li><a href="#your-first-cli">Your first CLI</a></li><li><a href="#your-first-tui">Your first TUI</a></li><li><a href="#your-first-hybrid-app">Your first hybrid app</a></li><li><a href="#next-steps">Next steps</a></li></ul>
+    </aside>
+</div>
+<footer class="footer">
+    <div class="wrap">
+        <span>emir is MIT licensed. Built for Bun, runs on Node 18+.</span>
+        <nav aria-label="Footer">
+            <a href="../docs/index.html">Docs</a>
+            <a href="../docs/getting-started.html">Getting started</a>
+            <a href="https://github.com/berkormanli/emir">Source</a>
+            <a href="https://github.com/berkormanli/emir/issues">Issues</a>
+            <a href="https://github.com/berkormanli/emir/blob/main/LICENSE">License</a>
+        </nav>
+    </div>
+</footer>
+<script src="../assets/site.js" defer></script>
+</body>
+</html>

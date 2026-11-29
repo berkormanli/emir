@@ -1,0 +1,69 @@
+<!-- title: Examples | lede: Runnable demos in the repository. Clone it, run bun install, and start any of them from the repository root. -->
+
+<pre data-lang="bash">
+git clone https://github.com/berkormanli/emir.git
+cd emir
+bun install
+</pre>
+
+<h2>CLI parsing</h2>
+<pre data-lang="bash">
+bun example.ts --help
+</pre>
+<p>Commands, global options and generated help.</p>
+
+<h2>First TUI</h2>
+<pre data-lang="bash">
+bun examples/tui-basic.ts
+</pre>
+<ul>
+    <li>A custom <code>BaseComponent</code> inside a bordered <code>Box</code></li>
+    <li>Terminal capability and platform detection</li>
+    <li>Live updates (a clock) with the <code>diff</code> renderer, so only changed cells are rewritten</li>
+    <li>Resize handling</li>
+    <li>Exit with <kbd>q</kbd> (an <code>onKey</code> shortcut), <kbd>Esc</kbd> or <kbd>Ctrl</kbd>+<kbd>C</kbd>. The terminal is restored and &ldquo;Goodbye!&rdquo; is printed.</li>
+</ul>
+
+<h2>Showcase</h2>
+<pre data-lang="bash">
+bun examples/showcase.ts
+</pre>
+<ul>
+    <li>A nested <code>Menu</code> with breadcrumb navigation on the left. Highlighting an entry swaps the panel on the right.</li>
+    <li>A <code>Form</code> with text, password, number, select and checkbox fields</li>
+    <li>A sortable, selectable <code>Table</code></li>
+    <li>A <code>BarChart</code> and a live <code>Sparkline</code></li>
+    <li>Determinate and indeterminate <code>ProgressBar</code>s</li>
+    <li>A modal <code>Dialog</code> on <kbd>F2</kbd></li>
+    <li><kbd>Tab</kbd> moves focus between the menu and the panel. The mouse works for clicks and the wheel.</li>
+</ul>
+
+<h2>Hybrid task manager</h2>
+<pre data-lang="bash">
+bun examples/hybrid-cli-example.ts --help
+bun examples/hybrid-cli-example.ts list --status pending
+bun examples/hybrid-cli-example.ts add "Write docs" --priority high
+bun examples/hybrid-cli-example.ts -i          # interactive menu of all commands
+bun examples/hybrid-cli-example.ts -i update   # one command, interactively
+</pre>
+<ul>
+    <li>Every command has a CLI version (arguments and options) and a TUI version (a table, a form, a nested menu, a confirmation, a progress bar and a wizard).</li>
+    <li>Tasks live in the CLI's shared state, so changes made in one command are visible in the next, in either mode.</li>
+    <li><code>cli.confirm()</code> shows a dialog in interactive mode and a <code>(y/n)</code> prompt otherwise.</li>
+    <li>Without a terminal (piped output, CI), <code>-i</code> explains why and prints the regular help.</li>
+</ul>
+<p>The terminal on the <a href="../index.html">home page</a> is a browser simulation of this example.</p>
+
+<h2>Runtime and extended modules</h2>
+<pre data-lang="bash">
+bun examples/runtime-demo.ts                 # RuntimeCore: scheduler, event bus, state store, diagnostics
+bun examples/rendering-layout-demo.ts        # RenderEngine, AdvancedContainer, virtualized views
+bun examples/component-library-demo.ts       # components from src/tui/components
+bun examples/theming-accessibility-demo.ts   # theming, accessibility and i18n
+</pre>
+
+<h2>Controls in every demo</h2>
+<ul>
+    <li><kbd>Ctrl</kbd>+<kbd>C</kbd> quits.</li>
+    <li><kbd>Esc</kbd> goes back or closes, and quits when nothing else uses it.</li>
+</ul>

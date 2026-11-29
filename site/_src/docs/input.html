@@ -1,0 +1,58 @@
+<!-- title: Keys, mouse and focus | lede: Raw terminal input becomes structured InputEvents. Keys go to the focused component, shortcuts run first, and the mouse focuses whatever you click. -->
+
+<h2>Input events</h2>
+<pre data-lang="ts">
+{ type: 'key', key: 'up', ctrl: false, alt: false, shift: false }
+{ type: 'mouse', mouse: { x: 10, y: 4, button: 'left', action: 'press' } } // 0-based cells
+</pre>
+
+<h2>Keys</h2>
+<ul>
+    <li>Printable characters, plus <code>enter</code>, <code>escape</code>, <code>tab</code>, <code>backspace</code>, <code>delete</code>, <code>space</code>, the arrows, <code>home</code>/<code>end</code>, <code>pageup</code>/<code>pagedown</code>, <code>insert</code> and <code>f1</code>–<code>f12</code>.</li>
+    <li>Ctrl, Alt and Shift modifiers, for example Ctrl+↑ and Shift+Tab.</li>
+    <li>Several keys arriving in one read, such as a paste, become separate events.</li>
+    <li>Escape sequences split across reads are reassembled.</li>
+</ul>
+
+<h2>Shortcuts</h2>
+<pre data-lang="ts">
+tui.onKey('ctrl+s', () => save());
+tui.onKey('f1', () => showHelp());
+tui.onKey('alt+x', () => tui.stop());
+tui.onKey('shift+tab', () => false); // return false to let the key through
+</pre>
+<p>Shortcuts run before the focused component. Return <code>false</code> from the handler to pass the key on. Remove a shortcut with <code>tui.offKey(combo)</code>.</p>
+<div class="callout"><p>Avoid binding plain letters if a text field might need them. A shortcut on <code>q</code> fires even while someone types in a form.</p></div>
+
+<h2>Mouse</h2>
+<p>Enable it with <code>new TUI(..., { mouse: true })</code>. emir reports <code>press</code>, <code>release</code>, <code>drag</code>, <code>move</code> and <code>scroll</code> (<code>wheel-up</code>/<code>wheel-down</code>) using SGR encoding, so coordinates stay correct on wide terminals.</p>
+<pre data-lang="ts">
+import { getMouseEvent } from 'emir';
+
+tui.onMouse((event) => {
+    const mouse = getMouseEvent(event);
+    if (mouse?.action === 'press') console.error(mouse.x, mouse.y);
+});
+</pre>
+<p><code>getMouseEvent(event)</code> also accepts the shorthand <code>{ type: 'mouse', position, button }</code> form.</p>
+
+<h2>Focus</h2>
+<ul>
+    <li>Key events go only to the focused component, so components never compete for a key.</li>
+    <li><kbd>Tab</kbd>/<kbd>Shift</kbd>+<kbd>Tab</kbd> cycle focus when the focused component doesn't use Tab itself.</li>
+    <li>A mouse press focuses the topmost component under the pointer. Drags and releases stay with the component that received the press.</li>
+    <li>Move focus from code with <code>tui.focus(id)</code>, <code>focusNext()</code> and <code>focusPrevious()</code>, and read it with <code>getFocusedComponent()</code>.</li>
+</ul>
+
+<h2>Built-in keys</h2>
+<div class="table-wrap"><table>
+    <thead><tr><th>Key</th><th>Default</th><th>Option</th></tr></thead>
+    <tbody>
+        <tr><td><kbd>Ctrl</kbd>+<kbd>C</kbd></td><td>Stops the app</td><td><code>exitOnCtrlC</code></td></tr>
+        <tr><td><kbd>Esc</kbd></td><td>Stops the app, but only if no component handled it</td><td><code>exitOnEscape</code></td></tr>
+        <tr><td><kbd>Ctrl</kbd>+<kbd>Z</kbd></td><td>Suspends to the shell (not on Windows)</td><td><code>suspendOnCtrlZ</code></td></tr>
+    </tbody>
+</table></div>
+
+<h2>Lower-level pieces</h2>
+<p><code>InputManager</code>, <code>FocusManager</code>, <code>parseInputSequence</code>, <code>normalizeKeyCombo</code> and <code>eventToKeyCombo</code> are exported for custom setups. For keymaps, modes and macros, see <code>EnhancedInputManager</code> in <a href="runtime.html">Runtime core</a>.</p>

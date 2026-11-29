@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Development · emir docs</title>
+<meta name="description" content="Work on emir itself: run the tests, type-check, build the package and edit this site.">
+<link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;700&family=Schibsted+Grotesk:wght@400;500;600;700;800&display=swap">
+<link rel="stylesheet" href="../assets/site.css">
+</head>
+<body>
+<a class="skip-link" href="#main">Skip to content</a>
+<header class="topbar topbar--docs">
+    <div class="topbar__inner">
+        <a class="brand" href="../index.html" aria-label="emir home"><span class="brand__prompt">$</span>emir<span class="brand__cursor" aria-hidden="true"></span></a>
+        <span class="topbar__version">v0.0.1</span>
+        <nav class="topnav" aria-label="Site">
+            <a href="../docs/index.html" aria-current="page">Docs</a>
+            <a href="../docs/components.html">Components</a>
+            <a href="../docs/examples.html">Examples</a>
+            <a href="https://github.com/berkormanli/emir">GitHub</a>
+        </nav>
+        <button class="menu-toggle" type="button" aria-expanded="false" aria-controls="sidebar" data-menu-toggle>Contents</button>
+    </div>
+</header>
+<div class="docs">
+    <nav class="sidebar" id="sidebar" aria-label="Documentation">
+        <h2>Start here</h2>
+        <ul><li><a href="index.html">Introduction</a></li><li><a href="getting-started.html">Getting started</a></li></ul>
+        <h2>Guides</h2>
+        <ul><li><a href="cli.html">Commands and options</a></li><li><a href="tui.html">The TUI class</a></li><li><a href="components.html">Components</a></li><li><a href="input.html">Keys, mouse and focus</a></li><li><a href="rendering.html">Rendering</a></li><li><a href="themes.html">Themes and terminals</a></li><li><a href="hybrid.html">Hybrid CLI/TUI apps</a></li></ul>
+        <h2>Going further</h2>
+        <ul><li><a href="runtime.html">Runtime core</a></li><li><a href="extended.html">Extended components</a></li><li><a href="examples.html">Examples</a></li><li><a href="api.html">API overview</a></li><li><a href="development.html" aria-current="page">Development</a></li></ul>
+    </nav>
+    <main class="article" id="main">
+        <h1>Development</h1>
+        <p class="lede">Work on emir itself: run the tests, type-check, build the package and edit this site.</p>
+<h2 id="setup">Setup<a class="anchor" href="#setup" aria-label="Link to this section">#</a></h2>
+<div class="codeblock"><pre><code class="language-bash"><span class="tok-f">git</span> clone https://github.com/berkormanli/emir.git
+<span class="tok-f">cd</span> emir
+<span class="tok-f">bun</span> install</code></pre><button class="copy" type="button" data-copy>Copy</button></div>
+
+<h2 id="scripts">Scripts<a class="anchor" href="#scripts" aria-label="Link to this section">#</a></h2>
+<div class="table-wrap"><table>
+    <thead><tr><th>Command</th><th>What it does</th></tr></thead>
+    <tbody>
+        <tr><td><code>bun run test</code></td><td>Vitest: unit, integration and performance tests</td></tr>
+        <tr><td><code>bun run test:watch</code></td><td>Vitest in watch mode</td></tr>
+        <tr><td><code>bun run test:e2e</code></td><td>End-to-end tests that drive the CLI and TUI in a pseudo-terminal</td></tr>
+        <tr><td><code>bun run test:ci</code></td><td>Unit and end-to-end tests together</td></tr>
+        <tr><td><code>bun run bench</code></td><td>Rendering performance tests in <code>tests/perf</code></td></tr>
+        <tr><td><code>bun run typecheck</code></td><td>Type-check the library and the examples</td></tr>
+        <tr><td><code>bun run build</code></td><td>Build <code>dist/index.js</code> and the type declarations</td></tr>
+        <tr><td><code>bun run docs:build</code></td><td>Generate TypeDoc API documentation</td></tr>
+    </tbody>
+</table></div>
+
+<h2 id="repository-layout">Repository layout<a class="anchor" href="#repository-layout" aria-label="Link to this section">#</a></h2>
+<div class="table-wrap"><table>
+    <thead><tr><th>Path</th><th>Contents</th></tr></thead>
+    <tbody>
+        <tr><td><code>src/cli.ts</code></td><td><code>CLI</code> and <code>Command</code></td></tr>
+        <tr><td><code>src/tui/</code></td><td>The TUI, its components, input, rendering and runtime core</td></tr>
+        <tr><td><code>src/tui/components/</code></td><td>The extended component library</td></tr>
+        <tr><td><code>src/cli-tui/</code></td><td><code>HybridCLI</code>, TUI commands and scaffolding</td></tr>
+        <tr><td><code>src/testing/</code></td><td>Pseudo-terminal and benchmark helpers for tests</td></tr>
+        <tr><td><code>tests/</code></td><td>CLI, TUI, hybrid, end-to-end, performance and benchmark tests</td></tr>
+        <tr><td><code>examples/</code></td><td>Runnable demos</td></tr>
+        <tr><td><code>site/</code></td><td>This website</td></tr>
+    </tbody>
+</table></div>
+
+<h2 id="testing-tuis">Testing TUIs<a class="anchor" href="#testing-tuis" aria-label="Link to this section">#</a></h2>
+<p><code>tui.sendInput(data)</code> feeds raw input to a running TUI, so tests can press keys without a real terminal. The end-to-end suite uses the pseudo-terminal helper in <code>src/testing/pseudoterminal.ts</code> to run whole programs and inspect what they draw.</p>
+
+<h2 id="editing-this-site">Editing this site<a class="anchor" href="#editing-this-site" aria-label="Link to this section">#</a></h2>
+<p>The site is plain static HTML in <code>site/</code>, with no framework and no dependencies. Pages are built from fragments in <code>site/_src/</code>:</p>
+<div class="codeblock"><pre><code class="language-bash"><span class="tok-f">bun</span> site/build.mjs          <span class="tok-c"># or: node site/build.mjs</span>
+<span class="tok-f">bunx</span> serve site             <span class="tok-c"># or any static file server</span></code></pre><button class="copy" type="button" data-copy>Copy</button></div>
+<ul>
+    <li><code>site/_src/index.html</code> is the landing page.</li>
+    <li><code>site/_src/docs/*.html</code> are the docs pages. The first line of each holds its title and summary. The sidebar order is the <code>NAV</code> list in <code>site/build.mjs</code>.</li>
+    <li>Write code samples as <code>&lt;pre data-lang="ts"&gt;</code> (or <code>bash</code> or <code>text</code>), escaping <code>&lt;</code> as <code>&amp;lt;</code>. The build highlights them and adds copy buttons.</li>
+    <li>The generated <code>site/index.html</code> and <code>site/docs/</code> are committed, so the folder can be served as it is by GitHub Pages or any static host.</li>
+</ul>
+
+<h2 id="contributing">Contributing<a class="anchor" href="#contributing" aria-label="Link to this section">#</a></h2>
+<p>Bug reports and pull requests are welcome on <a href="https://github.com/berkormanli/emir">GitHub</a>. Run <code>bun run test</code> and <code>bun run typecheck</code> before you open a pull request, and add an example or test for new components.</p>
+        <nav class="pager" aria-label="Previous and next page">
+            <a href="api.html"><small>Previous</small>API overview</a>
+            
+        </nav>
+        <p class="edit"><a href="https://github.com/berkormanli/emir/edit/main/site/_src/docs/development.html">Edit this page on GitHub</a></p>
+    </main>
+    <aside class="toc" aria-label="On this page">
+        <h2>On this page</h2>
+        <ul><li><a href="#setup">Setup</a></li><li><a href="#scripts">Scripts</a></li><li><a href="#repository-layout">Repository layout</a></li><li><a href="#testing-tuis">Testing TUIs</a></li><li><a href="#editing-this-site">Editing this site</a></li><li><a href="#contributing">Contributing</a></li></ul>
+    </aside>
+</div>
+<footer class="footer">
+    <div class="wrap">
+        <span>emir is MIT licensed. Built for Bun, runs on Node 18+.</span>
+        <nav aria-label="Footer">
+            <a href="../docs/index.html">Docs</a>
+            <a href="../docs/getting-started.html">Getting started</a>
+            <a href="https://github.com/berkormanli/emir">Source</a>
+            <a href="https://github.com/berkormanli/emir/issues">Issues</a>
+            <a href="https://github.com/berkormanli/emir/blob/main/LICENSE">License</a>
+        </nav>
+    </div>
+</footer>
+<script src="../assets/site.js" defer></script>
+</body>
+</html>

@@ -1,0 +1,200 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Components · emir docs</title>
+<meta name="description" content="The built-in components exported from the package root. Each one handles its own keys, focus and redraws.">
+<link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;700&family=Schibsted+Grotesk:wght@400;500;600;700;800&display=swap">
+<link rel="stylesheet" href="../assets/site.css">
+</head>
+<body>
+<a class="skip-link" href="#main">Skip to content</a>
+<header class="topbar topbar--docs">
+    <div class="topbar__inner">
+        <a class="brand" href="../index.html" aria-label="emir home"><span class="brand__prompt">$</span>emir<span class="brand__cursor" aria-hidden="true"></span></a>
+        <span class="topbar__version">v0.0.1</span>
+        <nav class="topnav" aria-label="Site">
+            <a href="../docs/index.html">Docs</a>
+            <a href="../docs/components.html" aria-current="page">Components</a>
+            <a href="../docs/examples.html">Examples</a>
+            <a href="https://github.com/berkormanli/emir">GitHub</a>
+        </nav>
+        <button class="menu-toggle" type="button" aria-expanded="false" aria-controls="sidebar" data-menu-toggle>Contents</button>
+    </div>
+</header>
+<div class="docs">
+    <nav class="sidebar" id="sidebar" aria-label="Documentation">
+        <h2>Start here</h2>
+        <ul><li><a href="index.html">Introduction</a></li><li><a href="getting-started.html">Getting started</a></li></ul>
+        <h2>Guides</h2>
+        <ul><li><a href="cli.html">Commands and options</a></li><li><a href="tui.html">The TUI class</a></li><li><a href="components.html" aria-current="page">Components</a></li><li><a href="input.html">Keys, mouse and focus</a></li><li><a href="rendering.html">Rendering</a></li><li><a href="themes.html">Themes and terminals</a></li><li><a href="hybrid.html">Hybrid CLI/TUI apps</a></li></ul>
+        <h2>Going further</h2>
+        <ul><li><a href="runtime.html">Runtime core</a></li><li><a href="extended.html">Extended components</a></li><li><a href="examples.html">Examples</a></li><li><a href="api.html">API overview</a></li><li><a href="development.html">Development</a></li></ul>
+    </nav>
+    <main class="article" id="main">
+        <h1>Components</h1>
+        <p class="lede">The built-in components exported from the package root. Each one handles its own keys, focus and redraws.</p>
+<h2 id="menu">Menu<a class="anchor" href="#menu" aria-label="Link to this section">#</a></h2>
+<p>A list of items with optional nested submenus, separators, shortcuts and descriptions.</p>
+<div class="codeblock"><pre><code class="language-ts"><span class="tok-k">import</span> { <span class="tok-t">Menu</span> } <span class="tok-k">from</span> <span class="tok-s">'emir'</span>;
+
+<span class="tok-k">const</span> menu = <span class="tok-k">new</span> <span class="tok-f">Menu</span>(<span class="tok-s">'nav'</span>, [
+    { id: <span class="tok-s">'file'</span>, label: <span class="tok-s">'File'</span>, subItems: [
+        { id: <span class="tok-s">'new'</span>, label: <span class="tok-s">'New'</span> },
+        { id: <span class="tok-s">'recent'</span>, label: <span class="tok-s">'Recent'</span>, subItems: [{ id: <span class="tok-s">'a'</span>, label: <span class="tok-s">'a.txt'</span> }] }
+    ] },
+    { id: <span class="tok-s">'sep'</span>, label: <span class="tok-s">''</span>, separator: <span class="tok-k">true</span> },
+    { id: <span class="tok-s">'quit'</span>, label: <span class="tok-s">'Quit'</span>, shortcut: <span class="tok-s">'Q'</span>, description: <span class="tok-s">'Leave the app'</span> }
+], { title: <span class="tok-s">'Main'</span>, showDescriptions: <span class="tok-k">true</span>, maxVisibleItems: <span class="tok-n">10</span> });
+
+menu.<span class="tok-f">setOnSelect</span>((item) =&gt; console.<span class="tok-f">log</span>(item.id));</code></pre><button class="copy" type="button" data-copy>Copy</button></div>
+<div class="table-wrap"><table>
+    <thead><tr><th>Keys</th><th>Action</th></tr></thead>
+    <tbody>
+        <tr><td><kbd>↑</kbd> <kbd>↓</kbd> <kbd>Home</kbd> <kbd>End</kbd> <kbd>PgUp</kbd> <kbd>PgDn</kbd></td><td>Move</td></tr>
+        <tr><td><kbd>Enter</kbd> / <kbd>Space</kbd></td><td>Select, or open a submenu</td></tr>
+        <tr><td><kbd>→</kbd></td><td>Open a submenu</td></tr>
+        <tr><td><kbd>←</kbd> / <kbd>Backspace</kbd> / <kbd>Esc</kbd></td><td>Back one level. Esc at the top level cancels.</td></tr>
+        <tr><td>Shortcut letter</td><td>Select that item</td></tr>
+    </tbody>
+</table></div>
+<p>The title row shows a breadcrumb (<code>Main › File › Recent</code>). The menu keeps the same size at every level, and long lists scroll.</p>
+<p><strong>Items</strong> take <code>id</code>, <code>label</code>, and optionally <code>value</code>, <code>description</code>, <code>disabled</code>, <code>separator</code>, <code>shortcut</code>, <code>icon</code> and <code>subItems</code>.</p>
+<p><strong>Options:</strong> <code>title</code>, <code>showBorder</code>, <code>borderStyle</code>, <code>showShortcuts</code>, <code>showIcons</code>, <code>showDescriptions</code>, <code>cycleSelection</code>, <code>autoFocus</code>, <code>showBreadcrumb</code>, <code>breadcrumbSeparator</code> and <code>maxVisibleItems</code>.</p>
+<p><strong>Navigating from code:</strong> <code>openSubmenu(id)</code>, <code>navigateBack()</code>, <code>navigateToRoot()</code>, <code>navigateTo(['file', 'recent'])</code>, <code>getBreadcrumb()</code>, <code>getDepth()</code>, <code>addItem()</code> and <code>removeItem()</code>.</p>
+
+<h2 id="form-and-fields">Form and fields<a class="anchor" href="#form-and-fields" aria-label="Link to this section">#</a></h2>
+<div class="codeblock"><pre><code class="language-ts"><span class="tok-k">import</span> { <span class="tok-t">Form</span>, <span class="tok-t">TextInput</span>, <span class="tok-t">PasswordInput</span>, <span class="tok-t">NumberInput</span>, <span class="tok-t">SelectField</span>, <span class="tok-t">CheckboxField</span> } <span class="tok-k">from</span> <span class="tok-s">'emir'</span>;
+
+<span class="tok-k">const</span> form = <span class="tok-k">new</span> <span class="tok-f">Form</span>(<span class="tok-s">'signup'</span>, [
+    <span class="tok-k">new</span> <span class="tok-f">TextInput</span>(<span class="tok-s">'name'</span>, <span class="tok-s">'Name'</span>, <span class="tok-s">''</span>, { required: <span class="tok-k">true</span>, placeholder: <span class="tok-s">'Your name'</span> }),
+    <span class="tok-k">new</span> <span class="tok-f">PasswordInput</span>(<span class="tok-s">'password'</span>, <span class="tok-s">'Password'</span>, <span class="tok-s">''</span>, { minLength: <span class="tok-n">8</span> }),
+    <span class="tok-k">new</span> <span class="tok-f">NumberInput</span>(<span class="tok-s">'age'</span>, <span class="tok-s">'Age'</span>, <span class="tok-n">30</span>, { min: <span class="tok-n">0</span>, max: <span class="tok-n">150</span> }),
+    <span class="tok-k">new</span> <span class="tok-f">SelectField</span>(<span class="tok-s">'editor'</span>, <span class="tok-s">'Editor'</span>, [<span class="tok-s">'Vim'</span>, <span class="tok-s">'Emacs'</span>, <span class="tok-s">'Helix'</span>], <span class="tok-s">'Helix'</span>, { required: <span class="tok-k">true</span> }),
+    <span class="tok-k">new</span> <span class="tok-f">CheckboxField</span>(<span class="tok-s">'tos'</span>, <span class="tok-s">'Terms'</span>, <span class="tok-k">false</span>, { text: <span class="tok-s">'I accept the terms'</span>, required: <span class="tok-k">true</span> })
+], { title: <span class="tok-s">'Sign up'</span>, submitText: <span class="tok-s">'Save'</span> });
+
+form.<span class="tok-f">setOnSubmit</span>((data) =&gt; console.<span class="tok-f">log</span>(data)); <span class="tok-c">// { name, password, age, editor, tos }</span></code></pre><button class="copy" type="button" data-copy>Copy</button></div>
+<ul>
+    <li><kbd>Tab</kbd> and <kbd>Shift</kbd>+<kbd>Tab</kbd> move between fields. <kbd>Enter</kbd> moves on, and submits from the last field. <kbd>Esc</kbd> cancels.</li>
+    <li>Validation runs as you leave a field and on submit. Errors appear under the field, and the form won't submit until it is valid.</li>
+    <li>Custom rules go in <code>validation: [{ validate: (v) => ..., message: '...' }]</code>.</li>
+</ul>
+<h3 id="field-types">Field types<a class="anchor" href="#field-types" aria-label="Link to this section">#</a></h3>
+<div class="table-wrap"><table>
+    <thead><tr><th>Field</th><th>Notes</th></tr></thead>
+    <tbody>
+        <tr><td><code>TextInput</code></td><td><code>required</code>, <code>placeholder</code>, length rules and custom validation</td></tr>
+        <tr><td><code>PasswordInput</code></td><td>Masked text input with the same rules, such as <code>minLength</code></td></tr>
+        <tr><td><code>NumberInput</code></td><td><code>min</code> and <code>max</code></td></tr>
+        <tr><td><code>SelectField</code></td><td><kbd>↑</kbd>/<kbd>↓</kbd> change the value directly. <kbd>Enter</kbd> or <kbd>Space</kbd> opens the list, where arrows and page keys move, typing a letter jumps to it, <kbd>Enter</kbd> picks and <kbd>Esc</kbd> closes. Options are strings or <code>{ label, value, disabled }</code>.</td></tr>
+        <tr><td><code>CheckboxField</code></td><td><kbd>Space</kbd> or <kbd>x</kbd> toggles it. With <code>required: true</code> it must be checked.</td></tr>
+    </tbody>
+</table></div>
+<p><strong>Form options:</strong> <code>title</code>, <code>showBorder</code>, <code>borderStyle</code>, <code>showLabels</code>, <code>labelPosition</code> (<code>'left'</code> or <code>'top'</code>), <code>submitText</code> and <code>cancelText</code>. To build your own field, extend <code>BaseFormField</code>.</p>
+
+<h2 id="table">Table<a class="anchor" href="#table" aria-label="Link to this section">#</a></h2>
+<div class="codeblock"><pre><code class="language-ts"><span class="tok-k">import</span> { <span class="tok-t">Table</span> } <span class="tok-k">from</span> <span class="tok-s">'emir'</span>;
+
+<span class="tok-k">const</span> table = <span class="tok-k">new</span> <span class="tok-f">Table</span>(<span class="tok-s">'people'</span>, [
+    { key: <span class="tok-s">'name'</span>, header: <span class="tok-s">'Name'</span>, width: <span class="tok-n">20</span> },
+    { key: <span class="tok-s">'commits'</span>, header: <span class="tok-s">'Commits'</span>, align: <span class="tok-s">'right'</span>, color: (v) =&gt; v &gt; <span class="tok-n">300</span> ? <span class="tok-n">2</span> : <span class="tok-n">7</span> }
+], rows, { selectable: <span class="tok-k">true</span>, sortable: <span class="tok-k">true</span>, alternateRowColor: <span class="tok-k">true</span> });
+
+table.<span class="tok-f">setOnSelect</span>((row) =&gt; console.<span class="tok-f">log</span>(row)); <span class="tok-c">// Enter on a row</span></code></pre><button class="copy" type="button" data-copy>Copy</button></div>
+<p><strong>Columns</strong> take <code>key</code> and <code>header</code>, plus <code>width</code>, <code>align</code>, <code>format(value, row)</code>, <code>sortable</code>, <code>color</code> (a number or a function), <code>truncate</code> and <code>wrap</code>.</p>
+<p><strong>Options</strong> include <code>borderStyle</code>, <code>showHeader</code>, <code>showRowNumbers</code>, <code>highlightHeader</code>, <code>alternateRowColor</code>, <code>pageSize</code>, <code>selectable</code>, <code>multiSelect</code>, <code>sortable</code>, <code>defaultSort</code>, <code>padding</code>, <code>minColumnWidth</code>, <code>maxColumnWidth</code> and <code>ellipsis</code>. The sorted column shows ▲ or ▼.</p>
+
+<h2 id="progressbar">ProgressBar<a class="anchor" href="#progressbar" aria-label="Link to this section">#</a></h2>
+<div class="codeblock"><pre><code class="language-ts"><span class="tok-k">import</span> { <span class="tok-t">ProgressBar</span> } <span class="tok-k">from</span> <span class="tok-s">'emir'</span>;
+
+<span class="tok-k">const</span> bar = <span class="tok-k">new</span> <span class="tok-f">ProgressBar</span>(<span class="tok-s">'download'</span>, { width: <span class="tok-n">40</span>, showPercentage: <span class="tok-k">true</span>, label: <span class="tok-s">'Downloading'</span> });
+bar.<span class="tok-f">setProgress</span>(<span class="tok-n">42</span>);
+
+<span class="tok-k">const</span> spinner = <span class="tok-k">new</span> <span class="tok-f">ProgressBar</span>(<span class="tok-s">'wait'</span>, { indeterminate: <span class="tok-k">true</span>, style: <span class="tok-s">'spinner'</span>, label: <span class="tok-s">'Waiting'</span> });</code></pre><button class="copy" type="button" data-copy>Copy</button></div>
+<p>Styles are <code>bar</code>, <code>blocks</code>, <code>line</code>, <code>dots</code> and <code>spinner</code>. Other options: <code>total</code>, <code>showValue</code>, <code>showLabel</code>, <code>fillChar</code>, <code>emptyChar</code>, <code>barStart</code>, <code>barEnd</code>, <code>color</code> and <code>animationSpeed</code>.</p>
+<div class="callout callout--warn"><p>Call <code>destroy()</code> on indeterminate bars you no longer show. It stops their animation timer.</p></div>
+
+<h2 id="box-flex-and-grid">Box, Flex and Grid<a class="anchor" href="#box-flex-and-grid" aria-label="Link to this section">#</a></h2>
+<div class="codeblock"><pre><code class="language-ts"><span class="tok-k">import</span> { <span class="tok-t">Box</span>, <span class="tok-t">Flex</span>, <span class="tok-t">Grid</span> } <span class="tok-k">from</span> <span class="tok-s">'emir'</span>;
+
+<span class="tok-k">const</span> box = <span class="tok-k">new</span> <span class="tok-f">Box</span>(<span class="tok-s">'panel'</span>, { border: <span class="tok-k">true</span>, borderStyle: <span class="tok-s">'rounded'</span>, title: <span class="tok-s">'Panel'</span>, padding: [<span class="tok-n">1</span>, <span class="tok-n">2</span>] });
+box.<span class="tok-f">setContent</span>(<span class="tok-s">'Plain text content'</span>);
+
+<span class="tok-k">const</span> row = <span class="tok-k">new</span> <span class="tok-f">Flex</span>(<span class="tok-s">'row'</span>, { direction: <span class="tok-s">'row'</span>, gap: <span class="tok-n">2</span>, justifyContent: <span class="tok-s">'space-between'</span>, alignItems: <span class="tok-s">'center'</span> });
+row.<span class="tok-f">addFlexItem</span>({ component: left, flexGrow: <span class="tok-n">1</span> });
+row.<span class="tok-f">addFlexItem</span>({ component: right, flexGrow: <span class="tok-n">2</span> });
+
+<span class="tok-k">const</span> grid = <span class="tok-k">new</span> <span class="tok-f">Grid</span>(<span class="tok-s">'grid'</span>, { columns: <span class="tok-s">'1fr 2fr 20px'</span>, rows: <span class="tok-n">2</span>, gap: <span class="tok-n">1</span> });
+grid.<span class="tok-f">addGridItem</span>({ component: header, column: <span class="tok-n">0</span>, row: <span class="tok-n">0</span>, columnSpan: <span class="tok-n">3</span> });</code></pre><button class="copy" type="button" data-copy>Copy</button></div>
+<h3 id="box">Box<a class="anchor" href="#box" aria-label="Link to this section">#</a></h3>
+<p><code>padding</code>, <code>margin</code>, <code>border</code>, <code>borderStyle</code> (<code>single</code>, <code>double</code>, <code>rounded</code>, <code>thick</code>, <code>none</code>), <code>title</code>, <code>titleAlign</code>, <code>horizontalAlign</code>, <code>verticalAlign</code>, <code>backgroundColor</code>, <code>content</code> and <code>overflow</code>. With <code>overflow: 'scroll'</code> a box scrolls with PgUp/PgDn, the arrow keys and the mouse wheel.</p>
+<h3 id="flex">Flex<a class="anchor" href="#flex" aria-label="Link to this section">#</a></h3>
+<p>Supports <code>direction</code> (including the <code>-reverse</code> variants), <code>flexWrap</code>, <code>gap</code>, <code>rowGap</code>, <code>columnGap</code>, <code>justifyContent</code> and <code>alignItems</code>. Items take <code>flexGrow</code>, <code>flexShrink</code>, <code>flexBasis</code>, <code>alignSelf</code>, <code>minSize</code> and <code>maxSize</code>.</p>
+<h3 id="grid">Grid<a class="anchor" href="#grid" aria-label="Link to this section">#</a></h3>
+<p>Tracks accept numbers, <code>fr</code>, <code>%</code> and fixed sizes. Items take <code>column</code>, <code>row</code>, <code>columnSpan</code>, <code>rowSpan</code>, <code>alignSelf</code> and <code>justifySelf</code>, and are auto-placed when you leave the position out.</p>
+
+<h2 id="windows-modals-and-dialogs">Windows, modals and dialogs<a class="anchor" href="#windows-modals-and-dialogs" aria-label="Link to this section">#</a></h2>
+<div class="codeblock"><pre><code class="language-ts"><span class="tok-k">import</span> { <span class="tok-t">Dialog</span> } <span class="tok-k">from</span> <span class="tok-s">'emir'</span>;
+
+<span class="tok-k">const</span> dialog = <span class="tok-k">new</span> <span class="tok-f">Dialog</span>(<span class="tok-s">'confirm'</span>, {
+    <span class="tok-k">type</span>: <span class="tok-s">'confirm'</span>,
+    title: <span class="tok-s">'Delete file'</span>,
+    message: <span class="tok-s">'This cannot be undone.'</span>,
+    buttons: <span class="tok-s">'yes-no'</span>  <span class="tok-c">// 'ok' | 'ok-cancel' | 'yes-no' | 'yes-no-cancel' | 'retry-cancel' | custom</span>
+});
+dialog.<span class="tok-f">setOnResult</span>((result) =&gt; console.<span class="tok-f">log</span>(result.buttonId)); <span class="tok-c">// 'yes' | 'no'</span>
+tui.<span class="tok-f">setRootComponent</span>(dialog);
+dialog.<span class="tok-f">show</span>();</code></pre><button class="copy" type="button" data-copy>Copy</button></div>
+<ul>
+    <li><strong>Dialog</strong> sizes itself to fit its message, input and buttons. <code>type: 'prompt'</code> adds a text input. Read it from <code>result.inputValue</code> and check it with <code>inputValidation</code>, which returns <code>true</code> or an error message. Other options: <code>defaultButton</code>, <code>cancelButton</code>, <code>inputPlaceholder</code>, <code>inputDefaultValue</code>, <code>icon</code> and <code>iconStyle</code>.</li>
+    <li><strong>Window</strong> is a bordered box that can be <code>movable</code>, <code>resizable</code>, <code>closable</code>, <code>minimizable</code> and <code>maximizable</code>, with <code>minWidth</code>/<code>maxWidth</code> limits and <code>onClose</code>, <code>onMove</code>, <code>onResize</code> and focus callbacks.</li>
+    <li><strong>WindowManager</strong> handles stacking, focus, Alt+Tab, modals and an optional taskbar, with <code>maxWindows</code>, <code>cascadeOffset</code>, <code>snapToGrid</code> and <code>gridSize</code>.</li>
+    <li><strong>Modal</strong> draws a shaded overlay and takes all input while it is shown. It supports <code>escapeToClose</code> and <code>clickOutsideToClose</code>.</li>
+</ul>
+
+<h2 id="charts">Charts<a class="anchor" href="#charts" aria-label="Link to this section">#</a></h2>
+<div class="codeblock"><pre><code class="language-ts"><span class="tok-k">import</span> { <span class="tok-t">BarChart</span>, <span class="tok-t">LineChart</span>, <span class="tok-t">Sparkline</span> } <span class="tok-k">from</span> <span class="tok-s">'emir'</span>;
+
+<span class="tok-k">new</span> <span class="tok-f">BarChart</span>(<span class="tok-s">'sales'</span>, [{ label: <span class="tok-s">'Q1'</span>, value: <span class="tok-n">12</span> }, { label: <span class="tok-s">'Q2'</span>, value: <span class="tok-n">18</span> }],
+    { title: <span class="tok-s">'Sales'</span>, showBarValues: <span class="tok-k">true</span> }, { width: <span class="tok-n">50</span>, height: <span class="tok-n">15</span> });
+<span class="tok-k">new</span> <span class="tok-f">LineChart</span>(<span class="tok-s">'temp'</span>, points, { title: <span class="tok-s">'Temperature'</span> }, { width: <span class="tok-n">60</span>, height: <span class="tok-n">15</span> });
+<span class="tok-k">new</span> <span class="tok-f">Sparkline</span>(<span class="tok-s">'cpu'</span>, [<span class="tok-n">3</span>, <span class="tok-n">5</span>, <span class="tok-n">2</span>, <span class="tok-n">8</span>, <span class="tok-n">6</span>], { showMin: <span class="tok-k">true</span>, showMax: <span class="tok-k">true</span> }, <span class="tok-n">30</span>);</code></pre><button class="copy" type="button" data-copy>Copy</button></div>
+<ul>
+    <li><strong>BarChart</strong> is vertical or horizontal (<code>orientation</code>), grouped or stacked (<code>groupedBars</code>, <code>stackedBars</code>, with series from <code>DataPoint.series</code>), and supports negative values around <code>baseValue</code>. Bars use eighth-block characters for smooth heights.</li>
+    <li><strong>LineChart</strong> draws one or more series with axes, interpolation and point markers.</li>
+    <li><strong>Sparkline</strong> fits a trend into one line, with <code>showMin</code>, <code>showMax</code>, <code>showFirst</code>, <code>showLast</code>, a <code>baseline</code>, a <code>prefix</code> and <code>suffix</code>, and <code>formatValue</code>.</li>
+</ul>
+
+<h2 id="more-components">More components<a class="anchor" href="#more-components" aria-label="Link to this section">#</a></h2>
+<p>Tab bars, trees, a command palette, date and color pickers, extra chart types and composite layouts live in <code>src/tui/components/</code>. See <a href="extended.html">Extended components</a>.</p>
+        <nav class="pager" aria-label="Previous and next page">
+            <a href="tui.html"><small>Previous</small>The TUI class</a>
+            <a class="pager__next" href="input.html"><small>Next</small>Keys, mouse and focus</a>
+        </nav>
+        <p class="edit"><a href="https://github.com/berkormanli/emir/edit/main/site/_src/docs/components.html">Edit this page on GitHub</a></p>
+    </main>
+    <aside class="toc" aria-label="On this page">
+        <h2>On this page</h2>
+        <ul><li><a href="#menu">Menu</a></li><li><a href="#form-and-fields">Form and fields</a></li><li><a href="#table">Table</a></li><li><a href="#progressbar">ProgressBar</a></li><li><a href="#box-flex-and-grid">Box, Flex and Grid</a></li><li><a href="#windows-modals-and-dialogs">Windows, modals and dialogs</a></li><li><a href="#charts">Charts</a></li><li><a href="#more-components">More components</a></li></ul>
+    </aside>
+</div>
+<footer class="footer">
+    <div class="wrap">
+        <span>emir is MIT licensed. Built for Bun, runs on Node 18+.</span>
+        <nav aria-label="Footer">
+            <a href="../docs/index.html">Docs</a>
+            <a href="../docs/getting-started.html">Getting started</a>
+            <a href="https://github.com/berkormanli/emir">Source</a>
+            <a href="https://github.com/berkormanli/emir/issues">Issues</a>
+            <a href="https://github.com/berkormanli/emir/blob/main/LICENSE">License</a>
+        </nav>
+    </div>
+</footer>
+<script src="../assets/site.js" defer></script>
+</body>
+</html>

@@ -1,0 +1,94 @@
+<!-- title: The TUI class | lede: TUI owns the terminal while your app runs. It sets up raw mode and the alternate screen, routes input to components, renders frames and puts everything back when it stops. -->
+
+<h2>Lifecycle</h2>
+<pre data-lang="ts">
+import { TUI } from 'emir';
+
+const tui = new TUI('demo', '1.0.0', 'Demo app', { exitProcess: false });
+tui.setRootComponent(myComponent);
+await tui.run();        // start() and wait until the TUI stops
+</pre>
+<ul>
+    <li><code>start()</code> takes over the terminal and resolves once the first frame is drawn. It rejects with an explanation when there is no usable terminal.</li>
+    <li><code>run()</code> starts and then resolves when the TUI stops. <code>waitUntilExit()</code> waits for an already-started TUI.</li>
+    <li><code>stop()</code> restores the terminal. emir also restores it on process exit, SIGINT, SIGTERM and uncaught errors, so a crash never leaves the shell in raw mode.</li>
+    <li><code>suspend()</code> drops back to the shell. Ctrl+Z does this by default and <code>fg</code> resumes and redraws (not on Windows).</li>
+</ul>
+
+<h2>Options</h2>
+<div class="table-wrap"><table>
+    <thead><tr><th>Option</th><th>Default</th><th>Meaning</th></tr></thead>
+    <tbody>
+        <tr><td><code>renderMode</code></td><td><code>'full'</code></td><td><code>'diff'</code> redraws only changed cells. See <a href="rendering.html">Rendering</a>.</td></tr>
+        <tr><td><code>mouse</code></td><td><code>false</code></td><td>Enable mouse clicks, drags and wheel</td></tr>
+        <tr><td><code>exitOnCtrlC</code></td><td><code>true</code></td><td>Stop on Ctrl+C</td></tr>
+        <tr><td><code>exitOnEscape</code></td><td><code>true</code></td><td>Stop on an Escape no component handled</td></tr>
+        <tr><td><code>exitProcess</code></td><td><code>true</code></td><td>Call <code>process.exit(0)</code> after stopping on Ctrl+C or Escape. Set <code>false</code> to return from <code>run()</code> instead.</td></tr>
+        <tr><td><code>alternateScreen</code></td><td><code>true</code></td><td>Restore the previous terminal content on exit</td></tr>
+        <tr><td><code>autoFocus</code></td><td><code>true</code></td><td>Focus the first focusable component on start</td></tr>
+        <tr><td><code>suspendOnCtrlZ</code></td><td><code>true</code></td><td>Ctrl+Z suspends to the shell</td></tr>
+        <tr><td><code>refreshInterval</code></td><td><code>0</code></td><td>Re-render dirty components every N ms, for animations and background updates</td></tr>
+        <tr><td><code>theme</code></td><td></td><td>Theme name or object applied on start</td></tr>
+    </tbody>
+</table></div>
+
+<h2>Adding components</h2>
+<p>Most apps have one root component, usually a layout container:</p>
+<pre data-lang="ts">
+tui.setRootComponent(layout);                    // layouts fill the terminal
+tui.setRootComponent(dialog, { center: true });  // others are centered
+</pre>
+<p><code>setRootComponent()</code> stretches layout containers (<code>Box</code>, <code>Flex</code>, <code>Grid</code>) to fill the terminal and keeps them sized as it resizes. Other components are centered. Pass <code>{ fill, center }</code> to choose.</p>
+<p>For several independently positioned components, use <code>addComponent()</code>, <code>removeComponent(id)</code> and <code>getComponent(id)</code>.</p>
+
+<h2>Useful methods</h2>
+<div class="table-wrap"><table>
+    <thead><tr><th>Method</th><th>What it does</th></tr></thead>
+    <tbody>
+        <tr><td><code>focus(id)</code>, <code>focusNext()</code>, <code>focusPrevious()</code></td><td>Move keyboard focus</td></tr>
+        <tr><td><code>onKey(combo, handler)</code>, <code>offKey(combo)</code></td><td>Global shortcuts such as <code>'ctrl+s'</code></td></tr>
+        <tr><td><code>onMouse(handler)</code></td><td>Receive every mouse event</td></tr>
+        <tr><td><code>onResize(cb)</code>, <code>onStop(cb)</code></td><td>React to terminal resizes and shutdown</td></tr>
+        <tr><td><code>requestRender()</code></td><td>Schedule a frame. Several calls coalesce into one.</td></tr>
+        <tr><td><code>setRenderMode(mode)</code></td><td>Switch between <code>'full'</code> and <code>'diff'</code> at runtime</td></tr>
+        <tr><td><code>sendInput(data)</code></td><td>Feed raw input, which is handy in tests</td></tr>
+        <tr><td><code>getTerminalSize()</code>, <code>getCapabilities()</code></td><td>Inspect the terminal</td></tr>
+        <tr><td><code>isRunning()</code></td><td>Whether the TUI currently owns the terminal</td></tr>
+    </tbody>
+</table></div>
+
+<h2>Writing a component</h2>
+<p>Extend <code>BaseComponent</code> and implement <code>render()</code>, which returns the component's text. Override <code>handleInput()</code> to react to input, and return <code>true</code> when you handled the event so it doesn't propagate.</p>
+<pre data-lang="ts">
+import { BaseComponent, type InputEvent } from 'emir';
+
+class Counter extends BaseComponent {
+    private count = 0;
+
+    constructor(id: string) {
+        super(id, { x: 2, y: 1 }, { width: 20, height: 1 });
+    }
+
+    handleInput(event: InputEvent): boolean {
+        if (event.type === 'key' &amp;&amp; event.key === 'space') {
+            this.count++;
+            this.markDirty();   // ask for a redraw
+            return true;
+        }
+        return false;
+    }
+
+    render(): string {
+        this.markClean();
+        return `Count: ${this.count} (space)`;
+    }
+}
+</pre>
+<ul>
+    <li>The constructor takes an id, a position and a size, all in terminal cells.</li>
+    <li>Call <code>markDirty()</code> whenever what you draw changes. The renderer skips clean components in diff mode.</li>
+    <li>Set <code>focusable = false</code> on components that should never take focus, such as labels.</li>
+</ul>
+
+<h2>Live updates</h2>
+<p>For a clock, a log tail or a progress bar fed by background work, change the component's state, call <code>markDirty()</code>, then either call <code>tui.requestRender()</code> or set <code>refreshInterval</code> so dirty components redraw on a timer. Pair this with <code>renderMode: 'diff'</code> so each update writes only the changed cells.</p>

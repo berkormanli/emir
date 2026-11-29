@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Themes and terminals · emir docs</title>
+<meta name="description" content="Four built-in themes, custom themes on top of them, and terminal detection that keeps apps readable from true-color terminals down to legacy consoles.">
+<link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;700&family=Schibsted+Grotesk:wght@400;500;600;700;800&display=swap">
+<link rel="stylesheet" href="../assets/site.css">
+</head>
+<body>
+<a class="skip-link" href="#main">Skip to content</a>
+<header class="topbar topbar--docs">
+    <div class="topbar__inner">
+        <a class="brand" href="../index.html" aria-label="emir home"><span class="brand__prompt">$</span>emir<span class="brand__cursor" aria-hidden="true"></span></a>
+        <span class="topbar__version">v0.0.1</span>
+        <nav class="topnav" aria-label="Site">
+            <a href="../docs/index.html" aria-current="page">Docs</a>
+            <a href="../docs/components.html">Components</a>
+            <a href="../docs/examples.html">Examples</a>
+            <a href="https://github.com/berkormanli/emir">GitHub</a>
+        </nav>
+        <button class="menu-toggle" type="button" aria-expanded="false" aria-controls="sidebar" data-menu-toggle>Contents</button>
+    </div>
+</header>
+<div class="docs">
+    <nav class="sidebar" id="sidebar" aria-label="Documentation">
+        <h2>Start here</h2>
+        <ul><li><a href="index.html">Introduction</a></li><li><a href="getting-started.html">Getting started</a></li></ul>
+        <h2>Guides</h2>
+        <ul><li><a href="cli.html">Commands and options</a></li><li><a href="tui.html">The TUI class</a></li><li><a href="components.html">Components</a></li><li><a href="input.html">Keys, mouse and focus</a></li><li><a href="rendering.html">Rendering</a></li><li><a href="themes.html" aria-current="page">Themes and terminals</a></li><li><a href="hybrid.html">Hybrid CLI/TUI apps</a></li></ul>
+        <h2>Going further</h2>
+        <ul><li><a href="runtime.html">Runtime core</a></li><li><a href="extended.html">Extended components</a></li><li><a href="examples.html">Examples</a></li><li><a href="api.html">API overview</a></li><li><a href="development.html">Development</a></li></ul>
+    </nav>
+    <main class="article" id="main">
+        <h1>Themes and terminals</h1>
+        <p class="lede">Four built-in themes, custom themes on top of them, and terminal detection that keeps apps readable from true-color terminals down to legacy consoles.</p>
+<h2 id="themes">Themes<a class="anchor" href="#themes" aria-label="Link to this section">#</a></h2>
+<div class="codeblock"><pre><code class="language-ts"><span class="tok-k">import</span> { <span class="tok-t">ThemeManager</span> } <span class="tok-k">from</span> <span class="tok-s">'emir'</span>;
+
+<span class="tok-t">ThemeManager</span>.<span class="tok-f">getInstance</span>().<span class="tok-f">setTheme</span>(<span class="tok-s">'High Contrast'</span>); <span class="tok-c">// 'Light', 'Dark', 'High Contrast', 'Minimal'</span>
+<span class="tok-t">ThemeManager</span>.<span class="tok-f">getInstance</span>().<span class="tok-f">createCustomTheme</span>(<span class="tok-s">'Brand'</span>, <span class="tok-s">'Dark'</span>, { colors: { primary: <span class="tok-n">5</span> } });</code></pre><button class="copy" type="button" data-copy>Copy</button></div>
+<p>The built-in themes are also exported as objects: <code>LIGHT_THEME</code>, <code>DARK_THEME</code>, <code>HIGH_CONTRAST_THEME</code> and <code>MINIMAL_THEME</code>. A theme defines a color scheme, a border style (<code>BORDER_CHARS</code> holds the character sets) and typography. <code>createCustomTheme(name, base, overrides)</code> starts from a base theme and changes only what you pass.</p>
+<p>Pass <code>theme</code> to <code>new TUI()</code> or <code>new HybridCLI()</code> to apply one at start. With <code>HybridCLI</code>, every TUI the CLI opens uses it.</p>
+
+<h2 id="color-support">Color support<a class="anchor" href="#color-support" aria-label="Link to this section">#</a></h2>
+<p><code>TerminalController</code> detects what the terminal can do, and the TUI degrades to match:</p>
+<div class="table-wrap"><table>
+    <thead><tr><th>Level</th><th>Behavior</th></tr></thead>
+    <tbody>
+        <tr><td>True color</td><td>24-bit color</td></tr>
+        <tr><td>256 colors</td><td>The xterm palette</td></tr>
+        <tr><td>16 colors</td><td>The basic ANSI set</td></tr>
+        <tr><td>None</td><td>No color codes are emitted. Selection uses reverse video.</td></tr>
+    </tbody>
+</table></div>
+<p><code>NO_COLOR</code> turns colors off, and <code>FORCE_COLOR=0..3</code> overrides detection.</p>
+<div class="codeblock"><pre><code class="language-bash"><span class="tok-f">NO_COLOR=1</span> bun app.ts <span class="tok-p">-i</span>
+<span class="tok-f">FORCE_COLOR=1</span> bun app.ts <span class="tok-p">-i</span>   <span class="tok-c"># force 16 colors</span></code></pre><button class="copy" type="button" data-copy>Copy</button></div>
+
+<h2 id="unicode-fallback">Unicode fallback<a class="anchor" href="#unicode-fallback" aria-label="Link to this section">#</a></h2>
+<p>Without Unicode support, borders and indicators fall back to ASCII: <code>+-|</code> for boxes, <code>&gt;</code> for the selection marker and <code>^</code>/<code>v</code> for scroll arrows.</p>
+
+<h2 id="platforms">Platforms<a class="anchor" href="#platforms" aria-label="Link to this section">#</a></h2>
+<ul>
+    <li>Windows Terminal, ConEmu, VS Code and Windows 10+ consoles work even when <code>TERM</code> is unset. Legacy consoles get ASCII borders.</li>
+    <li>iTerm, Apple Terminal, tmux, screen, xterm-compatible terminals and mintty are recognized too.</li>
+    <li><code>terminal.getPlatformInfo()</code> reports what was detected.</li>
+</ul>
+
+<h2 id="when-there-is-no-terminal">When there is no terminal<a class="anchor" href="#when-there-is-no-terminal" aria-label="Link to this section">#</a></h2>
+<p>With piped output, in CI or with <code>TERM=dumb</code>:</p>
+<ul>
+    <li><code>tui.start()</code> rejects with a message that explains why. You can read the same text from <code>terminal.getUnsupportedReason()</code>.</li>
+    <li><code>terminal.getSupportLevel()</code> returns <code>'none'</code> and <code>isTUISupported()</code> returns <code>false</code>.</li>
+    <li><code>HybridCLI</code> falls back to plain CLI output, so scripts that call your tool keep working.</li>
+</ul>
+<div class="codeblock"><pre><code class="language-ts"><span class="tok-k">import</span> { <span class="tok-t">TerminalController</span> } <span class="tok-k">from</span> <span class="tok-s">'emir'</span>;
+
+<span class="tok-k">const</span> terminal = <span class="tok-k">new</span> <span class="tok-f">TerminalController</span>();
+<span class="tok-k">if</span> (!terminal.<span class="tok-f">isTUISupported</span>()) {
+    console.<span class="tok-f">error</span>(terminal.<span class="tok-f">getUnsupportedReason</span>());
+}</code></pre><button class="copy" type="button" data-copy>Copy</button></div>
+
+<h2 id="accessibility-and-i18n">Accessibility and i18n<a class="anchor" href="#accessibility-and-i18n" aria-label="Link to this section">#</a></h2>
+<p>The repository also contains theming, accessibility and internationalization modules (<code>src/tui/theme-v2.ts</code>, <code>accessibility.ts</code> and <code>i18n.ts</code>), demonstrated in <code>examples/theming-accessibility-demo.ts</code>. They aren't re-exported from the package root yet.</p>
+        <nav class="pager" aria-label="Previous and next page">
+            <a href="rendering.html"><small>Previous</small>Rendering</a>
+            <a class="pager__next" href="hybrid.html"><small>Next</small>Hybrid CLI/TUI apps</a>
+        </nav>
+        <p class="edit"><a href="https://github.com/berkormanli/emir/edit/main/site/_src/docs/themes.html">Edit this page on GitHub</a></p>
+    </main>
+    <aside class="toc" aria-label="On this page">
+        <h2>On this page</h2>
+        <ul><li><a href="#themes">Themes</a></li><li><a href="#color-support">Color support</a></li><li><a href="#unicode-fallback">Unicode fallback</a></li><li><a href="#platforms">Platforms</a></li><li><a href="#when-there-is-no-terminal">When there is no terminal</a></li><li><a href="#accessibility-and-i18n">Accessibility and i18n</a></li></ul>
+    </aside>
+</div>
+<footer class="footer">
+    <div class="wrap">
+        <span>emir is MIT licensed. Built for Bun, runs on Node 18+.</span>
+        <nav aria-label="Footer">
+            <a href="../docs/index.html">Docs</a>
+            <a href="../docs/getting-started.html">Getting started</a>
+            <a href="https://github.com/berkormanli/emir">Source</a>
+            <a href="https://github.com/berkormanli/emir/issues">Issues</a>
+            <a href="https://github.com/berkormanli/emir/blob/main/LICENSE">License</a>
+        </nav>
+    </div>
+</footer>
+<script src="../assets/site.js" defer></script>
+</body>
+</html>

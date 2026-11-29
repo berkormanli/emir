@@ -1,0 +1,39 @@
+<!-- title: Introduction | lede: emir is a small TypeScript library for building command-line tools and full-screen terminal apps with Bun. It also runs on Node 18+ and has no runtime dependencies. -->
+
+<h2>What emir gives you</h2>
+<ul>
+    <li><strong>A CLI parser.</strong> Commands, short and long options, values, defaults, <code>--</code> passthrough, and generated help and version output.</li>
+    <li><strong>A TUI framework.</strong> Full-screen terminal apps built from components: menus with nested submenus, forms with validation, tables, progress bars, flex and grid layouts, windows, dialogs and charts. emir handles raw mode, the alternate screen, the cursor, mouse reporting and cleanup.</li>
+    <li><strong>Hybrid programs.</strong> One program that works as a normal CLI and, with <code>-i</code>, as an interactive TUI, with state shared between the two.</li>
+</ul>
+<p>Everything is exported from the package root:</p>
+<pre data-lang="ts">
+import { CLI, Command, TUI, Menu, Form, HybridCLI } from 'emir';
+</pre>
+
+<h2>Who it is for</h2>
+<p>emir suits internal tools, developer utilities and anything that starts life as a script and grows a UI. Build the commands your automation needs first. When people run the same tool by hand, give the commands an interactive version without starting a second project.</p>
+
+<h2>How the pieces fit</h2>
+<div class="table-wrap"><table>
+    <thead><tr><th>Layer</th><th>Main exports</th><th>Use it for</th></tr></thead>
+    <tbody>
+        <tr><td>CLI</td><td><code>CLI</code>, <code>Command</code></td><td>Parsing arguments and dispatching commands</td></tr>
+        <tr><td>TUI</td><td><code>TUI</code>, <code>BaseComponent</code>, components</td><td>Full-screen apps, one root component or many</td></tr>
+        <tr><td>Hybrid</td><td><code>HybridCLI</code>, <code>TUICommand</code> and the ready-made commands</td><td>Commands with an optional interactive version</td></tr>
+        <tr><td>Runtime</td><td><code>RuntimeCore</code>, <code>Scheduler</code>, <code>EventBus</code>, <code>StateStore</code></td><td>Larger apps that need scheduling, events, reactive state and diagnostics</td></tr>
+    </tbody>
+</table></div>
+
+<h2>Where to go next</h2>
+<ul class="cardlinks">
+    <li><a href="getting-started.html"><strong>Getting started</strong><span>Install emir and build a CLI, a TUI and a hybrid app.</span></a></li>
+    <li><a href="cli.html"><strong>Commands and options</strong><span>How the parser reads flags, values and defaults.</span></a></li>
+    <li><a href="components.html"><strong>Components</strong><span>Menu, Form, Table, ProgressBar, layouts, dialogs and charts.</span></a></li>
+    <li><a href="hybrid.html"><strong>Hybrid apps</strong><span>One program, two interfaces and shared state.</span></a></li>
+    <li><a href="themes.html"><strong>Themes and terminals</strong><span>Built-in themes and how emir handles limited terminals.</span></a></li>
+    <li><a href="examples.html"><strong>Examples</strong><span>Runnable demos in the repository.</span></a></li>
+</ul>
+
+<h2>Status</h2>
+<p>emir is at version {{version}}. The API may still change between minor versions. The extended component library in <code>src/tui/components/</code> is not re-exported from the package root yet. See <a href="extended.html">Extended components</a>.</p>

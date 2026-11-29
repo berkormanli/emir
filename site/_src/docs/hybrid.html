@@ -1,0 +1,113 @@
+<!-- title: Hybrid CLI/TUI apps | lede: HybridCLI is a CLI that can also run commands interactively. Scripts get plain commands, people get menus and forms, and both share the same state. -->
+
+<h2>A hybrid command</h2>
+<pre data-lang="ts">
+import { Command, HybridCLI, FormCommand, TextInput, SelectField } from 'emir';
+
+const cli = new HybridCLI('tasks', '1.0.0', 'Task manager', { theme: 'Dark' });
+
+const add = new Command('add', 'Add a task', (args, opts) => {
+    console.log('added', args[0], opts.priority);
+});
+add.addOption({ short: 'p', long: 'priority', description: 'Priority', hasValue: true });
+
+const addForm = new FormCommand('add', 'Add a task', [
+    new TextInput('title', 'Title', '', { required: true }),
+    new SelectField('priority', 'Priority', ['low', 'medium', 'high'], 'medium')
+], (data, context) => {
+    context?.state.set('lastTask', data);
+    console.log('added', data.title, data.priority);
+});
+
+cli.addHybridCommand(add, addForm);
+await cli.parseAsync(process.argv.slice(2));
+</pre>
+
+<h2>How it runs</h2>
+<div class="table-wrap"><table>
+    <thead><tr><th>Invocation</th><th>What happens</th></tr></thead>
+    <tbody>
+        <tr><td><code>tasks add "Write docs" -p high</code></td><td>Runs the CLI action</td></tr>
+        <tr><td><code>tasks -i</code></td><td>Opens a menu of every command. It runs a command's TUI version where there is one, otherwise its CLI action (after a confirmation, with output shown normally), then returns to the menu.</td></tr>
+        <tr><td><code>tasks -i add</code></td><td>Opens that command's form directly</td></tr>
+    </tbody>
+</table></div>
+<p>The landing page's terminal is a simulation of this flow, based on <code>examples/hybrid-cli-example.ts</code>.</p>
+
+<h2>Options</h2>
+<div class="table-wrap"><table>
+    <thead><tr><th>Option</th><th>Meaning</th></tr></thead>
+    <tbody>
+        <tr><td><code>defaultMode</code></td><td><code>'cli'</code> (the default) runs the CLI action unless you pass <code>-i</code>. <code>'auto'</code> uses the TUI version whenever stdin and stdout are terminals, and <code>'tui'</code> always does.</td></tr>
+        <tr><td><code>allowModeSwitch</code></td><td>Whether the mode can be changed while the program runs (default <code>true</code>)</td></tr>
+        <tr><td><code>tuiEnabled</code></td><td>Set <code>false</code> to turn the interactive mode off entirely (default <code>true</code>)</td></tr>
+        <tr><td><code>theme</code></td><td>Theme used by every TUI the CLI opens, for consistent branding</td></tr>
+        <tr><td><code>preserveCliOutput</code></td><td>Keep CLI output visible by not switching to the alternate screen for TUIs</td></tr>
+        <tr><td><code>pauseAfterCommand</code></td><td>Wait for Enter after a CLI command run from the interactive menu (default <code>true</code>)</td></tr>
+    </tbody>
+</table></div>
+
+<h2>Shared state</h2>
+<p>A single <code>Map</code> lives for the life of the program. Read and write it from CLI actions with <code>cli.setStateValue(key, value)</code>, <code>cli.getStateValue(key)</code> and <code>cli.getSharedState()</code>. TUI commands receive the same map as <code>context.state</code>, so a task added in a form shows up in the next command's table, in either mode.</p>
+
+<h2>Dialogs that fall back to text</h2>
+<pre data-lang="ts">
+if (await cli.confirm('Delete all done tasks?')) purge();
+const name = await cli.prompt('Workspace name', 'Setup', 'default');
+await cli.alert('Saved.');
+</pre>
+<p>In interactive mode these show a TUI dialog. Otherwise they ask on the command line, such as a <code>(y/n)</code> prompt. When there is no terminal to ask, they return the default.</p>
+
+<h2>Ready-made TUI commands</h2>
+<p>Callbacks run after the TUI has closed, so they can print normally. Each callback also receives the <code>HybridContext</code>.</p>
+<div class="table-wrap"><table>
+    <thead><tr><th>Command</th><th>Constructor</th></tr></thead>
+    <tbody>
+        <tr><td><code>MenuCommand</code></td><td><code>(name, description, items, onSelect(item), menuTitle?)</code></td></tr>
+        <tr><td><code>FormCommand</code></td><td><code>(name, description, fields, onSubmit(data), formTitle?)</code></td></tr>
+        <tr><td><code>TableCommand</code></td><td><code>(name, description, columns, data, { title?, onSelect? })</code></td></tr>
+        <tr><td><code>ProgressCommand</code></td><td><code>(name, description, task(progress), progressTitle?)</code>. Call <code>progress(value, label?)</code> from your async task.</td></tr>
+        <tr><td><code>WizardCommand</code></td><td><code>(name, description, steps, { title?, onComplete? })</code>, for multi-step forms and menus</td></tr>
+        <tr><td><code>ConfirmCommand</code></td><td><code>(name, description, message, onConfirm, { title?, onCancel? })</code></td></tr>
+        <tr><td><code>FileSelectorCommand</code></td><td><code>(name, description, directory, onSelect(path), filter?)</code></td></tr>
+    </tbody>
+</table></div>
+<h3>Wizard steps</h3>
+<pre data-lang="ts">
+new WizardCommand('setup', 'Initial setup wizard', [
+    { title: 'Workspace', type: 'menu', dataKey: 'source', items: [
+        { id: 'new', label: 'Create new workspace', value: 'new' },
+        { id: 'demo', label: 'Use demo data', value: 'demo' }
+    ] },
+    { title: 'Details', type: 'form', dataKey: 'details', fields: [
+        new TextInput('name', 'Name', '', { required: true })
+    ] }
+], { onComplete: (data) => console.log(data) });
+</pre>
+<p>Steps are <code>'form'</code>, <code>'menu'</code> or <code>'custom'</code>. A custom step's <code>onShow({ next, back, data })</code> decides when to move on.</p>
+
+<h2>Writing your own TUI command</h2>
+<p>Extend <code>TUICommand</code> and implement <code>execute(args, terminal, context)</code>. Create the TUI with <code>this.createTUI(context)</code>, so it picks up the CLI's theme and screen settings.</p>
+<pre data-lang="ts">
+import { TUICommand, Table, type HybridContext, type TerminalController } from 'emir';
+
+class ListTasksTUI extends TUICommand {
+    constructor() {
+        super('list', 'List all tasks');
+    }
+
+    async execute(args: string[], terminal: TerminalController, context?: HybridContext) {
+        const tasks = context?.state.get('tasks') ?? [];
+        const tui = this.createTUI(context);
+        const table = new Table('tasks', [
+            { key: 'id', header: 'ID', width: 4 },
+            { key: 'title', header: 'Title', width: 30 }
+        ], tasks, { selectable: true });
+        table.setOnSelect(() => tui.stop());
+        tui.setRootComponent(table);
+        await tui.run();
+    }
+}
+
+cli.addHybridCommand(listCommand, new ListTasksTUI());
+</pre>

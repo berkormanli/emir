@@ -1,0 +1,270 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>emir: CLIs and terminal apps for Bun</title>
+<meta name="description" content="emir is a dependency-free TypeScript library for building command-line tools and full-screen terminal apps with Bun or Node.">
+<link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;700&family=Schibsted+Grotesk:wght@400;500;600;700;800&display=swap">
+<link rel="stylesheet" href="assets/site.css">
+</head>
+<body>
+<a class="skip-link" href="#main">Skip to content</a>
+<header class="topbar">
+    <div class="topbar__inner">
+        <a class="brand" href="index.html" aria-label="emir home"><span class="brand__prompt">$</span>emir<span class="brand__cursor" aria-hidden="true"></span></a>
+        <span class="topbar__version">v0.0.1</span>
+        <nav class="topnav" aria-label="Site">
+            <a href="docs/index.html">Docs</a>
+            <a href="docs/components.html">Components</a>
+            <a href="docs/examples.html">Examples</a>
+            <a href="https://github.com/berkormanli/emir">GitHub</a>
+        </nav>
+    </div>
+</header>
+<main id="main">
+    <section class="hero">
+        <div class="wrap hero__grid">
+            <div>
+                <h1>Write a CLI. Run it with <span class="flag">-i</span> and it&rsquo;s a terminal app.</h1>
+                <p class="hero__lede">emir is a TypeScript library for Bun and Node&nbsp;18+. It parses commands and options, draws full-screen terminal interfaces, and lets one program be both, sharing state between the two. It has no runtime dependencies.</p>
+                <div class="hero__actions">
+                    <span class="install"><code>bun add emir</code><button class="copy" type="button" data-copy="bun add emir">Copy</button></span>
+                    <a class="button button--primary" href="docs/getting-started.html">Get started</a>
+                    <a class="button button--plain" href="https://github.com/berkormanli/emir">Source on GitHub</a>
+                </div>
+                <p class="hero__note"><dfn>emir</dfn> is Turkish for &ldquo;command&rdquo;.</p>
+            </div>
+
+            <div class="term" data-term>
+                <div class="term__bar">
+                    <span class="term__lights" aria-hidden="true"><i></i><i></i><i></i></span>
+                    <span class="term__title">examples/hybrid-cli-example.ts</span>
+                    <button class="term__restart" type="button">Replay</button>
+                </div>
+                <pre class="term__screen" tabindex="0" role="application" aria-label="Interactive demo of a task manager built with emir" aria-describedby="term-desc"></pre>
+                <div class="term__hint"></div>
+                <p id="term-desc" class="visually-hidden">A simulated shell. Type tasks commands such as tasks list or tasks add, or type tasks -i to open the interactive menu, then use the arrow keys, Enter and Escape. Tab leaves the demo.</p>
+                <div class="visually-hidden" aria-live="polite" data-term-live></div>
+            </div>
+        </div>
+    </section>
+
+    <section class="section" aria-labelledby="shapes">
+        <div class="wrap">
+            <h2 id="shapes">One library for three kinds of program</h2>
+            <p class="section__lede">Start with plain commands. Add a full-screen interface when a task needs one. Or ship both from the same entry point and let the user pick.</p>
+            <div class="modes">
+                <div class="mode">
+                    <div>
+                    <h3>Command-line tools</h3>
+                    <p>Commands, short and long options, values, defaults and <code>--</code> passthrough. Help and version output come built in.</p>
+                    </div>
+<div class="codeblock"><pre><code class="language-ts"><span class="tok-k">const</span> cli = <span class="tok-k">new</span> <span class="tok-f">CLI</span>(<span class="tok-s">'myapp'</span>, <span class="tok-s">'1.0.0'</span>, <span class="tok-s">'Build tool'</span>);
+<span class="tok-k">const</span> build = <span class="tok-k">new</span> <span class="tok-f">Command</span>(<span class="tok-s">'build'</span>, <span class="tok-s">'Build the project'</span>,
+    (args, opts) =&gt; <span class="tok-f">run</span>(opts.output));
+build.<span class="tok-f">addOption</span>({ short: <span class="tok-s">'o'</span>, long: <span class="tok-s">'output'</span>,
+    description: <span class="tok-s">'Output dir'</span>, hasValue: <span class="tok-k">true</span>,
+    defaultValue: <span class="tok-s">'./dist'</span> });
+cli.<span class="tok-f">addCommand</span>(build);
+<span class="tok-k">await</span> cli.<span class="tok-f">parse</span>(process.argv.<span class="tok-f">slice</span>(<span class="tok-n">2</span>));</code></pre><button class="copy" type="button" data-copy>Copy</button></div>
+                </div>
+                <div class="mode">
+                    <div>
+                    <h3>Full-screen terminal apps</h3>
+                    <p>Raw mode, the alternate screen, the cursor and mouse reporting are handled for you and restored on exit, even after a crash or Ctrl+C.</p>
+                    </div>
+<div class="codeblock"><pre><code class="language-ts"><span class="tok-k">const</span> tui = <span class="tok-k">new</span> <span class="tok-f">TUI</span>(<span class="tok-s">'demo'</span>, <span class="tok-s">'1.0.0'</span>, <span class="tok-s">'Demo'</span>);
+<span class="tok-k">const</span> menu = <span class="tok-k">new</span> <span class="tok-f">Menu</span>(<span class="tok-s">'main'</span>, [
+    { id: <span class="tok-s">'open'</span>, label: <span class="tok-s">'Open…'</span>, shortcut: <span class="tok-s">'O'</span> },
+    { id: <span class="tok-s">'quit'</span>, label: <span class="tok-s">'Quit'</span>, shortcut: <span class="tok-s">'Q'</span> }
+], { title: <span class="tok-s">'File'</span> });
+menu.<span class="tok-f">setOnSelect</span>(item =&gt; {
+    <span class="tok-k">if</span> (item.id === <span class="tok-s">'quit'</span>) tui.<span class="tok-f">stop</span>();
+});
+tui.<span class="tok-f">setRootComponent</span>(menu);
+<span class="tok-k">await</span> tui.<span class="tok-f">run</span>();</code></pre><button class="copy" type="button" data-copy>Copy</button></div>
+                </div>
+                <div class="mode">
+                    <div>
+                    <h3>Both at once</h3>
+                    <p><code>HybridCLI</code> pairs each command with an optional TUI version. <code>-i</code> opens a menu of every command, and both modes share one state map.</p>
+                    </div>
+<div class="codeblock"><pre><code class="language-ts"><span class="tok-k">const</span> cli = <span class="tok-k">new</span> <span class="tok-f">HybridCLI</span>(<span class="tok-s">'tasks'</span>, <span class="tok-s">'1.0.0'</span>, <span class="tok-s">'Tasks'</span>);
+<span class="tok-k">const</span> add = <span class="tok-k">new</span> <span class="tok-f">Command</span>(<span class="tok-s">'add'</span>, <span class="tok-s">'Add a task'</span>,
+    (args) =&gt; <span class="tok-f">save</span>(args[<span class="tok-n">0</span>]));
+<span class="tok-k">const</span> addForm = <span class="tok-k">new</span> <span class="tok-f">FormCommand</span>(<span class="tok-s">'add'</span>, <span class="tok-s">'Add a task'</span>, [
+    <span class="tok-k">new</span> <span class="tok-f">TextInput</span>(<span class="tok-s">'title'</span>, <span class="tok-s">'Title'</span>, <span class="tok-s">''</span>, { required: <span class="tok-k">true</span> })
+], (data) =&gt; <span class="tok-f">save</span>(data.title));
+cli.<span class="tok-f">addHybridCommand</span>(add, addForm);
+<span class="tok-k">await</span> cli.<span class="tok-f">parseAsync</span>(process.argv.<span class="tok-f">slice</span>(<span class="tok-n">2</span>));</code></pre><button class="copy" type="button" data-copy>Copy</button></div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <section class="section" aria-labelledby="components">
+        <div class="wrap">
+            <h2 id="components">Components that already handle the keyboard</h2>
+            <p class="section__lede">Menus, forms, tables, charts, layouts and dialogs bring their own key bindings, focus handling and validation. This is what they draw.</p>
+            <div class="gallery">
+                <figure class="specimen"><pre aria-hidden="true">╭─ Main › File ────────────────╮
+│   New                     N  │
+│<span class="hl"> › Recent                  ›  </span>│
+│   Save                    S  │
+│ <span class="mu">────────────────────────────</span> │
+│   Quit                    Q  │
+╰──────────────────────────────╯</pre><figcaption><h3>Menu</h3><p>Nested submenus with a breadcrumb title, shortcut letters and scrolling lists.</p></figcaption></figure>
+                <figure class="specimen"><pre aria-hidden="true">╭─ Sign up ────────────────────╮
+│ Name      [Ada Lovelace    ] │
+│ Password  [•••••           ] │
+│           <span class="er">At least 8 characters</span>│
+│ Editor    ‹ Helix ›          │
+│ Terms     [x] I accept       │
+│                              │
+│           <span class="hl">[ Save ]</span>           │
+╰──────────────────────────────╯</pre><figcaption><h3>Form</h3><p>Text, password, number, select and checkbox fields, validated as you leave each one.</p></figcaption></figure>
+                <figure class="specimen"><pre aria-hidden="true"> Name ▲              Commits
+ <span class="mu">────────────────────────────</span>
+ ada                     412
+ <span class="hl">grace                   318 </span>
+ linus                    97
+ margaret                256
+ <span class="mu">4 rows</span></pre><figcaption><h3>Table</h3><p>Sortable, selectable rows with per-column alignment and colors.</p></figcaption></figure>
+                <figure class="specimen"><pre aria-hidden="true"> <span class="mu">bar</span>      ████████████<span class="mu">░░░░░░░░</span>  60%
+ <span class="mu">blocks</span>   ■■■■■■■■■■■■<span class="mu">□□□□□□□□</span>  60%
+ <span class="mu">line</span>     ┣━━━━━━━━━━━<span class="mu">───────</span>┫  60%
+ <span class="mu">dots</span>     ●●●●●●●●●●●●<span class="mu">○○○○○○○○</span>  60%
+ <span class="mu">spinner</span>  ⠹ Waiting</pre><figcaption><h3>ProgressBar</h3><p>Five styles, determinate or indeterminate, with labels and percentages.</p></figcaption></figure>
+                <figure class="specimen"><pre aria-hidden="true"> Sales
+ 18 │        ██
+    │  ██    ██
+    │  ██    ██    ▅▅
+    │  ██    ██    ██    ▂▂
+  0 └───────────────────────
+       Q1    Q2    Q3    Q4</pre><figcaption><h3>BarChart</h3><p>Vertical or horizontal, grouped or stacked, negative values included.</p></figcaption></figure>
+                <figure class="specimen"><pre aria-hidden="true"> cpu  ▃▅▂█▆▄▅▇▃▂▄▆█▅▃  <span class="mu">min 2  max 8</span>
+ mem  ▅▅▆▆▆▇▇▇▆▆▇▇██▇  <span class="mu">min 5  max 8</span>
+
+ 30 │          ╭─╮
+    │    ╭──╮ ╭╯ ╰╮
+    │ ╭──╯  ╰─╯   ╰─╮
+  0 └────────────────────</pre><figcaption><h3>Sparkline and LineChart</h3><p>Inline trends with min and max markers, and full line charts with axes.</p></figcaption></figure>
+                <figure class="specimen"><pre aria-hidden="true">╭─ Delete file ────────────────╮
+│                              │
+│  This cannot be undone.      │
+│                              │
+│      <span class="hl">[ Yes ]</span>    [ No ]       │
+│                              │
+╰──────────────────────────────╯</pre><figcaption><h3>Dialog</h3><p>Alerts, confirmations and prompts with button presets and input validation.</p></figcaption></figure>
+                <figure class="specimen"><pre aria-hidden="true">╭─ header ─────────────────────╮
+╰──────────────────────────────╯
+╭─ 1fr ─╮╭─ 2fr ─────────╮╭─6─╮
+│ <span class="mu">nav</span>   ││ <span class="mu">content</span>       ││   │
+│       ││               ││   │
+╰───────╯╰───────────────╯╰───╯</pre><figcaption><h3>Flex and Grid</h3><p>Rows and columns with grow, shrink, gaps and alignment; grid tracks in fr, % and cells.</p></figcaption></figure>
+            </div>
+            <p class="gallery__more">Also in the box: <code>Box</code>, movable and resizable <code>Window</code>s, a <code>WindowManager</code> with Alt+Tab and modals, and line charts. A wider set (tab bars, trees, a command palette, date and color pickers, split panes and more) lives in <a href="docs/extended.html">the extended component library</a>.</p>
+        </div>
+    </section>
+
+    <section class="section" aria-labelledby="compat">
+        <div class="wrap compat">
+            <div>
+                <h2 id="compat">It adapts to the terminal it lands in</h2>
+                <p class="section__lede">emir detects what the terminal supports and degrades to match. Without Unicode, borders and indicators fall back to ASCII. Without a terminal at all (piped output, CI, <code>TERM=dumb</code>), the TUI explains why it can&rsquo;t start and a hybrid app prints its regular CLI output.</p>
+                <div class="compat__pair">
+                    <figure><pre aria-hidden="true">╭─ Deploy ─────────╮
+│<span class="hl"> › staging        </span>│
+│   production     │
+╰──────────────────╯</pre><figcaption>Unicode terminal</figcaption></figure>
+                    <figure><pre aria-hidden="true">+- Deploy ---------+
+|<span class="hl"> &gt; staging        </span>|
+|   production     |
++------------------+</pre><figcaption>Same box, ASCII fallback</figcaption></figure>
+                </div>
+            </div>
+            <ul class="tiers" aria-label="Color support levels">
+                <li><strong>True color</strong><span>24-bit color where the terminal advertises it.</span></li>
+                <li><strong>256 colors</strong><span>The xterm palette for most modern terminals.</span></li>
+                <li><strong>16 colors</strong><span>The basic ANSI set, including legacy Windows consoles.</span></li>
+                <li><strong>No color</strong><span>Honors <code>NO_COLOR</code>. Selection switches to reverse video so it stays visible.</span></li>
+                <li><strong>Overrides</strong><span><code>FORCE_COLOR=0..3</code> sets the level directly.</span></li>
+                <li><strong>Recognized</strong><span>Windows Terminal, ConEmu, VS Code, iTerm, Apple Terminal, tmux, screen, mintty and xterm-compatible terminals.</span></li>
+            </ul>
+        </div>
+    </section>
+
+    <section class="section" aria-labelledby="render">
+        <div class="wrap">
+            <h2 id="render">Redraw everything, or only what changed</h2>
+            <p class="section__lede">Pick a render mode per app. The default is the simplest thing that works everywhere. The diff renderer is for dashboards, clocks and anything that updates often.</p>
+            <div class="render">
+                <div>
+                    <h3>renderMode: 'full'</h3>
+                    <p>Clears the screen and writes every cell, every frame.</p>
+                    <div class="cells" role="img" aria-label="Every cell is written"><i class="w"></i><i class="w"></i><i class="w"></i><i class="w"></i><i class="w"></i><i class="w"></i><i class="w"></i><i class="w"></i><i class="w"></i><i class="w"></i><i class="w"></i><i class="w"></i><i class="w"></i><i class="w"></i><i class="w"></i><i class="w"></i><i class="w"></i><i class="w"></i><i class="w"></i><i class="w"></i><i class="w"></i><i class="w"></i><i class="w"></i><i class="w"></i><i class="w"></i><i class="w"></i><i class="w"></i><i class="w"></i><i class="w"></i><i class="w"></i><i class="w"></i><i class="w"></i><i class="w"></i><i class="w"></i><i class="w"></i><i class="w"></i><i class="w"></i><i class="w"></i><i class="w"></i><i class="w"></i><i class="w"></i><i class="w"></i><i class="w"></i><i class="w"></i><i class="w"></i><i class="w"></i><i class="w"></i><i class="w"></i><i class="w"></i><i class="w"></i><i class="w"></i><i class="w"></i><i class="w"></i><i class="w"></i><i class="w"></i><i class="w"></i><i class="w"></i><i class="w"></i><i class="w"></i><i class="w"></i><i class="w"></i><i class="w"></i><i class="w"></i><i class="w"></i><i class="w"></i><i class="w"></i><i class="w"></i><i class="w"></i><i class="w"></i><i class="w"></i><i class="w"></i><i class="w"></i><i class="w"></i><i class="w"></i><i class="w"></i><i class="w"></i><i class="w"></i><i class="w"></i><i class="w"></i><i class="w"></i><i class="w"></i><i class="w"></i><i class="w"></i><i class="w"></i><i class="w"></i><i class="w"></i><i class="w"></i><i class="w"></i><i class="w"></i><i class="w"></i><i class="w"></i><i class="w"></i><i class="w"></i><i class="w"></i><i class="w"></i><i class="w"></i><i class="w"></i><i class="w"></i><i class="w"></i><i class="w"></i><i class="w"></i><i class="w"></i><i class="w"></i><i class="w"></i><i class="w"></i><i class="w"></i><i class="w"></i><i class="w"></i><i class="w"></i><i class="w"></i><i class="w"></i><i class="w"></i><i class="w"></i><i class="w"></i><i class="w"></i><i class="w"></i><i class="w"></i><i class="w"></i><i class="w"></i><i class="w"></i><i class="w"></i><i class="w"></i><i class="w"></i><i class="w"></i><i class="w"></i><i class="w"></i><i class="w"></i><i class="w"></i><i class="w"></i><i class="w"></i><i class="w"></i><i class="w"></i><i class="w"></i><i class="w"></i><i class="w"></i><i class="w"></i><i class="w"></i><i class="w"></i><i class="w"></i><i class="w"></i><i class="w"></i><i class="w"></i><i class="w"></i><i class="w"></i><i class="w"></i><i class="w"></i><i class="w"></i><i class="w"></i><i class="w"></i><i class="w"></i><i class="w"></i><i class="w"></i><i class="w"></i><i class="w"></i><i class="w"></i><i class="w"></i><i class="w"></i><i class="w"></i><i class="w"></i><i class="w"></i><i class="w"></i><i class="w"></i><i class="w"></i><i class="w"></i><i class="w"></i><i class="w"></i><i class="w"></i><i class="w"></i></div>
+                </div>
+                <div>
+                    <h3>renderMode: 'diff'</h3>
+                    <p>Draws into an off-screen <code>ScreenBuffer</code>, compares it with the last frame and writes only the cells that changed. An unchanged frame writes nothing at all.</p>
+                    <div class="cells" role="img" aria-label="Only the changed cells are written"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i class="d"></i><i class="d"></i><i class="d"></i><i class="d"></i><i class="d"></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i class="d"></i><i class="d"></i><i class="d"></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i class="d"></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+                </div>
+            </div>
+            <p class="cells-legend"><i style="background:var(--cobalt)"></i>cell written this frame &nbsp; <i style="background:var(--red)"></i>cell that changed &nbsp; <i style="background:var(--cobalt-soft)"></i>cell left alone</p>
+        </div>
+    </section>
+
+    <section class="section" aria-labelledby="start">
+        <div class="wrap">
+            <h2 id="start">From install to a running app</h2>
+            <ol class="steps">
+                <li>
+                    <h3>Install</h3>
+                    <p>Add the package. Everything is exported from the root.</p>
+<div class="codeblock"><pre><code class="language-bash"><span class="tok-f">bun</span> add emir</code></pre><button class="copy" type="button" data-copy>Copy</button></div>
+                </li>
+                <li>
+                    <h3>Write a command</h3>
+                    <p>Give it a CLI action, and a TUI version if it needs one.</p>
+<div class="codeblock"><pre><code class="language-ts"><span class="tok-k">import</span> { <span class="tok-t">HybridCLI</span>, <span class="tok-t">Command</span> } <span class="tok-k">from</span> <span class="tok-s">'emir'</span>;
+
+<span class="tok-k">const</span> cli = <span class="tok-k">new</span> <span class="tok-f">HybridCLI</span>(<span class="tok-s">'hello'</span>, <span class="tok-s">'1.0.0'</span>, <span class="tok-s">'Says hi'</span>);
+cli.<span class="tok-f">addCommand</span>(<span class="tok-k">new</span> <span class="tok-f">Command</span>(<span class="tok-s">'greet'</span>, <span class="tok-s">'Greet someone'</span>,
+    ([name = <span class="tok-s">'world'</span>]) =&gt; console.<span class="tok-f">log</span>(<span class="tok-s">`Hi, ${name}`</span>)));
+<span class="tok-k">await</span> cli.<span class="tok-f">parseAsync</span>(process.argv.<span class="tok-f">slice</span>(<span class="tok-n">2</span>));</code></pre><button class="copy" type="button" data-copy>Copy</button></div>
+                </li>
+                <li>
+                    <h3>Run it both ways</h3>
+                    <p>As a plain command, or interactively with <code>-i</code>.</p>
+<div class="codeblock"><pre><code class="language-bash"><span class="tok-f">bun</span> hello.ts greet Ada
+<span class="tok-f">bun</span> hello.ts <span class="tok-p">-i</span></code></pre><button class="copy" type="button" data-copy>Copy</button></div>
+                </li>
+            </ol>
+            <div class="next">
+                <a class="button button--primary" href="docs/getting-started.html">Read the getting started guide</a>
+                <a class="button button--plain" href="docs/components.html">Browse components</a>
+                <a class="button button--plain" href="docs/examples.html">Run the examples</a>
+            </div>
+        </div>
+    </section>
+</main>
+<footer class="footer">
+    <div class="wrap">
+        <span>emir is MIT licensed. Built for Bun, runs on Node 18+.</span>
+        <nav aria-label="Footer">
+            <a href="docs/index.html">Docs</a>
+            <a href="docs/getting-started.html">Getting started</a>
+            <a href="https://github.com/berkormanli/emir">Source</a>
+            <a href="https://github.com/berkormanli/emir/issues">Issues</a>
+            <a href="https://github.com/berkormanli/emir/blob/main/LICENSE">License</a>
+        </nav>
+    </div>
+</footer>
+<script src="assets/site.js" defer></script>
+<script src="assets/demo.js" defer></script>
+</body>
+</html>

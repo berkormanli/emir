@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Examples · emir docs</title>
+<meta name="description" content="Runnable demos in the repository. Clone it, run bun install, and start any of them from the repository root.">
+<link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;700&family=Schibsted+Grotesk:wght@400;500;600;700;800&display=swap">
+<link rel="stylesheet" href="../assets/site.css">
+</head>
+<body>
+<a class="skip-link" href="#main">Skip to content</a>
+<header class="topbar topbar--docs">
+    <div class="topbar__inner">
+        <a class="brand" href="../index.html" aria-label="emir home"><span class="brand__prompt">$</span>emir<span class="brand__cursor" aria-hidden="true"></span></a>
+        <span class="topbar__version">v0.0.1</span>
+        <nav class="topnav" aria-label="Site">
+            <a href="../docs/index.html">Docs</a>
+            <a href="../docs/components.html">Components</a>
+            <a href="../docs/examples.html" aria-current="page">Examples</a>
+            <a href="https://github.com/berkormanli/emir">GitHub</a>
+        </nav>
+        <button class="menu-toggle" type="button" aria-expanded="false" aria-controls="sidebar" data-menu-toggle>Contents</button>
+    </div>
+</header>
+<div class="docs">
+    <nav class="sidebar" id="sidebar" aria-label="Documentation">
+        <h2>Start here</h2>
+        <ul><li><a href="index.html">Introduction</a></li><li><a href="getting-started.html">Getting started</a></li></ul>
+        <h2>Guides</h2>
+        <ul><li><a href="cli.html">Commands and options</a></li><li><a href="tui.html">The TUI class</a></li><li><a href="components.html">Components</a></li><li><a href="input.html">Keys, mouse and focus</a></li><li><a href="rendering.html">Rendering</a></li><li><a href="themes.html">Themes and terminals</a></li><li><a href="hybrid.html">Hybrid CLI/TUI apps</a></li></ul>
+        <h2>Going further</h2>
+        <ul><li><a href="runtime.html">Runtime core</a></li><li><a href="extended.html">Extended components</a></li><li><a href="examples.html" aria-current="page">Examples</a></li><li><a href="api.html">API overview</a></li><li><a href="development.html">Development</a></li></ul>
+    </nav>
+    <main class="article" id="main">
+        <h1>Examples</h1>
+        <p class="lede">Runnable demos in the repository. Clone it, run bun install, and start any of them from the repository root.</p>
+<div class="codeblock"><pre><code class="language-bash"><span class="tok-f">git</span> clone https://github.com/berkormanli/emir.git
+<span class="tok-f">cd</span> emir
+<span class="tok-f">bun</span> install</code></pre><button class="copy" type="button" data-copy>Copy</button></div>
+
+<h2 id="cli-parsing">CLI parsing<a class="anchor" href="#cli-parsing" aria-label="Link to this section">#</a></h2>
+<div class="codeblock"><pre><code class="language-bash"><span class="tok-f">bun</span> example.ts <span class="tok-p">--help</span></code></pre><button class="copy" type="button" data-copy>Copy</button></div>
+<p>Commands, global options and generated help.</p>
+
+<h2 id="first-tui">First TUI<a class="anchor" href="#first-tui" aria-label="Link to this section">#</a></h2>
+<div class="codeblock"><pre><code class="language-bash"><span class="tok-f">bun</span> examples/tui-basic.ts</code></pre><button class="copy" type="button" data-copy>Copy</button></div>
+<ul>
+    <li>A custom <code>BaseComponent</code> inside a bordered <code>Box</code></li>
+    <li>Terminal capability and platform detection</li>
+    <li>Live updates (a clock) with the <code>diff</code> renderer, so only changed cells are rewritten</li>
+    <li>Resize handling</li>
+    <li>Exit with <kbd>q</kbd> (an <code>onKey</code> shortcut), <kbd>Esc</kbd> or <kbd>Ctrl</kbd>+<kbd>C</kbd>. The terminal is restored and &ldquo;Goodbye!&rdquo; is printed.</li>
+</ul>
+
+<h2 id="showcase">Showcase<a class="anchor" href="#showcase" aria-label="Link to this section">#</a></h2>
+<div class="codeblock"><pre><code class="language-bash"><span class="tok-f">bun</span> examples/showcase.ts</code></pre><button class="copy" type="button" data-copy>Copy</button></div>
+<ul>
+    <li>A nested <code>Menu</code> with breadcrumb navigation on the left. Highlighting an entry swaps the panel on the right.</li>
+    <li>A <code>Form</code> with text, password, number, select and checkbox fields</li>
+    <li>A sortable, selectable <code>Table</code></li>
+    <li>A <code>BarChart</code> and a live <code>Sparkline</code></li>
+    <li>Determinate and indeterminate <code>ProgressBar</code>s</li>
+    <li>A modal <code>Dialog</code> on <kbd>F2</kbd></li>
+    <li><kbd>Tab</kbd> moves focus between the menu and the panel. The mouse works for clicks and the wheel.</li>
+</ul>
+
+<h2 id="hybrid-task-manager">Hybrid task manager<a class="anchor" href="#hybrid-task-manager" aria-label="Link to this section">#</a></h2>
+<div class="codeblock"><pre><code class="language-bash"><span class="tok-f">bun</span> examples/hybrid-cli-example.ts <span class="tok-p">--help</span>
+<span class="tok-f">bun</span> examples/hybrid-cli-example.ts list <span class="tok-p">--status</span> pending
+<span class="tok-f">bun</span> examples/hybrid-cli-example.ts add <span class="tok-s">"Write docs"</span> <span class="tok-p">--priority</span> high
+<span class="tok-f">bun</span> examples/hybrid-cli-example.ts <span class="tok-p">-i</span>          <span class="tok-c"># interactive menu of all commands</span>
+<span class="tok-f">bun</span> examples/hybrid-cli-example.ts <span class="tok-p">-i</span> update   <span class="tok-c"># one command, interactively</span></code></pre><button class="copy" type="button" data-copy>Copy</button></div>
+<ul>
+    <li>Every command has a CLI version (arguments and options) and a TUI version (a table, a form, a nested menu, a confirmation, a progress bar and a wizard).</li>
+    <li>Tasks live in the CLI's shared state, so changes made in one command are visible in the next, in either mode.</li>
+    <li><code>cli.confirm()</code> shows a dialog in interactive mode and a <code>(y/n)</code> prompt otherwise.</li>
+    <li>Without a terminal (piped output, CI), <code>-i</code> explains why and prints the regular help.</li>
+</ul>
+<p>The terminal on the <a href="../index.html">home page</a> is a browser simulation of this example.</p>
+
+<h2 id="runtime-and-extended-modules">Runtime and extended modules<a class="anchor" href="#runtime-and-extended-modules" aria-label="Link to this section">#</a></h2>
+<div class="codeblock"><pre><code class="language-bash"><span class="tok-f">bun</span> examples/runtime-demo.ts                 <span class="tok-c"># RuntimeCore: scheduler, event bus, state store, diagnostics</span>
+<span class="tok-f">bun</span> examples/rendering-layout-demo.ts        <span class="tok-c"># RenderEngine, AdvancedContainer, virtualized views</span>
+<span class="tok-f">bun</span> examples/component-library-demo.ts       <span class="tok-c"># components from src/tui/components</span>
+<span class="tok-f">bun</span> examples/theming-accessibility-demo.ts   <span class="tok-c"># theming, accessibility and i18n</span></code></pre><button class="copy" type="button" data-copy>Copy</button></div>
+
+<h2 id="controls-in-every-demo">Controls in every demo<a class="anchor" href="#controls-in-every-demo" aria-label="Link to this section">#</a></h2>
+<ul>
+    <li><kbd>Ctrl</kbd>+<kbd>C</kbd> quits.</li>
+    <li><kbd>Esc</kbd> goes back or closes, and quits when nothing else uses it.</li>
+</ul>
+        <nav class="pager" aria-label="Previous and next page">
+            <a href="extended.html"><small>Previous</small>Extended components</a>
+            <a class="pager__next" href="api.html"><small>Next</small>API overview</a>
+        </nav>
+        <p class="edit"><a href="https://github.com/berkormanli/emir/edit/main/site/_src/docs/examples.html">Edit this page on GitHub</a></p>
+    </main>
+    <aside class="toc" aria-label="On this page">
+        <h2>On this page</h2>
+        <ul><li><a href="#cli-parsing">CLI parsing</a></li><li><a href="#first-tui">First TUI</a></li><li><a href="#showcase">Showcase</a></li><li><a href="#hybrid-task-manager">Hybrid task manager</a></li><li><a href="#runtime-and-extended-modules">Runtime and extended modules</a></li><li><a href="#controls-in-every-demo">Controls in every demo</a></li></ul>
+    </aside>
+</div>
+<footer class="footer">
+    <div class="wrap">
+        <span>emir is MIT licensed. Built for Bun, runs on Node 18+.</span>
+        <nav aria-label="Footer">
+            <a href="../docs/index.html">Docs</a>
+            <a href="../docs/getting-started.html">Getting started</a>
+            <a href="https://github.com/berkormanli/emir">Source</a>
+            <a href="https://github.com/berkormanli/emir/issues">Issues</a>
+            <a href="https://github.com/berkormanli/emir/blob/main/LICENSE">License</a>
+        </nav>
+    </div>
+</footer>
+<script src="../assets/site.js" defer></script>
+</body>
+</html>

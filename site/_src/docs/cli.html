@@ -1,0 +1,74 @@
+<!-- title: Commands and options | lede: The CLI class dispatches to commands. Each command declares its options and receives the parsed arguments and option values. -->
+
+<h2>A complete example</h2>
+<pre data-lang="ts">
+import { CLI, Command } from 'emir';
+
+const cli = new CLI('myapp', '1.0.0', 'A sample CLI application');
+
+cli.addGlobalOption({
+    short: 'c',
+    long: 'config',
+    description: 'Specify config file path',
+    hasValue: true,
+    defaultValue: './config.json'
+});
+
+const build = new Command('build', 'Build the project', (args, options) => {
+    console.log('Building', args, options);
+});
+build.addOption({ short: 'w', long: 'watch', description: 'Enable watch mode' });
+build.addOption({ short: 'o', long: 'output', description: 'Output directory', hasValue: true, defaultValue: './dist' });
+
+cli.addCommand(build);
+await cli.parse(process.argv.slice(2)); // returns the action's promise for async actions
+</pre>
+<pre data-lang="bash">
+myapp build src --watch -o out
+# Building [ "src" ] { watch: true, output: "out", ... }
+</pre>
+
+<h2>Options</h2>
+<p>An option is a plain object:</p>
+<pre data-lang="ts">
+interface Option {
+    short?: string;        // single letter, used as -x
+    long: string;          // used as --name, and as the key in `options`
+    description: string;   // shown in help
+    hasValue?: boolean;    // takes a value instead of being a flag
+    defaultValue?: any;    // used when the option is omitted
+}
+</pre>
+<p>Add options to one command with <code>command.addOption()</code>, or to every command with <code>cli.addGlobalOption()</code>.</p>
+
+<h2>Parsing rules</h2>
+<div class="table-wrap"><table>
+    <thead><tr><th>Input</th><th>Result</th></tr></thead>
+    <tbody>
+        <tr><td><code>--watch</code>, <code>-w</code></td><td>Boolean flag, parsed as <code>true</code></td></tr>
+        <tr><td><code>--output dist</code></td><td>Value in the next argument</td></tr>
+        <tr><td><code>--output=dist</code></td><td>Value after <code>=</code></td></tr>
+        <tr><td><code>-o dist</code></td><td>Short option with a value</td></tr>
+        <tr><td>Option omitted</td><td><code>defaultValue</code>, if set</td></tr>
+        <tr><td><code>-- anything --here</code></td><td>Everything after <code>--</code> is passed through as positional arguments</td></tr>
+    </tbody>
+</table></div>
+<p>Positional arguments arrive in the action's <code>args</code> array in order. Option values arrive in <code>options</code>, keyed by the long name.</p>
+
+<h2>Actions</h2>
+<pre data-lang="ts">
+type CommandAction = (args: string[], options: Record&lt;string, any&gt;) => void | Promise&lt;void&gt;;
+</pre>
+<p>Actions can be async. <code>cli.parse()</code> returns the action's promise, so <code>await</code> it when the action does I/O and you want errors to surface where you called it.</p>
+
+<h2>Help and version</h2>
+<p>These are generated from the names, descriptions and options you declared:</p>
+<pre data-lang="bash">
+myapp --help          # program description, commands and global options
+myapp build --help    # one command's options and defaults
+myapp --version       # 1.0.0
+</pre>
+<p>You can also call <code>cli.showHelp()</code>, <code>cli.showCommandHelp(name)</code>, <code>cli.showVersion()</code> and <code>command.showHelp()</code> yourself, and look a command up with <code>cli.getCommand(name)</code>.</p>
+
+<h2>Upgrading to a hybrid app</h2>
+<p><code>HybridCLI</code> extends <code>CLI</code>, so swapping the class keeps every command working and adds <code>-i</code>. See <a href="hybrid.html">Hybrid CLI/TUI apps</a>.</p>

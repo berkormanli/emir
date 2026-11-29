@@ -1,0 +1,79 @@
+<!-- title: API overview | lede: Everything exported from the package root, grouped by what it is for. Types are exported alongside each class. -->
+
+<p>Import any of these from <code>'emir'</code>. For full signatures, read the type declarations in <code>dist/</code> or run <code>bun run docs:build</code> to generate TypeDoc output.</p>
+
+<h2>CLI</h2>
+<div class="table-wrap"><table>
+    <thead><tr><th>Export</th><th>Kind</th><th>Purpose</th></tr></thead>
+    <tbody>
+        <tr><td><code>CLI</code></td><td>class</td><td>Program with commands, global options, help and version</td></tr>
+        <tr><td><code>Command</code></td><td>class</td><td>A named command with options and an action</td></tr>
+        <tr><td><code>Option</code>, <code>CommandAction</code></td><td>types</td><td>Option definition and action signature</td></tr>
+    </tbody>
+</table></div>
+
+<h2>TUI core</h2>
+<div class="table-wrap"><table>
+    <thead><tr><th>Export</th><th>Kind</th><th>Purpose</th></tr></thead>
+    <tbody>
+        <tr><td><code>TUI</code></td><td>class</td><td>Owns the terminal, routes input, renders frames</td></tr>
+        <tr><td><code>TUIOptions</code>, <code>RenderMode</code>, <code>RootComponentOptions</code></td><td>types</td><td>Configuration</td></tr>
+        <tr><td><code>BaseComponent</code></td><td>class</td><td>Base for every component</td></tr>
+        <tr><td><code>TerminalController</code></td><td>class</td><td>Capability, platform and support detection</td></tr>
+        <tr><td><code>AnsiUtils</code></td><td>class</td><td>ANSI escape helpers and visible-width measurement</td></tr>
+        <tr><td><code>ScreenBuffer</code></td><td>class</td><td>Off-screen cell buffer used by the diff renderer</td></tr>
+        <tr><td><code>InputManager</code>, <code>parseInputSequence</code>, <code>getMouseEvent</code>, <code>normalizeKeyCombo</code>, <code>eventToKeyCombo</code></td><td>class, functions</td><td>Input parsing</td></tr>
+        <tr><td><code>FocusManager</code>, <code>isFocusable</code></td><td>class, function</td><td>Focus used by <code>TUI</code></td></tr>
+        <tr><td><code>ThemeManager</code>, <code>LIGHT_THEME</code>, <code>DARK_THEME</code>, <code>HIGH_CONTRAST_THEME</code>, <code>MINIMAL_THEME</code>, <code>BORDER_CHARS</code></td><td>class, constants</td><td>Themes</td></tr>
+    </tbody>
+</table></div>
+
+<h2>Components</h2>
+<div class="table-wrap"><table>
+    <thead><tr><th>Export</th><th>Purpose</th></tr></thead>
+    <tbody>
+        <tr><td><code>Menu</code></td><td>Menus with nested submenus</td></tr>
+        <tr><td><code>Form</code>, <code>TextInput</code>, <code>NumberInput</code>, <code>PasswordInput</code>, <code>SelectField</code>, <code>CheckboxField</code>, <code>BaseFormField</code></td><td>Forms and fields</td></tr>
+        <tr><td><code>Table</code></td><td>Sortable, selectable tables</td></tr>
+        <tr><td><code>ProgressBar</code></td><td>Progress bars and spinners</td></tr>
+        <tr><td><code>Box</code>, <code>Flex</code>, <code>Grid</code>, <code>LayoutUtils</code></td><td>Layout</td></tr>
+        <tr><td><code>Window</code>, <code>Modal</code>, <code>Dialog</code>, <code>WindowManager</code>, <code>overlayLines</code></td><td>Windows and dialogs</td></tr>
+        <tr><td><code>Chart</code>, <code>BarChart</code>, <code>LineChart</code>, <code>Sparkline</code></td><td>Charts</td></tr>
+    </tbody>
+</table></div>
+
+<h2>Hybrid</h2>
+<div class="table-wrap"><table>
+    <thead><tr><th>Export</th><th>Purpose</th></tr></thead>
+    <tbody>
+        <tr><td><code>HybridCLI</code></td><td>A <code>CLI</code> with an interactive mode and shared state</td></tr>
+        <tr><td><code>TUICommand</code></td><td>Base class for a command's TUI version</td></tr>
+        <tr><td><code>MenuCommand</code>, <code>FormCommand</code>, <code>TableCommand</code>, <code>ProgressCommand</code>, <code>WizardCommand</code>, <code>ConfirmCommand</code>, <code>FileSelectorCommand</code></td><td>Ready-made TUI commands</td></tr>
+        <tr><td><code>CLIMode</code>, <code>HybridCLIOptions</code>, <code>HybridContext</code>, <code>WizardStep</code></td><td>Types</td></tr>
+    </tbody>
+</table></div>
+
+<h2>Runtime</h2>
+<div class="table-wrap"><table>
+    <thead><tr><th>Export</th><th>Purpose</th></tr></thead>
+    <tbody>
+        <tr><td><code>RuntimeCore</code></td><td>Orchestrates the subsystems below</td></tr>
+        <tr><td><code>Scheduler</code>, <code>TaskPriority</code>, <code>EasingFunction</code></td><td>Tasks and animations</td></tr>
+        <tr><td><code>EventBus</code>, <code>EventType</code>, <code>EventPriority</code></td><td>Events</td></tr>
+        <tr><td><code>StateStore</code>, <code>MutationType</code></td><td>Reactive state</td></tr>
+        <tr><td><code>RuntimeDiagnostics</code>, <code>DiagnosticSeverity</code>, <code>DiagnosticCategory</code></td><td>Diagnostics</td></tr>
+        <tr><td><code>EnhancedInputManager</code></td><td>Keymaps, modes and macros</td></tr>
+        <tr><td><code>RuntimeFocusManager</code>, <code>FocusDirection</code>, <code>FocusEventType</code>, <code>FocusPolicy</code></td><td>Container-based focus</td></tr>
+    </tbody>
+</table></div>
+
+<h2>Rendering engine</h2>
+<div class="table-wrap"><table>
+    <thead><tr><th>Export</th><th>Purpose</th></tr></thead>
+    <tbody>
+        <tr><td><code>RenderEngine</code>, <code>RenderBuffer</code>, <code>FrameThrottler</code></td><td>Custom render pipelines with dirty regions</td></tr>
+        <tr><td><code>AdvancedContainer</code></td><td>Container with richer layout constraints</td></tr>
+        <tr><td><code>EnhancedWindowManager</code></td><td>Window snapping and tiling</td></tr>
+        <tr><td><code>VirtualizedRenderer</code>, <code>VirtualizedList</code>, <code>VirtualizedTable</code>, <code>VirtualizedLog</code></td><td>Views that render only the visible rows</td></tr>
+    </tbody>
+</table></div>

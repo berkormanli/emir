@@ -1,0 +1,169 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hybrid CLI/TUI apps · emir docs</title>
+<meta name="description" content="HybridCLI is a CLI that can also run commands interactively. Scripts get plain commands, people get menus and forms, and both share the same state.">
+<link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;700&family=Schibsted+Grotesk:wght@400;500;600;700;800&display=swap">
+<link rel="stylesheet" href="../assets/site.css">
+</head>
+<body>
+<a class="skip-link" href="#main">Skip to content</a>
+<header class="topbar topbar--docs">
+    <div class="topbar__inner">
+        <a class="brand" href="../index.html" aria-label="emir home"><span class="brand__prompt">$</span>emir<span class="brand__cursor" aria-hidden="true"></span></a>
+        <span class="topbar__version">v0.0.1</span>
+        <nav class="topnav" aria-label="Site">
+            <a href="../docs/index.html" aria-current="page">Docs</a>
+            <a href="../docs/components.html">Components</a>
+            <a href="../docs/examples.html">Examples</a>
+            <a href="https://github.com/berkormanli/emir">GitHub</a>
+        </nav>
+        <button class="menu-toggle" type="button" aria-expanded="false" aria-controls="sidebar" data-menu-toggle>Contents</button>
+    </div>
+</header>
+<div class="docs">
+    <nav class="sidebar" id="sidebar" aria-label="Documentation">
+        <h2>Start here</h2>
+        <ul><li><a href="index.html">Introduction</a></li><li><a href="getting-started.html">Getting started</a></li></ul>
+        <h2>Guides</h2>
+        <ul><li><a href="cli.html">Commands and options</a></li><li><a href="tui.html">The TUI class</a></li><li><a href="components.html">Components</a></li><li><a href="input.html">Keys, mouse and focus</a></li><li><a href="rendering.html">Rendering</a></li><li><a href="themes.html">Themes and terminals</a></li><li><a href="hybrid.html" aria-current="page">Hybrid CLI/TUI apps</a></li></ul>
+        <h2>Going further</h2>
+        <ul><li><a href="runtime.html">Runtime core</a></li><li><a href="extended.html">Extended components</a></li><li><a href="examples.html">Examples</a></li><li><a href="api.html">API overview</a></li><li><a href="development.html">Development</a></li></ul>
+    </nav>
+    <main class="article" id="main">
+        <h1>Hybrid CLI/TUI apps</h1>
+        <p class="lede">HybridCLI is a CLI that can also run commands interactively. Scripts get plain commands, people get menus and forms, and both share the same state.</p>
+<h2 id="a-hybrid-command">A hybrid command<a class="anchor" href="#a-hybrid-command" aria-label="Link to this section">#</a></h2>
+<div class="codeblock"><pre><code class="language-ts"><span class="tok-k">import</span> { <span class="tok-t">Command</span>, <span class="tok-t">HybridCLI</span>, <span class="tok-t">FormCommand</span>, <span class="tok-t">TextInput</span>, <span class="tok-t">SelectField</span> } <span class="tok-k">from</span> <span class="tok-s">'emir'</span>;
+
+<span class="tok-k">const</span> cli = <span class="tok-k">new</span> <span class="tok-f">HybridCLI</span>(<span class="tok-s">'tasks'</span>, <span class="tok-s">'1.0.0'</span>, <span class="tok-s">'Task manager'</span>, { theme: <span class="tok-s">'Dark'</span> });
+
+<span class="tok-k">const</span> add = <span class="tok-k">new</span> <span class="tok-f">Command</span>(<span class="tok-s">'add'</span>, <span class="tok-s">'Add a task'</span>, (args, opts) =&gt; {
+    console.<span class="tok-f">log</span>(<span class="tok-s">'added'</span>, args[<span class="tok-n">0</span>], opts.priority);
+});
+add.<span class="tok-f">addOption</span>({ short: <span class="tok-s">'p'</span>, long: <span class="tok-s">'priority'</span>, description: <span class="tok-s">'Priority'</span>, hasValue: <span class="tok-k">true</span> });
+
+<span class="tok-k">const</span> addForm = <span class="tok-k">new</span> <span class="tok-f">FormCommand</span>(<span class="tok-s">'add'</span>, <span class="tok-s">'Add a task'</span>, [
+    <span class="tok-k">new</span> <span class="tok-f">TextInput</span>(<span class="tok-s">'title'</span>, <span class="tok-s">'Title'</span>, <span class="tok-s">''</span>, { required: <span class="tok-k">true</span> }),
+    <span class="tok-k">new</span> <span class="tok-f">SelectField</span>(<span class="tok-s">'priority'</span>, <span class="tok-s">'Priority'</span>, [<span class="tok-s">'low'</span>, <span class="tok-s">'medium'</span>, <span class="tok-s">'high'</span>], <span class="tok-s">'medium'</span>)
+], (data, context) =&gt; {
+    context?.state.<span class="tok-f">set</span>(<span class="tok-s">'lastTask'</span>, data);
+    console.<span class="tok-f">log</span>(<span class="tok-s">'added'</span>, data.title, data.priority);
+});
+
+cli.<span class="tok-f">addHybridCommand</span>(add, addForm);
+<span class="tok-k">await</span> cli.<span class="tok-f">parseAsync</span>(process.argv.<span class="tok-f">slice</span>(<span class="tok-n">2</span>));</code></pre><button class="copy" type="button" data-copy>Copy</button></div>
+
+<h2 id="how-it-runs">How it runs<a class="anchor" href="#how-it-runs" aria-label="Link to this section">#</a></h2>
+<div class="table-wrap"><table>
+    <thead><tr><th>Invocation</th><th>What happens</th></tr></thead>
+    <tbody>
+        <tr><td><code>tasks add "Write docs" -p high</code></td><td>Runs the CLI action</td></tr>
+        <tr><td><code>tasks -i</code></td><td>Opens a menu of every command. It runs a command's TUI version where there is one, otherwise its CLI action (after a confirmation, with output shown normally), then returns to the menu.</td></tr>
+        <tr><td><code>tasks -i add</code></td><td>Opens that command's form directly</td></tr>
+    </tbody>
+</table></div>
+<p>The landing page's terminal is a simulation of this flow, based on <code>examples/hybrid-cli-example.ts</code>.</p>
+
+<h2 id="options">Options<a class="anchor" href="#options" aria-label="Link to this section">#</a></h2>
+<div class="table-wrap"><table>
+    <thead><tr><th>Option</th><th>Meaning</th></tr></thead>
+    <tbody>
+        <tr><td><code>defaultMode</code></td><td><code>'cli'</code> (the default) runs the CLI action unless you pass <code>-i</code>. <code>'auto'</code> uses the TUI version whenever stdin and stdout are terminals, and <code>'tui'</code> always does.</td></tr>
+        <tr><td><code>allowModeSwitch</code></td><td>Whether the mode can be changed while the program runs (default <code>true</code>)</td></tr>
+        <tr><td><code>tuiEnabled</code></td><td>Set <code>false</code> to turn the interactive mode off entirely (default <code>true</code>)</td></tr>
+        <tr><td><code>theme</code></td><td>Theme used by every TUI the CLI opens, for consistent branding</td></tr>
+        <tr><td><code>preserveCliOutput</code></td><td>Keep CLI output visible by not switching to the alternate screen for TUIs</td></tr>
+        <tr><td><code>pauseAfterCommand</code></td><td>Wait for Enter after a CLI command run from the interactive menu (default <code>true</code>)</td></tr>
+    </tbody>
+</table></div>
+
+<h2 id="shared-state">Shared state<a class="anchor" href="#shared-state" aria-label="Link to this section">#</a></h2>
+<p>A single <code>Map</code> lives for the life of the program. Read and write it from CLI actions with <code>cli.setStateValue(key, value)</code>, <code>cli.getStateValue(key)</code> and <code>cli.getSharedState()</code>. TUI commands receive the same map as <code>context.state</code>, so a task added in a form shows up in the next command's table, in either mode.</p>
+
+<h2 id="dialogs-that-fall-back-to-text">Dialogs that fall back to text<a class="anchor" href="#dialogs-that-fall-back-to-text" aria-label="Link to this section">#</a></h2>
+<div class="codeblock"><pre><code class="language-ts"><span class="tok-k">if</span> (<span class="tok-k">await</span> cli.<span class="tok-f">confirm</span>(<span class="tok-s">'Delete all done tasks?'</span>)) <span class="tok-f">purge</span>();
+<span class="tok-k">const</span> name = <span class="tok-k">await</span> cli.<span class="tok-f">prompt</span>(<span class="tok-s">'Workspace name'</span>, <span class="tok-s">'Setup'</span>, <span class="tok-s">'default'</span>);
+<span class="tok-k">await</span> cli.<span class="tok-f">alert</span>(<span class="tok-s">'Saved.'</span>);</code></pre><button class="copy" type="button" data-copy>Copy</button></div>
+<p>In interactive mode these show a TUI dialog. Otherwise they ask on the command line, such as a <code>(y/n)</code> prompt. When there is no terminal to ask, they return the default.</p>
+
+<h2 id="ready-made-tui-commands">Ready-made TUI commands<a class="anchor" href="#ready-made-tui-commands" aria-label="Link to this section">#</a></h2>
+<p>Callbacks run after the TUI has closed, so they can print normally. Each callback also receives the <code>HybridContext</code>.</p>
+<div class="table-wrap"><table>
+    <thead><tr><th>Command</th><th>Constructor</th></tr></thead>
+    <tbody>
+        <tr><td><code>MenuCommand</code></td><td><code>(name, description, items, onSelect(item), menuTitle?)</code></td></tr>
+        <tr><td><code>FormCommand</code></td><td><code>(name, description, fields, onSubmit(data), formTitle?)</code></td></tr>
+        <tr><td><code>TableCommand</code></td><td><code>(name, description, columns, data, { title?, onSelect? })</code></td></tr>
+        <tr><td><code>ProgressCommand</code></td><td><code>(name, description, task(progress), progressTitle?)</code>. Call <code>progress(value, label?)</code> from your async task.</td></tr>
+        <tr><td><code>WizardCommand</code></td><td><code>(name, description, steps, { title?, onComplete? })</code>, for multi-step forms and menus</td></tr>
+        <tr><td><code>ConfirmCommand</code></td><td><code>(name, description, message, onConfirm, { title?, onCancel? })</code></td></tr>
+        <tr><td><code>FileSelectorCommand</code></td><td><code>(name, description, directory, onSelect(path), filter?)</code></td></tr>
+    </tbody>
+</table></div>
+<h3 id="wizard-steps">Wizard steps<a class="anchor" href="#wizard-steps" aria-label="Link to this section">#</a></h3>
+<div class="codeblock"><pre><code class="language-ts"><span class="tok-k">new</span> <span class="tok-f">WizardCommand</span>(<span class="tok-s">'setup'</span>, <span class="tok-s">'Initial setup wizard'</span>, [
+    { title: <span class="tok-s">'Workspace'</span>, <span class="tok-k">type</span>: <span class="tok-s">'menu'</span>, dataKey: <span class="tok-s">'source'</span>, items: [
+        { id: <span class="tok-s">'new'</span>, label: <span class="tok-s">'Create new workspace'</span>, value: <span class="tok-s">'new'</span> },
+        { id: <span class="tok-s">'demo'</span>, label: <span class="tok-s">'Use demo data'</span>, value: <span class="tok-s">'demo'</span> }
+    ] },
+    { title: <span class="tok-s">'Details'</span>, <span class="tok-k">type</span>: <span class="tok-s">'form'</span>, dataKey: <span class="tok-s">'details'</span>, fields: [
+        <span class="tok-k">new</span> <span class="tok-f">TextInput</span>(<span class="tok-s">'name'</span>, <span class="tok-s">'Name'</span>, <span class="tok-s">''</span>, { required: <span class="tok-k">true</span> })
+    ] }
+], { onComplete: (data) =&gt; console.<span class="tok-f">log</span>(data) });</code></pre><button class="copy" type="button" data-copy>Copy</button></div>
+<p>Steps are <code>'form'</code>, <code>'menu'</code> or <code>'custom'</code>. A custom step's <code>onShow({ next, back, data })</code> decides when to move on.</p>
+
+<h2 id="writing-your-own-tui-command">Writing your own TUI command<a class="anchor" href="#writing-your-own-tui-command" aria-label="Link to this section">#</a></h2>
+<p>Extend <code>TUICommand</code> and implement <code>execute(args, terminal, context)</code>. Create the TUI with <code>this.createTUI(context)</code>, so it picks up the CLI's theme and screen settings.</p>
+<div class="codeblock"><pre><code class="language-ts"><span class="tok-k">import</span> { <span class="tok-t">TUICommand</span>, <span class="tok-t">Table</span>, <span class="tok-k">type</span> <span class="tok-t">HybridContext</span>, <span class="tok-k">type</span> <span class="tok-t">TerminalController</span> } <span class="tok-k">from</span> <span class="tok-s">'emir'</span>;
+
+<span class="tok-k">class</span> <span class="tok-t">ListTasksTUI</span> <span class="tok-k">extends</span> <span class="tok-t">TUICommand</span> {
+    <span class="tok-f">constructor</span>() {
+        <span class="tok-k">super</span>(<span class="tok-s">'list'</span>, <span class="tok-s">'List all tasks'</span>);
+    }
+
+    <span class="tok-k">async</span> <span class="tok-f">execute</span>(args: string[], terminal: <span class="tok-t">TerminalController</span>, context?: <span class="tok-t">HybridContext</span>) {
+        <span class="tok-k">const</span> tasks = context?.state.<span class="tok-f">get</span>(<span class="tok-s">'tasks'</span>) ?? [];
+        <span class="tok-k">const</span> tui = <span class="tok-k">this</span>.<span class="tok-f">createTUI</span>(context);
+        <span class="tok-k">const</span> table = <span class="tok-k">new</span> <span class="tok-f">Table</span>(<span class="tok-s">'tasks'</span>, [
+            { key: <span class="tok-s">'id'</span>, header: <span class="tok-s">'ID'</span>, width: <span class="tok-n">4</span> },
+            { key: <span class="tok-s">'title'</span>, header: <span class="tok-s">'Title'</span>, width: <span class="tok-n">30</span> }
+        ], tasks, { selectable: <span class="tok-k">true</span> });
+        table.<span class="tok-f">setOnSelect</span>(() =&gt; tui.<span class="tok-f">stop</span>());
+        tui.<span class="tok-f">setRootComponent</span>(table);
+        <span class="tok-k">await</span> tui.<span class="tok-f">run</span>();
+    }
+}
+
+cli.<span class="tok-f">addHybridCommand</span>(listCommand, <span class="tok-k">new</span> <span class="tok-f">ListTasksTUI</span>());</code></pre><button class="copy" type="button" data-copy>Copy</button></div>
+        <nav class="pager" aria-label="Previous and next page">
+            <a href="themes.html"><small>Previous</small>Themes and terminals</a>
+            <a class="pager__next" href="runtime.html"><small>Next</small>Runtime core</a>
+        </nav>
+        <p class="edit"><a href="https://github.com/berkormanli/emir/edit/main/site/_src/docs/hybrid.html">Edit this page on GitHub</a></p>
+    </main>
+    <aside class="toc" aria-label="On this page">
+        <h2>On this page</h2>
+        <ul><li><a href="#a-hybrid-command">A hybrid command</a></li><li><a href="#how-it-runs">How it runs</a></li><li><a href="#options">Options</a></li><li><a href="#shared-state">Shared state</a></li><li><a href="#dialogs-that-fall-back-to-text">Dialogs that fall back to text</a></li><li><a href="#ready-made-tui-commands">Ready-made TUI commands</a></li><li><a href="#writing-your-own-tui-command">Writing your own TUI command</a></li></ul>
+    </aside>
+</div>
+<footer class="footer">
+    <div class="wrap">
+        <span>emir is MIT licensed. Built for Bun, runs on Node 18+.</span>
+        <nav aria-label="Footer">
+            <a href="../docs/index.html">Docs</a>
+            <a href="../docs/getting-started.html">Getting started</a>
+            <a href="https://github.com/berkormanli/emir">Source</a>
+            <a href="https://github.com/berkormanli/emir/issues">Issues</a>
+            <a href="https://github.com/berkormanli/emir/blob/main/LICENSE">License</a>
+        </nav>
+    </div>
+</footer>
+<script src="../assets/site.js" defer></script>
+</body>
+</html>

@@ -1,0 +1,81 @@
+<!-- title: Extended components | lede: A wider set of widgets lives in src/tui/components/. They work in the repository today and are not yet re-exported from the published package. -->
+
+<div class="callout callout--warn"><p>These classes aren't part of the package root yet, and the published package only ships <code>dist/</code>. To try them, work from a clone of the repository and import from <code>src/tui/components</code>, or run <code>bun examples/component-library-demo.ts</code>.</p></div>
+
+<pre data-lang="ts">
+import { TabBar, StatusBar } from './src/tui/components';
+
+const tabs = new TabBar('main-tabs', { x: 0, y: 0 }, { width: 80, height: 1 });
+tabs.addTab({ id: 'home', label: 'Home' });
+tabs.addTab({ id: 'logs', label: 'Logs' });
+
+const status = new StatusBar('status', { x: 0, y: 23 }, { width: 80, height: 1 });
+status.addItem({ id: 'state', text: 'Ready', position: 'left' });
+</pre>
+<p>Most of these components take <code>(id, position, size, options)</code>.</p>
+
+<h2>Navigation</h2>
+<div class="table-wrap"><table>
+    <thead><tr><th>Component</th><th>Highlights</th></tr></thead>
+    <tbody>
+        <tr><td><code>TabBar</code></td><td>Horizontal or vertical, drag to reorder, icons, badges, close buttons, scrolling</td></tr>
+        <tr><td><code>Accordion</code></td><td>Collapsible and nested sections, one or many open at once</td></tr>
+        <tr><td><code>Breadcrumb</code></td><td>Collapsing overflow, dropdowns and custom separators</td></tr>
+        <tr><td><code>StatusBar</code></td><td>Left, center and right sections, progress and clickable items</td></tr>
+        <tr><td><code>Sidebar</code></td><td>Dockable, resizable and collapsible panels</td></tr>
+    </tbody>
+</table></div>
+
+<h2>Forms</h2>
+<div class="table-wrap"><table>
+    <thead><tr><th>Component</th><th>Highlights</th></tr></thead>
+    <tbody>
+        <tr><td><code>EnhancedForm</code>, <code>SchemaValidator</code></td><td>Schema-driven forms with conditional fields and real-time validation</td></tr>
+        <tr><td><code>DatePicker</code></td><td>Calendar view, formats, week numbers and range selection</td></tr>
+        <tr><td><code>ColorPicker</code></td><td>Hex, RGB and HSL, with palettes and a preview</td></tr>
+        <tr><td><code>RichTextEditor</code></td><td>Word wrap, line numbers, undo and redo, search and replace</td></tr>
+    </tbody>
+</table></div>
+<pre data-lang="ts">
+const form = new EnhancedForm('form', position, size, {
+    fields: [
+        { type: 'text', name: 'name', label: 'Name', validation: [{ type: 'required', message: 'Required' }] },
+        { type: 'email', name: 'email', label: 'Email' }
+    ]
+});
+</pre>
+
+<h2>Productivity</h2>
+<div class="table-wrap"><table>
+    <thead><tr><th>Component</th><th>Highlights</th></tr></thead>
+    <tbody>
+        <tr><td><code>Tree</code></td><td>Virtual scrolling, multi-select, lazy loading and drag and drop</td></tr>
+        <tr><td><code>CommandPalette</code></td><td>Fuzzy search, shortcuts, history and recent commands</td></tr>
+        <tr><td><code>LogViewer</code></td><td>Level filtering, search with highlighting, export and live updates</td></tr>
+        <tr><td><code>Toast</code>, <code>ToastManager</code></td><td>Queued notifications of several types that dismiss themselves</td></tr>
+    </tbody>
+</table></div>
+
+<h2>Charts</h2>
+<div class="table-wrap"><table>
+    <thead><tr><th>Component</th><th>Highlights</th></tr></thead>
+    <tbody>
+        <tr><td><code>GaugeChart</code></td><td>Circular or linear, with thresholds and zones</td></tr>
+        <tr><td><code>Heatmap</code></td><td>Custom color scales and interpolation</td></tr>
+        <tr><td><code>ScatterChart</code></td><td>Several series, regression lines and zoom</td></tr>
+        <tr><td><code>StackedAreaChart</code></td><td>Stacked or overlaid, live updates, zoom and pan</td></tr>
+        <tr><td><code>StreamingChart</code></td><td>Buffered live data with auto-scrolling and statistics</td></tr>
+    </tbody>
+</table></div>
+
+<h2>Composite</h2>
+<div class="table-wrap"><table>
+    <thead><tr><th>Component</th><th>Highlights</th></tr></thead>
+    <tbody>
+        <tr><td><code>SplitPane</code></td><td>Resizable horizontal or vertical split</td></tr>
+        <tr><td><code>TabbedWindow</code></td><td>A window with tabs of content</td></tr>
+        <tr><td><code>DashboardGrid</code></td><td>A grid of widgets for dashboards</td></tr>
+        <tr><td><code>DraggableList</code></td><td>Reorder items with the keyboard or mouse</td></tr>
+    </tbody>
+</table></div>
+<p>More detail is in <a href="https://github.com/berkormanli/emir/blob/main/COMPONENT_LIBRARY.md"><code>COMPONENT_LIBRARY.md</code></a>.</p>

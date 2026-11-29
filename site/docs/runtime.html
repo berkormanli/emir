@@ -1,0 +1,180 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Runtime core · emir docs</title>
+<meta name="description" content="A lower-level runtime for larger apps: task scheduling and animation, an event bus, a reactive state store, advanced input handling and diagnostics.">
+<link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;700&family=Schibsted+Grotesk:wght@400;500;600;700;800&display=swap">
+<link rel="stylesheet" href="../assets/site.css">
+</head>
+<body>
+<a class="skip-link" href="#main">Skip to content</a>
+<header class="topbar topbar--docs">
+    <div class="topbar__inner">
+        <a class="brand" href="../index.html" aria-label="emir home"><span class="brand__prompt">$</span>emir<span class="brand__cursor" aria-hidden="true"></span></a>
+        <span class="topbar__version">v0.0.1</span>
+        <nav class="topnav" aria-label="Site">
+            <a href="../docs/index.html" aria-current="page">Docs</a>
+            <a href="../docs/components.html">Components</a>
+            <a href="../docs/examples.html">Examples</a>
+            <a href="https://github.com/berkormanli/emir">GitHub</a>
+        </nav>
+        <button class="menu-toggle" type="button" aria-expanded="false" aria-controls="sidebar" data-menu-toggle>Contents</button>
+    </div>
+</header>
+<div class="docs">
+    <nav class="sidebar" id="sidebar" aria-label="Documentation">
+        <h2>Start here</h2>
+        <ul><li><a href="index.html">Introduction</a></li><li><a href="getting-started.html">Getting started</a></li></ul>
+        <h2>Guides</h2>
+        <ul><li><a href="cli.html">Commands and options</a></li><li><a href="tui.html">The TUI class</a></li><li><a href="components.html">Components</a></li><li><a href="input.html">Keys, mouse and focus</a></li><li><a href="rendering.html">Rendering</a></li><li><a href="themes.html">Themes and terminals</a></li><li><a href="hybrid.html">Hybrid CLI/TUI apps</a></li></ul>
+        <h2>Going further</h2>
+        <ul><li><a href="runtime.html" aria-current="page">Runtime core</a></li><li><a href="extended.html">Extended components</a></li><li><a href="examples.html">Examples</a></li><li><a href="api.html">API overview</a></li><li><a href="development.html">Development</a></li></ul>
+    </nav>
+    <main class="article" id="main">
+        <h1>Runtime core</h1>
+        <p class="lede">A lower-level runtime for larger apps: task scheduling and animation, an event bus, a reactive state store, advanced input handling and diagnostics.</p>
+<div class="callout"><p>The <code>TUI</code> class is enough for most apps. Reach for <code>RuntimeCore</code> when you need scheduled work, cross-component events or centralized state. The runtime uses its own <code>RuntimeFocusManager</code>, separate from the <code>FocusManager</code> that <code>TUI</code> uses.</p></div>
+
+<h2 id="starting-the-runtime">Starting the runtime<a class="anchor" href="#starting-the-runtime" aria-label="Link to this section">#</a></h2>
+<div class="codeblock"><pre><code class="language-ts"><span class="tok-k">import</span> { <span class="tok-t">RuntimeCore</span> } <span class="tok-k">from</span> <span class="tok-s">'emir'</span>;
+
+<span class="tok-k">const</span> runtime = <span class="tok-k">new</span> <span class="tok-f">RuntimeCore</span>({
+    enableDiagnostics: <span class="tok-k">true</span>,
+    enableMetrics: <span class="tok-k">true</span>,
+    targetFPS: <span class="tok-n">60</span>
+});
+
+<span class="tok-k">await</span> runtime.<span class="tok-f">initialize</span>();
+<span class="tok-k">await</span> runtime.<span class="tok-f">start</span>();
+
+runtime.<span class="tok-f">registerComponent</span>(myComponent);
+<span class="tok-k">await</span> runtime.<span class="tok-f">handleInput</span>(inputEvent);</code></pre><button class="copy" type="button" data-copy>Copy</button></div>
+<div class="table-wrap"><table>
+    <thead><tr><th>Config</th><th>Meaning</th></tr></thead>
+    <tbody>
+        <tr><td><code>enableDiagnostics</code></td><td>Turn on the diagnostics system</td></tr>
+        <tr><td><code>enableMetrics</code></td><td>Collect performance metrics</td></tr>
+        <tr><td><code>enableLogging</code></td><td>Verbose logging</td></tr>
+        <tr><td><code>targetFPS</code></td><td>Target frame rate (default 60)</td></tr>
+        <tr><td><code>maxHistorySize</code></td><td>Event history size</td></tr>
+        <tr><td><code>maxQueueSize</code></td><td>Maximum event queue size</td></tr>
+    </tbody>
+</table></div>
+
+<h2 id="scheduler">Scheduler<a class="anchor" href="#scheduler" aria-label="Link to this section">#</a></h2>
+<p>Five priority levels, one-off and repeating tasks, property animations with easing, and throttling.</p>
+<div class="codeblock"><pre><code class="language-ts"><span class="tok-k">import</span> { <span class="tok-t">TaskPriority</span>, <span class="tok-t">EasingFunction</span> } <span class="tok-k">from</span> <span class="tok-s">'emir'</span>;
+
+runtime.scheduler.<span class="tok-f">scheduleTask</span>(() =&gt; <span class="tok-f">refresh</span>(), <span class="tok-t">TaskPriority</span>.<span class="tok-t">High</span>, <span class="tok-n">1000</span>);        <span class="tok-c">// once, after 1 s</span>
+runtime.scheduler.<span class="tok-f">scheduleRepeatingTask</span>(() =&gt; <span class="tok-f">poll</span>(), <span class="tok-n">5000</span>, <span class="tok-n">10</span>, <span class="tok-t">TaskPriority</span>.<span class="tok-t">Normal</span>); <span class="tok-c">// every 5 s, 10 times</span>
+
+runtime.scheduler.<span class="tok-f">animate</span>(
+    bar, <span class="tok-s">'progress'</span>, <span class="tok-n">0</span>, <span class="tok-n">100</span>, <span class="tok-n">2000</span>, <span class="tok-t">EasingFunction</span>.<span class="tok-t">EaseOut</span>,
+    (value) =&gt; bar.<span class="tok-f">setProgress</span>(value),
+    () =&gt; console.<span class="tok-f">error</span>(<span class="tok-s">'done'</span>)
+);
+
+<span class="tok-k">const</span> throttled = runtime.scheduler.<span class="tok-f">throttle</span>(() =&gt; <span class="tok-f">redraw</span>(), <span class="tok-n">60</span>);</code></pre><button class="copy" type="button" data-copy>Copy</button></div>
+<p>Easing functions: <code>Linear</code>, <code>EaseIn</code>, <code>EaseOut</code>, <code>EaseInOut</code>, <code>EaseInQuad</code>, <code>EaseOutQuad</code>, <code>EaseInCubic</code>, <code>EaseOutCubic</code>, <code>Bounce</code> and <code>Elastic</code>.</p>
+
+<h2 id="event-bus">Event bus<a class="anchor" href="#event-bus" aria-label="Link to this section">#</a></h2>
+<p>Typed events with priorities, filters, middleware and a history for debugging.</p>
+<div class="codeblock"><pre><code class="language-ts"><span class="tok-k">import</span> { <span class="tok-t">EventType</span>, <span class="tok-t">EventPriority</span> } <span class="tok-k">from</span> <span class="tok-s">'emir'</span>;
+
+runtime.eventBus.<span class="tok-f">subscribe</span>(<span class="tok-t">EventType</span>.<span class="tok-t">ComponentStateChanged</span>, (event) =&gt; {
+    console.<span class="tok-f">error</span>(<span class="tok-s">'changed'</span>, event.data);
+}, { priority: <span class="tok-t">EventPriority</span>.<span class="tok-t">High</span>, filter: (event) =&gt; event.source === myComponent });
+
+<span class="tok-k">await</span> runtime.eventBus.<span class="tok-f">emit</span>(<span class="tok-t">EventType</span>.<span class="tok-t">UserAction</span>, { action: <span class="tok-s">'save'</span> }, myComponent);
+
+runtime.eventBus.<span class="tok-f">use</span>((event, next) =&gt; {
+    console.<span class="tok-f">error</span>(<span class="tok-s">'event'</span>, event.<span class="tok-k">type</span>);
+    <span class="tok-f">next</span>();
+});</code></pre><button class="copy" type="button" data-copy>Copy</button></div>
+
+<h2 id="state-store">State store<a class="anchor" href="#state-store" aria-label="Link to this section">#</a></h2>
+<p>Path-based reactive state with selective subscriptions, batching and snapshots you can restore.</p>
+<div class="codeblock"><pre><code class="language-ts">runtime.stateStore.<span class="tok-f">subscribe</span>([<span class="tok-s">'user'</span>, <span class="tok-s">'profile'</span>], (state) =&gt; <span class="tok-f">renderProfile</span>(state));
+
+<span class="tok-k">await</span> runtime.stateStore.<span class="tok-f">set</span>([<span class="tok-s">'user'</span>, <span class="tok-s">'name'</span>], <span class="tok-s">'Ada'</span>);
+<span class="tok-k">await</span> runtime.stateStore.<span class="tok-f">merge</span>([<span class="tok-s">'settings'</span>], { theme: <span class="tok-s">'dark'</span>, fontSize: <span class="tok-n">14</span> });
+
+<span class="tok-k">await</span> runtime.stateStore.<span class="tok-f">batch</span>(<span class="tok-k">async</span> () =&gt; {
+    <span class="tok-k">await</span> runtime.stateStore.<span class="tok-f">set</span>([<span class="tok-s">'loading'</span>], <span class="tok-k">true</span>);
+    <span class="tok-k">await</span> runtime.stateStore.<span class="tok-f">delete</span>([<span class="tok-s">'errors'</span>]);
+    <span class="tok-k">await</span> runtime.stateStore.<span class="tok-f">push</span>([<span class="tok-s">'history'</span>], action);
+});
+
+<span class="tok-k">const</span> snapshot = runtime.stateStore.<span class="tok-f">createSnapshot</span>(<span class="tok-s">'Before save'</span>);
+<span class="tok-k">await</span> runtime.stateStore.<span class="tok-f">restoreSnapshot</span>(snapshot);</code></pre><button class="copy" type="button" data-copy>Copy</button></div>
+<p>Mutation types (<code>MutationType</code>): set, update, delete, merge, push, pop, shift, unshift and splice.</p>
+
+<h2 id="enhanced-input">Enhanced input<a class="anchor" href="#enhanced-input" aria-label="Link to this section">#</a></h2>
+<p><code>EnhancedInputManager</code> adds keymaps, input modes and macro recording on top of the basic parser.</p>
+<div class="codeblock"><pre><code class="language-ts"><span class="tok-k">const</span> vim = {
+    name: <span class="tok-s">'vim'</span>,
+    bindings: <span class="tok-k">new</span> <span class="tok-f">Map</span>([
+        [<span class="tok-s">'h'</span>, { command: <span class="tok-s">'move-left'</span> }],
+        [<span class="tok-s">'j'</span>, { command: <span class="tok-s">'move-down'</span> }],
+        [<span class="tok-s">'k'</span>, { command: <span class="tok-s">'move-up'</span> }],
+        [<span class="tok-s">'l'</span>, { command: <span class="tok-s">'move-right'</span> }]
+    ])
+};
+runtime.inputManager.<span class="tok-f">registerKeymap</span>(<span class="tok-s">'vim'</span>, vim);
+runtime.inputManager.<span class="tok-f">setActiveKeymap</span>(<span class="tok-s">'vim'</span>);
+
+runtime.inputManager.<span class="tok-f">startRecordingMacro</span>(<span class="tok-s">'demo'</span>);
+<span class="tok-c">// ... input happens ...</span>
+runtime.inputManager.<span class="tok-f">stopRecordingMacro</span>();
+runtime.inputManager.<span class="tok-f">playMacro</span>(<span class="tok-s">'demo'</span>);</code></pre><button class="copy" type="button" data-copy>Copy</button></div>
+
+<h2 id="focus-containers">Focus containers<a class="anchor" href="#focus-containers" aria-label="Link to this section">#</a></h2>
+<div class="codeblock"><pre><code class="language-ts"><span class="tok-k">import</span> { <span class="tok-t">FocusDirection</span> } <span class="tok-k">from</span> <span class="tok-s">'emir'</span>;
+
+runtime.focusManager.<span class="tok-f">createContainer</span>(<span class="tok-s">'main-form'</span>, <span class="tok-k">true</span>, <span class="tok-k">true</span>);
+runtime.focusManager.<span class="tok-f">addComponent</span>(nameInput, <span class="tok-s">'main-form'</span>, <span class="tok-n">1</span>);
+runtime.focusManager.<span class="tok-f">focusComponent</span>(nameInput);
+runtime.focusManager.<span class="tok-f">moveFocus</span>(<span class="tok-t">FocusDirection</span>.<span class="tok-t">Up</span>); <span class="tok-c">// directional navigation in grids</span></code></pre><button class="copy" type="button" data-copy>Copy</button></div>
+
+<h2 id="diagnostics">Diagnostics<a class="anchor" href="#diagnostics" aria-label="Link to this section">#</a></h2>
+<div class="codeblock"><pre><code class="language-ts"><span class="tok-k">import</span> { <span class="tok-t">DiagnosticCategory</span> } <span class="tok-k">from</span> <span class="tok-s">'emir'</span>;
+
+runtime.diagnostics.<span class="tok-f">error</span>(<span class="tok-t">DiagnosticCategory</span>.<span class="tok-t">Network</span>, <span class="tok-s">'Failed to fetch data'</span>, apiComponent, err);
+runtime.diagnostics.<span class="tok-f">warning</span>(<span class="tok-t">DiagnosticCategory</span>.<span class="tok-t">Performance</span>, <span class="tok-s">'Slow render'</span>, <span class="tok-s">'renderer'</span>, { frameTime: <span class="tok-n">45</span> });
+
+runtime.diagnostics.<span class="tok-f">configureErrorOverlay</span>({ enabled: <span class="tok-k">true</span>, maxErrors: <span class="tok-n">10</span>, showStackTrace: <span class="tok-k">true</span> });
+runtime.diagnostics.<span class="tok-f">configurePerfCounter</span>({ enabled: <span class="tok-k">true</span>, position: <span class="tok-s">'top-right'</span>, showFPS: <span class="tok-k">true</span>, showMemory: <span class="tok-k">true</span> });
+
+console.<span class="tok-f">error</span>(runtime.diagnostics.<span class="tok-f">generateReport</span>());</code></pre><button class="copy" type="button" data-copy>Copy</button></div>
+<p>Run <code>bun examples/runtime-demo.ts</code> to see all of this together. The original design notes are in <a href="https://github.com/berkormanli/emir/blob/main/docs/RUNTIME_CORE.md"><code>docs/RUNTIME_CORE.md</code></a>.</p>
+        <nav class="pager" aria-label="Previous and next page">
+            <a href="hybrid.html"><small>Previous</small>Hybrid CLI/TUI apps</a>
+            <a class="pager__next" href="extended.html"><small>Next</small>Extended components</a>
+        </nav>
+        <p class="edit"><a href="https://github.com/berkormanli/emir/edit/main/site/_src/docs/runtime.html">Edit this page on GitHub</a></p>
+    </main>
+    <aside class="toc" aria-label="On this page">
+        <h2>On this page</h2>
+        <ul><li><a href="#starting-the-runtime">Starting the runtime</a></li><li><a href="#scheduler">Scheduler</a></li><li><a href="#event-bus">Event bus</a></li><li><a href="#state-store">State store</a></li><li><a href="#enhanced-input">Enhanced input</a></li><li><a href="#focus-containers">Focus containers</a></li><li><a href="#diagnostics">Diagnostics</a></li></ul>
+    </aside>
+</div>
+<footer class="footer">
+    <div class="wrap">
+        <span>emir is MIT licensed. Built for Bun, runs on Node 18+.</span>
+        <nav aria-label="Footer">
+            <a href="../docs/index.html">Docs</a>
+            <a href="../docs/getting-started.html">Getting started</a>
+            <a href="https://github.com/berkormanli/emir">Source</a>
+            <a href="https://github.com/berkormanli/emir/issues">Issues</a>
+            <a href="https://github.com/berkormanli/emir/blob/main/LICENSE">License</a>
+        </nav>
+    </div>
+</footer>
+<script src="../assets/site.js" defer></script>
+</body>
+</html>

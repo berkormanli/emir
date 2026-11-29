@@ -1,0 +1,98 @@
+<!-- title: Getting started | lede: Install emir, then build the same small tool three ways: as a command-line program, as a full-screen app and as a hybrid of both. -->
+
+<h2>Requirements</h2>
+<ul>
+    <li><a href="https://bun.sh">Bun</a>, or Node.js 18 or later</li>
+    <li>TypeScript 5 (a peer dependency, for the type declarations)</li>
+    <li>A terminal for the TUI parts. Without one, the CLI still works and the TUI explains why it can't start.</li>
+</ul>
+
+<h2>Install</h2>
+<pre data-lang="bash">
+bun add emir
+</pre>
+<p>With npm, run <code>npm install emir</code>. emir is an ES module, so with Node your project needs <code>"type": "module"</code> or <code>.mjs</code>/<code>.mts</code> files.</p>
+
+<h2>Your first CLI</h2>
+<p>Create <code>greet.ts</code>:</p>
+<pre data-lang="ts">
+import { CLI, Command } from 'emir';
+
+const cli = new CLI('greet', '1.0.0', 'Say hello from the terminal');
+
+const hello = new Command('hello', 'Greet someone', (args, options) => {
+    const name = args[0] ?? 'world';
+    const text = `Hello, ${name}!`;
+    console.log(options.shout ? text.toUpperCase() : text);
+});
+hello.addOption({ short: 's', long: 'shout', description: 'Print in capitals' });
+
+cli.addCommand(hello);
+await cli.parse(process.argv.slice(2));
+</pre>
+<pre data-lang="bash">
+bun greet.ts hello Ada           # Hello, Ada!
+bun greet.ts hello Ada --shout   # HELLO, ADA!
+bun greet.ts --help              # lists commands and global options
+bun greet.ts hello --help        # options for one command
+</pre>
+<p>The full parsing rules are in <a href="cli.html">Commands and options</a>.</p>
+
+<h2>Your first TUI</h2>
+<p>A TUI owns the whole terminal until it stops. Give it a root component and call <code>run()</code>:</p>
+<pre data-lang="ts">
+import { TUI, Menu } from 'emir';
+
+const tui = new TUI('demo', '1.0.0', 'Demo app', { exitProcess: false });
+
+const menu = new Menu('main', [
+    { id: 'new', label: 'New file', shortcut: 'N' },
+    { id: 'open', label: 'Open…', shortcut: 'O' },
+    { id: 'quit', label: 'Quit', shortcut: 'Q' }
+], { title: 'File' });
+
+menu.setOnSelect((item) => {
+    if (item.id === 'quit') tui.stop();
+});
+
+tui.setRootComponent(menu); // centered and focused
+await tui.run();            // resolves when the TUI stops
+console.log('Back in the shell');
+</pre>
+<p>Use the arrow keys to move and Enter to select, or press a shortcut letter. Ctrl+C or Escape also stops it. Because the TUI uses the alternate screen, your shell scrollback reappears untouched when it exits.</p>
+<div class="callout"><p><code>exitProcess: false</code> makes <code>run()</code> return instead of ending the process when the user presses Ctrl+C or Escape, so code after it still runs.</p></div>
+
+<h2>Your first hybrid app</h2>
+<p><code>HybridCLI</code> is a <code>CLI</code> that also knows how to run commands interactively. Pair each command with an optional TUI version:</p>
+<pre data-lang="ts">
+import { HybridCLI, Command, FormCommand, TextInput, CheckboxField } from 'emir';
+
+const cli = new HybridCLI('greet', '1.0.0', 'Say hello');
+
+const hello = new Command('hello', 'Greet someone', (args, options) => {
+    console.log(`Hello, ${args[0] ?? 'world'}${options.shout ? '!!!' : '.'}`);
+});
+hello.addOption({ short: 's', long: 'shout', description: 'Add emphasis' });
+
+const helloForm = new FormCommand('hello', 'Greet someone', [
+    new TextInput('name', 'Name', '', { required: true }),
+    new CheckboxField('shout', 'Shout', false, { text: 'Add emphasis' })
+], (data) => {
+    console.log(`Hello, ${data.name}${data.shout ? '!!!' : '.'}`);
+});
+
+cli.addHybridCommand(hello, helloForm);
+await cli.parseAsync(process.argv.slice(2));
+</pre>
+<pre data-lang="bash">
+bun greet.ts hello Ada -s   # the CLI action
+bun greet.ts -i             # a menu of every command
+bun greet.ts -i hello       # straight to the form
+</pre>
+
+<h2>Next steps</h2>
+<ul>
+    <li><a href="tui.html">The TUI class</a> covers options, lifecycle and writing your own components.</li>
+    <li><a href="components.html">Components</a> documents every built-in component.</li>
+    <li><a href="hybrid.html">Hybrid apps</a> explains modes, shared state and dialogs that fall back to text prompts.</li>
+</ul>
