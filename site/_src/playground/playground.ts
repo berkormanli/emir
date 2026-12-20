@@ -51,10 +51,25 @@ const DEMOS: Demo[] = [
         keys: [['↑ ↓', 'Move'], ['Space', 'Toggle the item'], ['Tab', 'Switch lists (an app shortcut)']] },
     { id: 'palette', title: 'CommandPalette', group: 'Experimental', stability: 'experimental', factory: demos.paletteDemo, docs: 'docs/extended.html#productivity',
         blurb: 'Fuzzy search over commands, grouped by category. Start typing.',
-        keys: [['Type', 'Search'], ['↑ ↓', 'Choose a result'], ['Enter', 'Run it'], ['Esc', 'Close the palette (Reset brings it back)']] },
+        keys: [['Type', 'Search'], ['↑ ↓, PgUp PgDn', 'Choose a result'], ['Enter', 'Run it'], ['Esc', 'Close the palette (Reset brings it back)']] },
     { id: 'tree', title: 'Tree', group: 'Experimental', stability: 'experimental', factory: demos.treeDemo, docs: 'docs/extended.html#productivity',
         blurb: 'A file tree with expandable folders and guide lines.',
-        keys: [['↑ ↓', 'Move'], ['→, Enter', 'Expand'], ['←', 'Collapse, or go to the parent']] }
+        keys: [['↑ ↓', 'Move'], ['→, Enter', 'Expand'], ['←', 'Collapse, or go to the parent'], ['Home End', 'First or last item']] },
+    { id: 'dashboard', title: 'Live dashboard', group: 'Experimental', stability: 'experimental', factory: demos.dashboardDemo, docs: 'docs/extended.html#charts',
+        blurb: 'A circular GaugeChart with colored zones, a StreamingChart and a Heatmap in a Grid. The gauge and the stream get new data every 0.7 s.',
+        keys: [] },
+    { id: 'logs', title: 'LogViewer', group: 'Experimental', stability: 'experimental', factory: demos.logsDemo, docs: 'docs/extended.html#productivity',
+        blurb: 'Colored levels, a source column and live entries that follow the tail.',
+        keys: [['↑ ↓, PgUp PgDn', 'Select an entry'], ['Home End', 'First or last entry'], ['Ctrl+F', 'Search; Esc ends it']] },
+    { id: 'datepicker', title: 'DatePicker', group: 'Experimental', stability: 'experimental', factory: demos.datePickerDemo, docs: 'docs/extended.html#forms',
+        blurb: 'Type a date, or open the calendar. Today is underlined and weekends are dimmed.',
+        keys: [['Enter, ↓', 'Open the calendar'], ['← → ↑ ↓', 'Move by a day or a week'], ['PgUp PgDn', 'Previous or next month'], ['Enter, Space', 'Pick the day'], ['Esc', 'Close the calendar'], ['Ctrl+S', 'Log the date (a shortcut in this demo)']] },
+    { id: 'colorpicker', title: 'ColorPicker', group: 'Experimental', stability: 'experimental', factory: demos.colorPickerDemo, docs: 'docs/extended.html#forms',
+        blurb: 'A palette, RGB sliders and a text field, with a live preview in hex, rgb and hsl.',
+        keys: [['← → ↑ ↓', 'Move in the palette'], ['Tab', 'Palette, then sliders, then text input'], ['↑ ↓ / ← →', 'In sliders: pick a channel / change it (Shift for 10)'], ['Ctrl+S', 'Log the color (a shortcut in this demo)']] },
+    { id: 'accordion', title: 'Accordion', group: 'Experimental', stability: 'experimental', factory: demos.accordionDemo, docs: 'docs/extended.html#navigation',
+        blurb: 'Collapsible sections whose content wraps to the width.',
+        keys: [['↑ ↓', 'Move between sections'], ['Enter, Space', 'Open or close'], ['← →', 'Close or open']] }
 ];
 
 const COLS = 76;

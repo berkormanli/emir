@@ -19,11 +19,11 @@ status.addItem({ id: 'state', text: 'Ready', position: 'left' });
 <div class="table-wrap"><table>
     <thead><tr><th>Component</th><th>Highlights</th></tr></thead>
     <tbody>
-        <tr><td><code>TabBar</code></td><td>Horizontal or vertical, drag to reorder, icons, badges, close buttons, scrolling</td></tr>
+        <tr><td><code>TabBar</code></td><td>Horizontal or vertical, drag to reorder, icons, badges, close buttons (on by default; set <code>closable: false</code> per tab or <code>showCloseButtons: false</code>), scrolling</td></tr>
         <tr><td><code>Accordion</code></td><td>Collapsible and nested sections, one or many open at once</td></tr>
         <tr><td><code>Breadcrumb</code></td><td>Collapsing overflow, dropdowns and custom separators</td></tr>
         <tr><td><code>StatusBar</code></td><td>Left, center and right sections, progress and clickable items</td></tr>
-        <tr><td><code>Sidebar</code></td><td>Dockable, resizable and collapsible panels</td></tr>
+        <tr><td><code>Sidebar</code></td><td>Resizable and collapsible panels with nested items and badges</td></tr>
     </tbody>
 </table></div>
 
@@ -32,9 +32,9 @@ status.addItem({ id: 'state', text: 'Ready', position: 'left' });
     <thead><tr><th>Component</th><th>Highlights</th></tr></thead>
     <tbody>
         <tr><td><code>EnhancedForm</code>, <code>SchemaValidator</code></td><td>Schema-driven forms with conditional fields and real-time validation</td></tr>
-        <tr><td><code>DatePicker</code></td><td>Calendar view, formats, week numbers and range selection</td></tr>
+        <tr><td><code>DatePicker</code></td><td>Calendar view, formats, week numbers and disabled dates</td></tr>
         <tr><td><code>ColorPicker</code></td><td>Hex, RGB and HSL, with palettes and a preview</td></tr>
-        <tr><td><code>RichTextEditor</code></td><td>Word wrap, line numbers, undo and redo, search and replace</td></tr>
+        <tr><td><code>RichTextEditor</code></td><td>Word wrap or horizontal scrolling, line numbers, selection, copy and paste, undo and redo</td></tr>
     </tbody>
 </table></div>
 <pre data-lang="ts">
@@ -57,15 +57,18 @@ const form = new EnhancedForm('form', position, size, {
     </tbody>
 </table></div>
 
+<div class="callout"><p>Experimental components return <code>false</code> for keys they don't use, Escape included, so it reaches the TUI. An Escape nothing handles stops the app (<code>exitOnEscape</code>), so set that option to <code>false</code>, or bind Escape with <code>tui.onKey()</code>, if it should do something else.</p></div>
+<p>Try the <a href="../playground.html#dashboard">live dashboard</a>, <a href="../playground.html#logs">LogViewer</a>, <a href="../playground.html#datepicker">DatePicker</a>, <a href="../playground.html#colorpicker">ColorPicker</a> and <a href="../playground.html#accordion">Accordion</a> in the playground.</p>
+
 <h2>Charts</h2>
 <div class="table-wrap"><table>
     <thead><tr><th>Component</th><th>Highlights</th></tr></thead>
     <tbody>
-        <tr><td><code>GaugeChart</code></td><td>Circular or linear, with thresholds and zones</td></tr>
-        <tr><td><code>Heatmap</code></td><td>Custom color scales and interpolation</td></tr>
-        <tr><td><code>ScatterChart</code></td><td>Several series, regression lines and zoom</td></tr>
-        <tr><td><code>StackedAreaChart</code></td><td>Stacked or overlaid, live updates, zoom and pan</td></tr>
-        <tr><td><code>StreamingChart</code></td><td>Buffered live data with auto-scrolling and statistics</td></tr>
+        <tr><td><code>GaugeChart</code></td><td>Horizontal, vertical or a circular braille ring, with thresholds and colored zones</td></tr>
+        <tr><td><code>Heatmap</code></td><td>Background-colored cells on a sequential scale (viridis by default), a gradient legend, and shade characters without color</td></tr>
+        <tr><td><code>ScatterChart</code></td><td>Several series with a legend, regression lines with R², zoom and pan</td></tr>
+        <tr><td><code>StackedAreaChart</code></td><td>Stacked or overlaid areas with smooth boundaries, category x values, live updates</td></tr>
+        <tr><td><code>StreamingChart</code></td><td>A continuous braille line over buffered live data, with a one-row statistics header</td></tr>
     </tbody>
 </table></div>
 

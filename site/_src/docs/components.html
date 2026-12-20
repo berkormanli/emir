@@ -88,7 +88,7 @@ bar.setProgress(42);
 
 const spinner = new ProgressBar('wait', { indeterminate: true, style: 'spinner', label: 'Waiting' });
 </pre>
-<p>Styles are <code>bar</code>, <code>blocks</code>, <code>line</code>, <code>dots</code> and <code>spinner</code>. Other options: <code>total</code>, <code>showValue</code>, <code>showLabel</code>, <code>fillChar</code>, <code>emptyChar</code>, <code>barStart</code>, <code>barEnd</code>, <code>color</code> and <code>animationSpeed</code>.</p>
+<p>Styles are <code>bar</code>, <code>blocks</code>, <code>line</code>, <code>dots</code> and <code>spinner</code>. Other options: <code>total</code>, <code>showValue</code>, <code>showLabel</code>, <code>fillChar</code>, <code>emptyChar</code>, <code>barStart</code>, <code>barEnd</code>, <code>color</code> and <code>animationSpeed</code>. A <code>spinner</code>, or any bar given a height of 1, draws its label on the same row.</p>
 <div class="callout callout--warn"><p>Call <code>destroy()</code> on indeterminate bars you no longer show. It stops their animation timer.</p></div>
 
 <h2>Box, Flex and Grid</h2>
@@ -106,7 +106,7 @@ const grid = new Grid('grid', { columns: '1fr 2fr 20px', rows: 2, gap: 1 });
 grid.addGridItem({ component: header, column: 0, row: 0, columnSpan: 3 });
 </pre>
 <h3>Box</h3>
-<p><code>padding</code>, <code>margin</code>, <code>border</code>, <code>borderStyle</code> (<code>single</code>, <code>double</code>, <code>rounded</code>, <code>thick</code>, <code>none</code>), <code>title</code>, <code>titleAlign</code>, <code>horizontalAlign</code>, <code>verticalAlign</code>, <code>backgroundColor</code>, <code>content</code> and <code>overflow</code>. With <code>overflow: 'scroll'</code> a box scrolls with PgUp/PgDn, the arrow keys and the mouse wheel.</p>
+<p><code>padding</code>, <code>margin</code>, <code>border</code>, <code>borderStyle</code> (<code>single</code>, <code>double</code>, <code>rounded</code>, <code>thick</code>, <code>none</code>), <code>title</code>, <code>titleAlign</code>, <code>horizontalAlign</code>, <code>verticalAlign</code>, <code>backgroundColor</code>, <code>content</code>, <code>wrap</code> (word-wrap content to the box, default <code>true</code>) and <code>overflow</code>. With <code>overflow: 'scroll'</code> a box scrolls with PgUp/PgDn, the arrow keys and the mouse wheel.</p>
 <h3>Flex</h3>
 <p>Supports <code>direction</code> (including the <code>-reverse</code> variants), <code>flexWrap</code>, <code>gap</code>, <code>rowGap</code>, <code>columnGap</code>, <code>justifyContent</code> and <code>alignItems</code>. Items take <code>flexGrow</code>, <code>flexShrink</code>, <code>flexBasis</code>, <code>alignSelf</code>, <code>minSize</code> and <code>maxSize</code>.</p>
 <h3>Grid</h3>

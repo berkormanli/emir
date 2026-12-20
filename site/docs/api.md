@@ -187,9 +187,12 @@ Source modules that no entry point exports from. Their code may be used internal
 - `src/cli-tui/scaffolding.ts`
 - `src/testing/benchmark.ts`
 - `src/testing/pseudoterminal.ts`
+- `src/tui/components/charts/chart-utils.ts`
+- `src/tui/components/forms/paint.ts`
 - `src/tui/components/number-input.ts`
 - `src/tui/components/text-input.ts`
 - `src/tui/progress.ts`
+- `src/tui/render-utils.ts`
 - `src/tui/text-utils.ts`
 
 ---

@@ -41,7 +41,7 @@
                 <h2>Layout</h2>
                 <ul><li><button type="button" data-demo="layout" aria-pressed="false">Flex and Box</button></li><li><button type="button" data-demo="custom" aria-pressed="false">Custom component</button></li></ul>
                 <h2>Experimental</h2>
-                <ul><li><button type="button" data-demo="palette" aria-pressed="false">CommandPalette</button></li><li><button type="button" data-demo="tree" aria-pressed="false">Tree</button></li></ul>
+                <ul><li><button type="button" data-demo="palette" aria-pressed="false">CommandPalette</button></li><li><button type="button" data-demo="tree" aria-pressed="false">Tree</button></li><li><button type="button" data-demo="dashboard" aria-pressed="false">Live dashboard</button></li><li><button type="button" data-demo="logs" aria-pressed="false">LogViewer</button></li><li><button type="button" data-demo="datepicker" aria-pressed="false">DatePicker</button></li><li><button type="button" data-demo="colorpicker" aria-pressed="false">ColorPicker</button></li><li><button type="button" data-demo="accordion" aria-pressed="false">Accordion</button></li></ul>
             </nav>
 
             <section class="pg__stage" aria-labelledby="pg-title">
@@ -185,7 +185,7 @@
             <div data-source="progress" hidden>
 <div class="codeblock"><pre><code class="language-ts"><span class="tok-k">export</span> <span class="tok-k">function</span> <span class="tok-f">progressDemo</span>({ onKey, every, log }: <span class="tok-t">DemoContext</span>) {
     <span class="tok-k">const</span> styles = [<span class="tok-s">'bar'</span>, <span class="tok-s">'blocks'</span>, <span class="tok-s">'line'</span>, <span class="tok-s">'dots'</span>] <span class="tok-k">as</span> <span class="tok-k">const</span>;
-    <span class="tok-k">const</span> bars = styles.<span class="tok-f">map</span>((style) =&gt; <span class="tok-k">new</span> <span class="tok-f">ProgressBar</span>(style, { style, width: <span class="tok-n">44</span>, showPercentage: <span class="tok-k">true</span>, label: style.<span class="tok-f">padEnd</span>(<span class="tok-n">7</span>) }));
+    <span class="tok-k">const</span> bars = styles.<span class="tok-f">map</span>((style) =&gt; <span class="tok-k">new</span> <span class="tok-f">ProgressBar</span>(style, { style, showPercentage: <span class="tok-k">true</span>, label: style.<span class="tok-f">padEnd</span>(<span class="tok-n">7</span>) }, <span class="tok-k">undefined</span>, { width: <span class="tok-n">60</span>, height: <span class="tok-n">1</span> }));
     <span class="tok-k">const</span> spinner = <span class="tok-k">new</span> <span class="tok-f">ProgressBar</span>(<span class="tok-s">'spinner'</span>, { indeterminate: <span class="tok-k">true</span>, style: <span class="tok-s">'spinner'</span>, label: <span class="tok-s">'Waiting for the build'</span> });
 
     <span class="tok-k">let</span> progress = <span class="tok-n">35</span>;
@@ -324,6 +324,100 @@
         { id: <span class="tok-s">'readme'</span>, label: <span class="tok-s">'README.md'</span> }
     ]);
     <span class="tok-k">return</span> tree;
+}</code></pre><button class="copy" type="button" data-copy>Copy</button></div>
+            </div>
+            <div data-source="dashboard" hidden>
+<div class="codeblock"><pre><code class="language-ts"><span class="tok-k">export</span> <span class="tok-k">function</span> <span class="tok-f">dashboardDemo</span>({ every }: <span class="tok-t">DemoContext</span>) {
+    <span class="tok-k">const</span> zones = [
+        { <span class="tok-k">from</span>: <span class="tok-n">0</span>, to: <span class="tok-n">60</span>, color: <span class="tok-s">'green'</span>, label: <span class="tok-s">'ok'</span> },
+        { <span class="tok-k">from</span>: <span class="tok-n">60</span>, to: <span class="tok-n">85</span>, color: <span class="tok-s">'yellow'</span>, label: <span class="tok-s">'busy'</span> },
+        { <span class="tok-k">from</span>: <span class="tok-n">85</span>, to: <span class="tok-n">100</span>, color: <span class="tok-s">'red'</span>, label: <span class="tok-s">'hot'</span> }
+    ];
+    <span class="tok-k">const</span> gauge = <span class="tok-k">new</span> <span class="tok-f">GaugeChart</span>(<span class="tok-s">'cpu'</span>, { x: <span class="tok-n">0</span>, y: <span class="tok-n">0</span> }, { width: <span class="tok-n">24</span>, height: <span class="tok-n">11</span> },
+        { min: <span class="tok-n">0</span>, max: <span class="tok-n">100</span>, label: <span class="tok-s">'CPU'</span>, unit: <span class="tok-s">'%'</span>, orientation: <span class="tok-s">'circular'</span>, zones, animate: <span class="tok-k">false</span> });
+
+    <span class="tok-k">const</span> stream = <span class="tok-k">new</span> <span class="tok-f">StreamingChart</span>(<span class="tok-s">'requests'</span>, { x: <span class="tok-n">0</span>, y: <span class="tok-n">0</span> }, { width: <span class="tok-n">50</span>, height: <span class="tok-n">11</span> },
+        { showStats: <span class="tok-k">true</span>, bufferSize: <span class="tok-n">60</span>, updateInterval: 60_000 });
+
+    <span class="tok-c">// Load by hour of day (x) for five days (y)</span>
+    <span class="tok-k">const</span> heat = <span class="tok-k">new</span> <span class="tok-f">Heatmap</span>(<span class="tok-s">'load'</span>, { x: <span class="tok-n">0</span>, y: <span class="tok-n">0</span> }, { width: <span class="tok-n">76</span>, height: <span class="tok-n">8</span> }, { showScale: <span class="tok-k">true</span> });
+    <span class="tok-k">const</span> hours = [<span class="tok-n">0</span>, <span class="tok-n">4</span>, <span class="tok-n">8</span>, <span class="tok-n">12</span>, <span class="tok-n">16</span>, <span class="tok-n">20</span>];
+    heat.<span class="tok-f">setData</span>([<span class="tok-n">1</span>, <span class="tok-n">2</span>, <span class="tok-n">3</span>, <span class="tok-n">4</span>, <span class="tok-n">5</span>].<span class="tok-f">flatMap</span>((day) =&gt; hours.<span class="tok-f">map</span>((hour, i) =&gt; ({
+        x: hour, y: day, value: <span class="tok-t">Math</span>.<span class="tok-f">round</span>(<span class="tok-n">20</span> + <span class="tok-n">60</span> * <span class="tok-t">Math</span>.<span class="tok-f">sin</span>((i / <span class="tok-n">5</span>) * <span class="tok-t">Math</span>.<span class="tok-t">PI</span>) + day * <span class="tok-n">4</span>)
+    }))));
+
+    <span class="tok-c">// Requests per second drift around 40</span>
+    <span class="tok-k">let</span> cpu = <span class="tok-n">42</span>;
+    <span class="tok-k">let</span> requests = <span class="tok-n">40</span>;
+    <span class="tok-k">const</span> nextRequests = () =&gt; (requests = <span class="tok-t">Math</span>.<span class="tok-f">max</span>(<span class="tok-n">5</span>, <span class="tok-t">Math</span>.<span class="tok-f">min</span>(<span class="tok-n">80</span>, requests + <span class="tok-t">Math</span>.<span class="tok-f">round</span>(<span class="tok-t">Math</span>.<span class="tok-f">random</span>() * <span class="tok-n">10</span> - <span class="tok-n">5</span>))));
+    <span class="tok-k">for</span> (<span class="tok-k">let</span> i = <span class="tok-n">0</span>; i &lt; <span class="tok-n">30</span>; i++) stream.<span class="tok-f">addDataPoint</span>(<span class="tok-f">nextRequests</span>());
+    gauge.<span class="tok-f">setValue</span>(cpu);
+    <span class="tok-f">every</span>(<span class="tok-n">700</span>, () =&gt; {
+        cpu = <span class="tok-t">Math</span>.<span class="tok-f">max</span>(<span class="tok-n">5</span>, <span class="tok-t">Math</span>.<span class="tok-f">min</span>(<span class="tok-n">98</span>, cpu + <span class="tok-t">Math</span>.<span class="tok-f">round</span>(<span class="tok-t">Math</span>.<span class="tok-f">random</span>() * <span class="tok-n">24</span> - <span class="tok-n">12</span>)));
+        gauge.<span class="tok-f">setValue</span>(cpu);
+        stream.<span class="tok-f">addDataPoint</span>(<span class="tok-f">nextRequests</span>());
+    });
+
+    <span class="tok-k">const</span> grid = <span class="tok-k">new</span> <span class="tok-f">Grid</span>(<span class="tok-s">'dashboard'</span>, { columns: <span class="tok-s">'24 1fr'</span>, rows: <span class="tok-s">'11 8'</span>, columnGap: <span class="tok-n">2</span>, rowGap: <span class="tok-n">1</span> });
+    grid.<span class="tok-f">addGridItem</span>({ component: gauge, column: <span class="tok-n">0</span>, row: <span class="tok-n">0</span> });
+    grid.<span class="tok-f">addGridItem</span>({ component: stream, column: <span class="tok-n">1</span>, row: <span class="tok-n">0</span> });
+    grid.<span class="tok-f">addGridItem</span>({ component: heat, column: <span class="tok-n">0</span>, row: <span class="tok-n">1</span>, columnSpan: <span class="tok-n">2</span> });
+    grid.<span class="tok-f">setSize</span>({ width: <span class="tok-n">76</span>, height: <span class="tok-n">20</span> });
+    <span class="tok-k">return</span> grid;
+}</code></pre><button class="copy" type="button" data-copy>Copy</button></div>
+            </div>
+            <div data-source="logs" hidden>
+<div class="codeblock"><pre><code class="language-ts"><span class="tok-k">export</span> <span class="tok-k">function</span> <span class="tok-f">logsDemo</span>({ every }: <span class="tok-t">DemoContext</span>) {
+    <span class="tok-k">const</span> logs = <span class="tok-k">new</span> <span class="tok-f">LogViewer</span>(<span class="tok-s">'logs'</span>, { x: <span class="tok-n">0</span>, y: <span class="tok-n">0</span> }, { width: <span class="tok-n">76</span>, height: <span class="tok-n">16</span> },
+        { showTimestamp: <span class="tok-k">true</span>, showLevel: <span class="tok-k">true</span>, showSource: <span class="tok-k">true</span>, followTail: <span class="tok-k">true</span> });
+    <span class="tok-k">let</span> id = <span class="tok-n">0</span>;
+    <span class="tok-k">const</span> add = (level: <span class="tok-t">LogLevel</span>, source: string, message: string) =&gt;
+        logs.<span class="tok-f">addLog</span>({ id: <span class="tok-f">String</span>(++id), timestamp: <span class="tok-k">new</span> <span class="tok-f">Date</span>(), level, source, message });
+
+    <span class="tok-f">add</span>(<span class="tok-t">LogLevel</span>.<span class="tok-t">INFO</span>, <span class="tok-s">'http'</span>, <span class="tok-s">'Server listening on :3000'</span>);
+    <span class="tok-f">add</span>(<span class="tok-t">LogLevel</span>.<span class="tok-t">DEBUG</span>, <span class="tok-s">'router'</span>, <span class="tok-s">'Loaded 12 routes'</span>);
+    <span class="tok-f">add</span>(<span class="tok-t">LogLevel</span>.<span class="tok-t">WARN</span>, <span class="tok-s">'db'</span>, <span class="tok-s">'Slow query took 1200 ms'</span>);
+    <span class="tok-f">add</span>(<span class="tok-t">LogLevel</span>.<span class="tok-t">ERROR</span>, <span class="tok-s">'cache'</span>, <span class="tok-s">'Connection refused: redis://localhost:6379'</span>);
+
+    <span class="tok-k">const</span> paths = [<span class="tok-s">'/api/users'</span>, <span class="tok-s">'/api/tasks'</span>, <span class="tok-s">'/health'</span>, <span class="tok-s">'/api/tasks/42'</span>];
+    <span class="tok-f">every</span>(<span class="tok-n">1500</span>, () =&gt; {
+        <span class="tok-k">const</span> ms = <span class="tok-t">Math</span>.<span class="tok-f">round</span>(<span class="tok-n">5</span> + <span class="tok-t">Math</span>.<span class="tok-f">random</span>() * <span class="tok-n">400</span>);
+        <span class="tok-k">const</span> level = ms &gt; <span class="tok-n">300</span> ? <span class="tok-t">LogLevel</span>.<span class="tok-t">WARN</span> : <span class="tok-t">LogLevel</span>.<span class="tok-t">INFO</span>;
+        <span class="tok-f">add</span>(level, <span class="tok-s">'http'</span>, <span class="tok-s">`GET ${paths[id % paths.length]} 200 in ${ms} ms`</span>);
+    });
+    <span class="tok-k">return</span> logs;
+}</code></pre><button class="copy" type="button" data-copy>Copy</button></div>
+            </div>
+            <div data-source="datepicker" hidden>
+<div class="codeblock"><pre><code class="language-ts"><span class="tok-k">export</span> <span class="tok-k">function</span> <span class="tok-f">datePickerDemo</span>({ onKey, log }: <span class="tok-t">DemoContext</span>) {
+    <span class="tok-k">const</span> picker = <span class="tok-k">new</span> <span class="tok-f">DatePicker</span>(<span class="tok-s">'due'</span>, { x: <span class="tok-n">0</span>, y: <span class="tok-n">0</span> }, { width: <span class="tok-n">30</span>, height: <span class="tok-n">12</span> },
+        { highlightToday: <span class="tok-k">true</span>, highlightWeekends: <span class="tok-k">true</span>, showWeekNumbers: <span class="tok-k">false</span> });
+    picker.<span class="tok-f">setSelectedDate</span>(<span class="tok-k">new</span> <span class="tok-f">Date</span>());
+    <span class="tok-f">onKey</span>(<span class="tok-s">'ctrl+s'</span>, () =&gt; <span class="tok-f">log</span>(<span class="tok-s">`due date: ${picker.getSelectedDate()?.toDateString() ?? 'none'}`</span>));
+    <span class="tok-k">return</span> picker;
+}</code></pre><button class="copy" type="button" data-copy>Copy</button></div>
+            </div>
+            <div data-source="colorpicker" hidden>
+<div class="codeblock"><pre><code class="language-ts"><span class="tok-k">export</span> <span class="tok-k">function</span> <span class="tok-f">colorPickerDemo</span>({ onKey, log }: <span class="tok-t">DemoContext</span>) {
+    <span class="tok-k">const</span> picker = <span class="tok-k">new</span> <span class="tok-f">ColorPicker</span>(<span class="tok-s">'accent'</span>, { x: <span class="tok-n">0</span>, y: <span class="tok-n">0</span> }, { width: <span class="tok-n">44</span>, height: <span class="tok-n">14</span> },
+        { showPreview: <span class="tok-k">true</span>, showPalette: <span class="tok-k">true</span> });
+    picker.<span class="tok-f">setColor</span>(<span class="tok-s">'#3aa0ff'</span>);
+    <span class="tok-f">onKey</span>(<span class="tok-s">'ctrl+s'</span>, () =&gt; <span class="tok-f">log</span>(<span class="tok-s">`accent: ${picker.getColorString()}`</span>));
+    <span class="tok-k">return</span> picker;
+}</code></pre><button class="copy" type="button" data-copy>Copy</button></div>
+            </div>
+            <div data-source="accordion" hidden>
+<div class="codeblock"><pre><code class="language-ts"><span class="tok-k">export</span> <span class="tok-k">function</span> <span class="tok-f">accordionDemo</span>(_: <span class="tok-t">DemoContext</span>) {
+    <span class="tok-k">const</span> faq = <span class="tok-k">new</span> <span class="tok-f">Accordion</span>(<span class="tok-s">'faq'</span>, { x: <span class="tok-n">0</span>, y: <span class="tok-n">0</span> }, { width: <span class="tok-n">56</span>, height: <span class="tok-n">14</span> }, { showIcons: <span class="tok-k">true</span> });
+    faq.<span class="tok-f">addItem</span>({ id: <span class="tok-s">'install'</span>, title: <span class="tok-s">'How do I install emir?'</span>, expanded: <span class="tok-k">true</span>,
+        content: <span class="tok-s">'bun add emir, or npm install emir. It is ESM only and has no runtime dependencies.'</span> });
+    faq.<span class="tok-f">addItem</span>({ id: <span class="tok-s">'tty'</span>, title: <span class="tok-s">'Why does the TUI refuse to start?'</span>,
+        content: <span class="tok-s">'It needs a TTY. In CI and pipes, check isTUISupported() or use HybridCLI, which falls back to plain CLI output.'</span> });
+    faq.<span class="tok-f">addItem</span>({ id: <span class="tok-s">'keys'</span>, title: <span class="tok-s">'Which component gets the keys?'</span>,
+        content: <span class="tok-s">'Only the focused one. Containers pass keys to their focused child; Tab moves focus between top-level components.'</span> });
+    faq.<span class="tok-f">addItem</span>({ id: <span class="tok-s">'size'</span>, title: <span class="tok-s">'What must render() return?'</span>,
+        content: <span class="tok-s">'Exactly size.height lines, each exactly size.width cells wide.'</span> });
+    <span class="tok-k">return</span> faq;
 }</code></pre><button class="copy" type="button" data-copy>Copy</button></div>
             </div>
         </section>

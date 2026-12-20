@@ -99,7 +99,7 @@ bar.setProgress(42);
 const spinner = new ProgressBar('wait', { indeterminate: true, style: 'spinner', label: 'Waiting' });
 ```
 
-Styles are `bar`, `blocks`, `line`, `dots` and `spinner`. Other options: `total`, `showValue`, `showLabel`, `fillChar`, `emptyChar`, `barStart`, `barEnd`, `color` and `animationSpeed`.
+Styles are `bar`, `blocks`, `line`, `dots` and `spinner`. Other options: `total`, `showValue`, `showLabel`, `fillChar`, `emptyChar`, `barStart`, `barEnd`, `color` and `animationSpeed`. A `spinner`, or any bar given a height of 1, draws its label on the same row.
 
 > **Warning:** Call `destroy()` on indeterminate bars you no longer show. It stops their animation timer.
 
@@ -121,7 +121,7 @@ grid.addGridItem({ component: header, column: 0, row: 0, columnSpan: 3 });
 
 ### Box
 
-`padding`, `margin`, `border`, `borderStyle` (`single`, `double`, `rounded`, `thick`, `none`), `title`, `titleAlign`, `horizontalAlign`, `verticalAlign`, `backgroundColor`, `content` and `overflow`. With `overflow: 'scroll'` a box scrolls with PgUp/PgDn, the arrow keys and the mouse wheel.
+`padding`, `margin`, `border`, `borderStyle` (`single`, `double`, `rounded`, `thick`, `none`), `title`, `titleAlign`, `horizontalAlign`, `verticalAlign`, `backgroundColor`, `content`, `wrap` (word-wrap content to the box, default `true`) and `overflow`. With `overflow: 'scroll'` a box scrolls with PgUp/PgDn, the arrow keys and the mouse wheel.
 
 ### Flex
 

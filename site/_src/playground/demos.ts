@@ -11,7 +11,10 @@ import {
 } from '../../../src/index';
 // Users import these from 'emir/experimental'. The playground imports their module
 // directly so the browser bundle leaves out the Node-only audio cues.
-import { CommandPalette, Tree } from '../../../src/tui/components/productivity/index';
+import { CommandPalette, Tree, LogViewer, LogLevel } from '../../../src/tui/components/productivity/index';
+import { GaugeChart, Heatmap, StreamingChart } from '../../../src/tui/components/charts/index';
+import { DatePicker, ColorPicker } from '../../../src/tui/components/forms/index';
+import { Accordion } from '../../../src/tui/components/navigation/index';
 import { Checklist } from '../../../examples/custom-component';
 
 export interface DemoContext {
@@ -133,7 +136,7 @@ export function promptDemo({ log, size }: DemoContext) {
 // #region progress
 export function progressDemo({ onKey, every, log }: DemoContext) {
     const styles = ['bar', 'blocks', 'line', 'dots'] as const;
-    const bars = styles.map((style) => new ProgressBar(style, { style, width: 44, showPercentage: true, label: style.padEnd(7) }));
+    const bars = styles.map((style) => new ProgressBar(style, { style, showPercentage: true, label: style.padEnd(7) }, undefined, { width: 60, height: 1 }));
     const spinner = new ProgressBar('spinner', { indeterminate: true, style: 'spinner', label: 'Waiting for the build' });
 
     let progress = 35;
@@ -279,5 +282,104 @@ export function treeDemo(_: DemoContext) {
     return tree;
 }
 // #endregion tree
+
+// #region dashboard
+export function dashboardDemo({ every }: DemoContext) {
+    const zones = [
+        { from: 0, to: 60, color: 'green', label: 'ok' },
+        { from: 60, to: 85, color: 'yellow', label: 'busy' },
+        { from: 85, to: 100, color: 'red', label: 'hot' }
+    ];
+    const gauge = new GaugeChart('cpu', { x: 0, y: 0 }, { width: 24, height: 11 },
+        { min: 0, max: 100, label: 'CPU', unit: '%', orientation: 'circular', zones, animate: false });
+
+    const stream = new StreamingChart('requests', { x: 0, y: 0 }, { width: 50, height: 11 },
+        { showStats: true, bufferSize: 60, updateInterval: 60_000 });
+
+    // Load by hour of day (x) for five days (y)
+    const heat = new Heatmap('load', { x: 0, y: 0 }, { width: 76, height: 8 }, { showScale: true });
+    const hours = [0, 4, 8, 12, 16, 20];
+    heat.setData([1, 2, 3, 4, 5].flatMap((day) => hours.map((hour, i) => ({
+        x: hour, y: day, value: Math.round(20 + 60 * Math.sin((i / 5) * Math.PI) + day * 4)
+    }))));
+
+    // Requests per second drift around 40
+    let cpu = 42;
+    let requests = 40;
+    const nextRequests = () => (requests = Math.max(5, Math.min(80, requests + Math.round(Math.random() * 10 - 5))));
+    for (let i = 0; i < 30; i++) stream.addDataPoint(nextRequests());
+    gauge.setValue(cpu);
+    every(700, () => {
+        cpu = Math.max(5, Math.min(98, cpu + Math.round(Math.random() * 24 - 12)));
+        gauge.setValue(cpu);
+        stream.addDataPoint(nextRequests());
+    });
+
+    const grid = new Grid('dashboard', { columns: '24 1fr', rows: '11 8', columnGap: 2, rowGap: 1 });
+    grid.addGridItem({ component: gauge, column: 0, row: 0 });
+    grid.addGridItem({ component: stream, column: 1, row: 0 });
+    grid.addGridItem({ component: heat, column: 0, row: 1, columnSpan: 2 });
+    grid.setSize({ width: 76, height: 20 });
+    return grid;
+}
+// #endregion dashboard
+
+// #region logs
+export function logsDemo({ every }: DemoContext) {
+    const logs = new LogViewer('logs', { x: 0, y: 0 }, { width: 76, height: 16 },
+        { showTimestamp: true, showLevel: true, showSource: true, followTail: true });
+    let id = 0;
+    const add = (level: LogLevel, source: string, message: string) =>
+        logs.addLog({ id: String(++id), timestamp: new Date(), level, source, message });
+
+    add(LogLevel.INFO, 'http', 'Server listening on :3000');
+    add(LogLevel.DEBUG, 'router', 'Loaded 12 routes');
+    add(LogLevel.WARN, 'db', 'Slow query took 1200 ms');
+    add(LogLevel.ERROR, 'cache', 'Connection refused: redis://localhost:6379');
+
+    const paths = ['/api/users', '/api/tasks', '/health', '/api/tasks/42'];
+    every(1500, () => {
+        const ms = Math.round(5 + Math.random() * 400);
+        const level = ms > 300 ? LogLevel.WARN : LogLevel.INFO;
+        add(level, 'http', `GET ${paths[id % paths.length]} 200 in ${ms} ms`);
+    });
+    return logs;
+}
+// #endregion logs
+
+// #region datepicker
+export function datePickerDemo({ onKey, log }: DemoContext) {
+    const picker = new DatePicker('due', { x: 0, y: 0 }, { width: 30, height: 12 },
+        { highlightToday: true, highlightWeekends: true, showWeekNumbers: false });
+    picker.setSelectedDate(new Date());
+    onKey('ctrl+s', () => log(`due date: ${picker.getSelectedDate()?.toDateString() ?? 'none'}`));
+    return picker;
+}
+// #endregion datepicker
+
+// #region colorpicker
+export function colorPickerDemo({ onKey, log }: DemoContext) {
+    const picker = new ColorPicker('accent', { x: 0, y: 0 }, { width: 44, height: 14 },
+        { showPreview: true, showPalette: true });
+    picker.setColor('#3aa0ff');
+    onKey('ctrl+s', () => log(`accent: ${picker.getColorString()}`));
+    return picker;
+}
+// #endregion colorpicker
+
+// #region accordion
+export function accordionDemo(_: DemoContext) {
+    const faq = new Accordion('faq', { x: 0, y: 0 }, { width: 56, height: 14 }, { showIcons: true });
+    faq.addItem({ id: 'install', title: 'How do I install emir?', expanded: true,
+        content: 'bun add emir, or npm install emir. It is ESM only and has no runtime dependencies.' });
+    faq.addItem({ id: 'tty', title: 'Why does the TUI refuse to start?',
+        content: 'It needs a TTY. In CI and pipes, check isTUISupported() or use HybridCLI, which falls back to plain CLI output.' });
+    faq.addItem({ id: 'keys', title: 'Which component gets the keys?',
+        content: 'Only the focused one. Containers pass keys to their focused child; Tab moves focus between top-level components.' });
+    faq.addItem({ id: 'size', title: 'What must render() return?',
+        content: 'Exactly size.height lines, each exactly size.width cells wide.' });
+    return faq;
+}
+// #endregion accordion
 
 export type DemoFactory = (context: DemoContext) => BaseComponent;

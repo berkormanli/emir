@@ -572,7 +572,7 @@ bar.setProgress(42);
 const spinner = new ProgressBar('wait', { indeterminate: true, style: 'spinner', label: 'Waiting' });
 ```
 
-Styles are `bar`, `blocks`, `line`, `dots` and `spinner`. Other options: `total`, `showValue`, `showLabel`, `fillChar`, `emptyChar`, `barStart`, `barEnd`, `color` and `animationSpeed`.
+Styles are `bar`, `blocks`, `line`, `dots` and `spinner`. Other options: `total`, `showValue`, `showLabel`, `fillChar`, `emptyChar`, `barStart`, `barEnd`, `color` and `animationSpeed`. A `spinner`, or any bar given a height of 1, draws its label on the same row.
 
 > **Warning:** Call `destroy()` on indeterminate bars you no longer show. It stops their animation timer.
 
@@ -594,7 +594,7 @@ grid.addGridItem({ component: header, column: 0, row: 0, columnSpan: 3 });
 
 #### Box
 
-`padding`, `margin`, `border`, `borderStyle` (`single`, `double`, `rounded`, `thick`, `none`), `title`, `titleAlign`, `horizontalAlign`, `verticalAlign`, `backgroundColor`, `content` and `overflow`. With `overflow: 'scroll'` a box scrolls with PgUp/PgDn, the arrow keys and the mouse wheel.
+`padding`, `margin`, `border`, `borderStyle` (`single`, `double`, `rounded`, `thick`, `none`), `title`, `titleAlign`, `horizontalAlign`, `verticalAlign`, `backgroundColor`, `content`, `wrap` (word-wrap content to the box, default `true`) and `overflow`. With `overflow: 'scroll'` a box scrolls with PgUp/PgDn, the arrow keys and the mouse wheel.
 
 #### Flex
 
@@ -1380,20 +1380,20 @@ Some type names are aliased so they don't clash with root exports: `PaletteComma
 
 | Component | Highlights |
 | --- | --- |
-| `TabBar` | Horizontal or vertical, drag to reorder, icons, badges, close buttons, scrolling |
+| `TabBar` | Horizontal or vertical, drag to reorder, icons, badges, close buttons (on by default; set `closable: false` per tab or `showCloseButtons: false`), scrolling |
 | `Accordion` | Collapsible and nested sections, one or many open at once |
 | `Breadcrumb` | Collapsing overflow, dropdowns and custom separators |
 | `StatusBar` | Left, center and right sections, progress and clickable items |
-| `Sidebar` | Dockable, resizable and collapsible panels |
+| `Sidebar` | Resizable and collapsible panels with nested items and badges |
 
 ### Forms
 
 | Component | Highlights |
 | --- | --- |
 | `EnhancedForm`, `SchemaValidator` | Schema-driven forms with conditional fields and real-time validation |
-| `DatePicker` | Calendar view, formats, week numbers and range selection |
+| `DatePicker` | Calendar view, formats, week numbers and disabled dates |
 | `ColorPicker` | Hex, RGB and HSL, with palettes and a preview |
-| `RichTextEditor` | Word wrap, line numbers, undo and redo, search and replace |
+| `RichTextEditor` | Word wrap or horizontal scrolling, line numbers, selection, copy and paste, undo and redo |
 
 ```ts
 const form = new EnhancedForm('form', position, size, {
@@ -1413,15 +1413,19 @@ const form = new EnhancedForm('form', position, size, {
 | `LogViewer` | Level filtering, search with highlighting, export and live updates |
 | `Toast`, `ToastManager` | Queued notifications of several types that dismiss themselves |
 
+> **Note:** Experimental components return `false` for keys they don't use, Escape included, so it reaches the TUI. An Escape nothing handles stops the app (`exitOnEscape`), so set that option to `false`, or bind Escape with `tui.onKey()`, if it should do something else.
+
+Try the [live dashboard](https://emir.pulsarsoftwares.com/playground.html#dashboard), [LogViewer](https://emir.pulsarsoftwares.com/playground.html#logs), [DatePicker](https://emir.pulsarsoftwares.com/playground.html#datepicker), [ColorPicker](https://emir.pulsarsoftwares.com/playground.html#colorpicker) and [Accordion](https://emir.pulsarsoftwares.com/playground.html#accordion) in the playground.
+
 ### Charts
 
 | Component | Highlights |
 | --- | --- |
-| `GaugeChart` | Circular or linear, with thresholds and zones |
-| `Heatmap` | Custom color scales and interpolation |
-| `ScatterChart` | Several series, regression lines and zoom |
-| `StackedAreaChart` | Stacked or overlaid, live updates, zoom and pan |
-| `StreamingChart` | Buffered live data with auto-scrolling and statistics |
+| `GaugeChart` | Horizontal, vertical or a circular braille ring, with thresholds and colored zones |
+| `Heatmap` | Background-colored cells on a sequential scale (viridis by default), a gradient legend, and shade characters without color |
+| `ScatterChart` | Several series with a legend, regression lines with R², zoom and pan |
+| `StackedAreaChart` | Stacked or overlaid areas with smooth boundaries, category x values, live updates |
+| `StreamingChart` | A continuous braille line over buffered live data, with a one-row statistics header |
 
 ### Composite
 
@@ -1870,9 +1874,12 @@ Source modules that no entry point exports from. Their code may be used internal
 - `src/cli-tui/scaffolding.ts`
 - `src/testing/benchmark.ts`
 - `src/testing/pseudoterminal.ts`
+- `src/tui/components/charts/chart-utils.ts`
+- `src/tui/components/forms/paint.ts`
 - `src/tui/components/number-input.ts`
 - `src/tui/components/text-input.ts`
 - `src/tui/progress.ts`
+- `src/tui/render-utils.ts`
 - `src/tui/text-utils.ts`
 
 ---
