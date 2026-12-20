@@ -156,9 +156,22 @@ export class BarChart extends Chart {
         let maxY = this.options.yAxis.max ?? Math.max(...values, base);
         const range = maxY - minY || 1;
         // Leave headroom on the side(s) bars grow towards, so value labels fit
-        if (this.options.yAxis.max === undefined && maxY > base) maxY += range * 0.1;
+        // (horizontal charts reserve room for value labels in valueToCells instead)
+        if (this.options.yAxis.max === undefined && maxY > base && !this.isHorizontal) maxY += range * 0.1;
         if (this.options.yAxis.min === undefined && minY < base) minY -= range * 0.1;
         if (maxY === minY) maxY = minY + 1;
+
+        // Round the range out to tick values that read well (0, 5, 10, 15, 20
+        // rather than 0, 4.0, 7.9, 11.9 ...)
+        if (!this.isHorizontal) {
+            const nice = this.niceYScale(minY, maxY);
+            if (nice) return { minX: 0, maxX, ...nice };
+        } else {
+            // Round out to about four nice steps along the value axis
+            const step = Chart.niceStep((maxY - minY) / 4);
+            if (this.options.yAxis.min === undefined) minY = Math.floor(minY / step) * step;
+            if (this.options.yAxis.max === undefined) maxY = Math.ceil(maxY / step - 1e-9) * step;
+        }
 
         return { minX: 0, maxX, minY, maxY };
     }
@@ -272,7 +285,10 @@ export class BarChart extends Chart {
         }
 
         barWidth = Math.max(1, barWidth);
-        return { barWidth, gap, slotSize: barWidth * barsPerSlot + gap };
+        // Horizontal bars: drop the gap between categories rather than lose bars
+        const fitsWithGap = slotCount * (barWidth * barsPerSlot + gap) - gap <= available;
+        const usedGap = this.isHorizontal && !fitsWithGap ? 0 : gap;
+        return { barWidth, gap: usedGap, slotSize: barWidth * barsPerSlot + usedGap };
     }
 
     /**
@@ -294,7 +310,12 @@ export class BarChart extends Chart {
      * measured from the bottom (vertical) or left (horizontal) of the chart area.
      */
     protected valueToCells(value: number): number {
-        const length = this.isHorizontal ? this.chartArea.width : this.chartArea.height;
+        let length = this.isHorizontal ? this.chartArea.width : this.chartArea.height;
+        if (this.isHorizontal && this.barOptions.showBarValues) {
+            // Room after the longest bar for its value label
+            const longest = Math.max(0, ...this.data.map(d => this.formatYValue(d.value).length));
+            length = Math.max(1, length - longest - 1);
+        }
         const range = this.scale.maxY - this.scale.minY || 1;
         const ratio = (value - this.scale.minY) / range;
         return Math.max(0, Math.min(length, ratio * length));
@@ -415,6 +436,7 @@ export class BarChart extends Chart {
         const area = this.chartArea;
         if (this.isHorizontal) {
             const y = area.y + offset;
+            if (y < area.y || y >= area.y + area.height) return;
             const x = positive ? area.x + cell + 1 : area.x + cell - text.length;
             if (x >= area.x && x + text.length <= area.x + area.width) {
                 this.writeText(buffer, x, y, text, area.x + area.width);
@@ -487,13 +509,19 @@ export class BarChart extends Chart {
         }
         if (!this.isHorizontal) return;
 
-        const ticks = [this.scale.minY, (this.scale.minY + this.scale.maxY) / 2, this.scale.maxY];
-        ticks.forEach((value, i) => {
-            const label = this.formatYValue(value);
-            const pos = area.x + Math.round((i / (ticks.length - 1)) * (area.width - 1));
-            const x = i === 0 ? pos : i === ticks.length - 1 ? pos - label.length + 1 : pos - Math.floor(label.length / 2);
-            this.writeText(buffer, Math.max(area.x, x), y + 1, label, area.x + area.width);
-        });
+        // Ticks at nice steps; labels that would collide are skipped
+        const step = Chart.niceStep((this.scale.maxY - this.scale.minY) / 4);
+        let nextFree = area.x;
+        for (let value = this.scale.minY; value <= this.scale.maxY + step * 1e-6; value += step) {
+            const rounded = Chart.roundValue(value);
+            const label = this.formatYValue(rounded);
+            const pos = area.x + Math.min(area.width - 1, Math.round(this.valueToCells(rounded)));
+            if (pos > area.x) this.setCell(buffer, pos, y, '┴');
+            const x = Math.min(area.x + area.width - label.length, Math.max(area.x, pos - Math.floor(label.length / 2)));
+            if (x < nextFree) continue;
+            this.writeText(buffer, x, y + 1, label, area.x + area.width);
+            nextFree = x + label.length + 1;
+        }
     }
 
     /**

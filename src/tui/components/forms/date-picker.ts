@@ -1,6 +1,9 @@
 import { BaseComponent } from '../../base-component';
 import { InputEvent, Position, Size } from '../../types';
 import { ThemeManager } from '../../theme';
+import { AnsiUtils } from '../../ansi-utils';
+import { fitFrame } from '../../render-utils';
+import { Cell, CellStyle, cellsToString, center, drawBox, paint, pickFitting } from './paint';
 
 export interface DatePickerConfig {
     format?: 'YYYY-MM-DD' | 'MM/DD/YYYY' | 'DD/MM/YYYY' | 'DD-MM-YYYY';
@@ -14,15 +17,26 @@ export interface DatePickerConfig {
     allowKeyboardNavigation?: boolean;
 }
 
+const MONTHS = [
+    'January', 'February', 'March', 'April', 'May', 'June',
+    'July', 'August', 'September', 'October', 'November', 'December'
+];
+
+/**
+ * A date field with a calendar popup. In input mode it is a text field for the
+ * date (Enter or Down opens the calendar); in calendar mode the arrow keys move
+ * by day/week, PageUp/PageDown by month (Shift for a year), Home jumps to today,
+ * Enter/Space picks the day and Escape closes the calendar.
+ */
 export class DatePicker extends BaseComponent {
     private selectedDate: Date | null = null;
     private viewDate: Date;
-    private config: Required<DatePickerConfig>;
+    private config: DatePickerConfig & Required<Pick<DatePickerConfig,
+        'format' | 'showWeekNumbers' | 'startOfWeek' | 'disabledDates' | 'highlightToday' | 'highlightWeekends' | 'allowKeyboardNavigation'>>;
     private theme: ThemeManager;
     private mode: 'input' | 'calendar' = 'input';
     private inputText = '';
     private cursorPosition = 0;
-    private isCalendarOpen = false;
 
     constructor(
         id: string,
@@ -43,17 +57,34 @@ export class DatePicker extends BaseComponent {
             allowKeyboardNavigation: config.allowKeyboardNavigation ?? true
         };
         this.theme = ThemeManager.getInstance();
-        this.viewDate = new Date();
+        this.viewDate = startOfDay(new Date());
     }
 
     setSelectedDate(date: Date | null): void {
-        this.selectedDate = date;
-        this.inputText = date ? this.formatDate(date) : '';
+        this.selectedDate = date && !isNaN(date.getTime()) ? startOfDay(date) : null;
+        this.inputText = this.selectedDate ? this.formatDate(this.selectedDate) : '';
+        this.cursorPosition = this.inputText.length;
+        if (this.selectedDate) this.viewDate = new Date(this.selectedDate);
         this.markDirty();
     }
 
     getSelectedDate(): Date | null {
         return this.selectedDate;
+    }
+
+    /** Whether the calendar popup is open. */
+    isCalendarOpen(): boolean {
+        return this.mode === 'calendar';
+    }
+
+    /** Lines the calendar needs to show everything (border, header, weekdays, 6 weeks, hint). */
+    getCalendarHeight(): number {
+        return 11;
+    }
+
+    /** Columns the calendar grid needs inside a border. */
+    getCalendarWidth(): number {
+        return this.gridWidth() + 4;
     }
 
     private formatDate(date: Date): string {
@@ -62,14 +93,13 @@ export class DatePicker extends BaseComponent {
         const day = String(date.getDate()).padStart(2, '0');
 
         switch (this.config.format) {
-            case 'YYYY-MM-DD':
-                return `${year}-${month}-${day}`;
             case 'MM/DD/YYYY':
                 return `${month}/${day}/${year}`;
             case 'DD/MM/YYYY':
                 return `${day}/${month}/${year}`;
             case 'DD-MM-YYYY':
                 return `${day}-${month}-${year}`;
+            case 'YYYY-MM-DD':
             default:
                 return `${year}-${month}-${day}`;
         }
@@ -77,242 +107,204 @@ export class DatePicker extends BaseComponent {
 
     private parseDate(text: string): Date | null {
         let year: number, month: number, day: number;
+        let match: RegExpMatchArray | null;
 
         switch (this.config.format) {
             case 'YYYY-MM-DD':
-                const match1 = text.match(/^(\d{4})-(\d{2})-(\d{2})$/);
-                if (match1) {
-                    year = parseInt(match1[1]);
-                    month = parseInt(match1[2]) - 1;
-                    day = parseInt(match1[3]);
-                    break;
-                }
-                return null;
-
+                match = text.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+                if (!match) return null;
+                [year, month, day] = [parseInt(match[1]), parseInt(match[2]) - 1, parseInt(match[3])];
+                break;
             case 'MM/DD/YYYY':
-                const match2 = text.match(/^(\d{2})\/(\d{2})\/(\d{4})$/);
-                if (match2) {
-                    month = parseInt(match2[1]) - 1;
-                    day = parseInt(match2[2]);
-                    year = parseInt(match2[3]);
-                    break;
-                }
-                return null;
-
+                match = text.match(/^(\d{2})\/(\d{2})\/(\d{4})$/);
+                if (!match) return null;
+                [month, day, year] = [parseInt(match[1]) - 1, parseInt(match[2]), parseInt(match[3])];
+                break;
             case 'DD/MM/YYYY':
-                const match3 = text.match(/^(\d{2})\/(\d{2})\/(\d{4})$/);
-                if (match3) {
-                    day = parseInt(match3[1]);
-                    month = parseInt(match3[2]) - 1;
-                    year = parseInt(match3[3]);
-                    break;
-                }
-                return null;
-
+                match = text.match(/^(\d{2})\/(\d{2})\/(\d{4})$/);
+                if (!match) return null;
+                [day, month, year] = [parseInt(match[1]), parseInt(match[2]) - 1, parseInt(match[3])];
+                break;
             case 'DD-MM-YYYY':
-                const match4 = text.match(/^(\d{2})-(\d{2})-(\d{4})$/);
-                if (match4) {
-                    day = parseInt(match4[1]);
-                    month = parseInt(match4[2]) - 1;
-                    year = parseInt(match4[3]);
-                    break;
-                }
-                return null;
-
+                match = text.match(/^(\d{2})-(\d{2})-(\d{4})$/);
+                if (!match) return null;
+                [day, month, year] = [parseInt(match[1]), parseInt(match[2]) - 1, parseInt(match[3])];
+                break;
             default:
                 return null;
         }
 
         const date = new Date(year, month, day);
-        if (date.getFullYear() === year &&
-            date.getMonth() === month &&
-            date.getDate() === day) {
+        if (date.getFullYear() === year && date.getMonth() === month && date.getDate() === day) {
             return date;
         }
-
         return null;
     }
 
     handleInput(input: InputEvent): boolean {
-        if (this.mode === 'input') {
-            return this.handleInputMode(input);
-        } else {
-            return this.handleCalendarMode(input);
-        }
+        if (input.type !== 'key' || !input.key) return false;
+        return this.mode === 'input' ? this.handleInputMode(input) : this.handleCalendarMode(input);
     }
 
     private handleInputMode(input: InputEvent): boolean {
-        if (input.type === 'key') {
-            switch (input.key) {
-                case 'enter':
-                case 'Return':
-                case 'down':
-                case 'ArrowDown':
-                    this.openCalendar();
-                    return true;
+        switch (input.key) {
+            case 'enter':
+            case 'Return':
+            case 'down':
+            case 'ArrowDown':
+                if (!this.config.allowKeyboardNavigation) return false;
+                this.openCalendar();
+                return true;
 
-                case 'backspace':
-                case 'Delete':
-                    if (this.cursorPosition > 0) {
-                        this.inputText = this.inputText.slice(0, this.cursorPosition - 1) +
-                                       this.inputText.slice(this.cursorPosition);
-                        this.cursorPosition--;
-                        this.selectedDate = this.parseDate(this.inputText);
-                        this.markDirty();
-                    }
-                    return true;
+            case 'backspace':
+                if (this.cursorPosition > 0) {
+                    this.inputText = this.inputText.slice(0, this.cursorPosition - 1) + this.inputText.slice(this.cursorPosition);
+                    this.cursorPosition--;
+                    this.onTextChanged();
+                }
+                return true;
 
-                case 'left':
-                case 'ArrowLeft':
-                    this.cursorPosition = Math.max(0, this.cursorPosition - 1);
-                    this.markDirty();
-                    return true;
+            case 'delete':
+            case 'Delete':
+                if (this.cursorPosition < this.inputText.length) {
+                    this.inputText = this.inputText.slice(0, this.cursorPosition) + this.inputText.slice(this.cursorPosition + 1);
+                    this.onTextChanged();
+                }
+                return true;
 
-                case 'right':
-                case 'ArrowRight':
-                    this.cursorPosition = Math.min(this.inputText.length, this.cursorPosition + 1);
-                    this.markDirty();
-                    return true;
+            case 'left':
+            case 'ArrowLeft':
+                this.cursorPosition = Math.max(0, this.cursorPosition - 1);
+                this.markDirty();
+                return true;
 
-                case 'escape':
-                    this.blur();
-                    return true;
+            case 'right':
+            case 'ArrowRight':
+                this.cursorPosition = Math.min(this.inputText.length, this.cursorPosition + 1);
+                this.markDirty();
+                return true;
 
-                default:
-                    if (input.key && input.key.length === 1) {
-                        const newChar = input.key;
-                        const newText = this.inputText.slice(0, this.cursorPosition) +
-                                      newChar + this.inputText.slice(this.cursorPosition);
+            case 'home':
+                this.cursorPosition = 0;
+                this.markDirty();
+                return true;
 
-                        const tempDate = this.parseDate(newText);
-                        if (tempDate || this.isValidPartialDate(newText)) {
-                            this.inputText = newText;
-                            this.cursorPosition++;
-                            this.selectedDate = tempDate;
-                            this.markDirty();
-                        }
-                        return true;
-                    }
-            }
+            case 'end':
+                this.cursorPosition = this.inputText.length;
+                this.markDirty();
+                return true;
         }
 
+        const key = input.key!;
+        if (key.length === 1 && !input.ctrl && !input.alt) {
+            const newText = this.inputText.slice(0, this.cursorPosition) + key + this.inputText.slice(this.cursorPosition);
+            if (newText.length <= this.config.format.length && (this.parseDate(newText) || this.isValidPartialDate(newText))) {
+                this.inputText = newText;
+                this.cursorPosition++;
+                this.onTextChanged();
+                return true;
+            }
+        }
         return false;
     }
 
+    private onTextChanged(): void {
+        const parsed = this.parseDate(this.inputText);
+        this.selectedDate = parsed && !this.isDateDisabled(parsed) ? parsed : null;
+        if (this.selectedDate) this.viewDate = new Date(this.selectedDate);
+        this.markDirty();
+    }
+
     private handleCalendarMode(input: InputEvent): boolean {
-        if (input.type === 'key') {
-            switch (input.key) {
-                case 'up':
-                case 'ArrowUp':
-                    this.navigateCalendar(-7);
-                    return true;
-
-                case 'down':
-                case 'ArrowDown':
-                    this.navigateCalendar(7);
-                    return true;
-
-                case 'left':
-                case 'ArrowLeft':
-                    this.navigateCalendar(-1);
-                    return true;
-
-                case 'right':
-                case 'ArrowRight':
-                    this.navigateCalendar(1);
-                    return true;
-
-                case 'enter':
-                case 'Return':
-                case ' ':
-                    this.selectCurrentDay();
-                    return true;
-
-                case 'escape':
-                    this.closeCalendar();
-                    return true;
-
-                case 'pageup':
-                case 'PageUp':
-                    if (input.shift) {
-                        this.viewDate.setFullYear(this.viewDate.getFullYear() - 1);
-                    } else {
-                        this.viewDate.setMonth(this.viewDate.getMonth() - 1);
-                    }
-                    this.markDirty();
-                    return true;
-
-                case 'pagedown':
-                case 'PageDown':
-                    if (input.shift) {
-                        this.viewDate.setFullYear(this.viewDate.getFullYear() + 1);
-                    } else {
-                        this.viewDate.setMonth(this.viewDate.getMonth() + 1);
-                    }
-                    this.markDirty();
-                    return true;
-
-                case 'home':
-                    this.goToToday();
-                    return true;
-            }
+        switch (input.key) {
+            case 'up':
+            case 'ArrowUp':
+                this.navigateCalendar(-7);
+                return true;
+            case 'down':
+            case 'ArrowDown':
+                this.navigateCalendar(7);
+                return true;
+            case 'left':
+            case 'ArrowLeft':
+                this.navigateCalendar(-1);
+                return true;
+            case 'right':
+            case 'ArrowRight':
+                this.navigateCalendar(1);
+                return true;
+            case 'enter':
+            case 'Return':
+            case 'space':
+            case ' ':
+                this.selectCurrentDay();
+                return true;
+            case 'escape':
+                this.closeCalendar();
+                return true;
+            case 'pageup':
+            case 'PageUp':
+                this.viewDate = addMonths(this.viewDate, input.shift ? -12 : -1);
+                this.markDirty();
+                return true;
+            case 'pagedown':
+            case 'PageDown':
+                this.viewDate = addMonths(this.viewDate, input.shift ? 12 : 1);
+                this.markDirty();
+                return true;
+            case 'home':
+                this.goToToday();
+                return true;
         }
-
         return false;
     }
 
     private openCalendar(): void {
-        if (this.selectedDate) {
-            this.viewDate = new Date(this.selectedDate);
-        }
+        this.viewDate = startOfDay(this.selectedDate ?? new Date());
         this.mode = 'calendar';
-        this.isCalendarOpen = true;
         this.markDirty();
     }
 
     private closeCalendar(): void {
         this.mode = 'input';
-        this.isCalendarOpen = false;
         this.markDirty();
     }
 
     private navigateCalendar(days: number): void {
-        const currentDay = this.viewDate.getDate();
-        this.viewDate.setDate(currentDay + days);
+        const next = new Date(this.viewDate);
+        next.setDate(next.getDate() + days);
+        this.viewDate = next;
         this.markDirty();
     }
 
     private selectCurrentDay(): void {
+        if (this.isDateDisabled(this.viewDate)) return;
         this.selectedDate = new Date(this.viewDate);
         this.inputText = this.formatDate(this.selectedDate);
+        this.cursorPosition = this.inputText.length;
         this.closeCalendar();
     }
 
     private goToToday(): void {
-        this.viewDate = new Date();
+        this.viewDate = startOfDay(new Date());
         this.markDirty();
     }
 
     private isValidPartialDate(text: string): boolean {
         const patterns: Record<string, RegExp> = {
-            'YYYY-MM-DD': /^\d{0,4}-?\d{0,2}-?\d{0,2}$/,
-            'MM/DD/YYYY': /^\d{0,2}\/?\d{0,2}\/?\d{0,4}$/,
-            'DD/MM/YYYY': /^\d{0,2}\/?\d{0,2}\/?\d{0,4}$/,
-            'DD-MM-YYYY': /^\d{0,2}-?\d{0,2}-?\d{0,4}$/
+            'YYYY-MM-DD': /^\d{0,4}(-\d{0,2}(-\d{0,2})?)?$/,
+            'MM/DD/YYYY': /^\d{0,2}(\/\d{0,2}(\/\d{0,4})?)?$/,
+            'DD/MM/YYYY': /^\d{0,2}(\/\d{0,2}(\/\d{0,4})?)?$/,
+            'DD-MM-YYYY': /^\d{0,2}(-\d{0,2}(-\d{0,4})?)?$/
         };
-
         return patterns[this.config.format].test(text);
     }
 
     private isDateDisabled(date: Date): boolean {
-        if (this.config.minDate && date < this.config.minDate) return true;
-        if (this.config.maxDate && date > this.config.maxDate) return true;
-
-        for (const disabled of this.config.disabledDates) {
-            if (this.isSameDay(date, disabled)) return true;
-        }
-
-        return false;
+        const day = startOfDay(date);
+        if (this.config.minDate && day < startOfDay(this.config.minDate)) return true;
+        if (this.config.maxDate && day > startOfDay(this.config.maxDate)) return true;
+        return this.config.disabledDates.some((d) => this.isSameDay(day, d));
     }
 
     private isSameDay(date1: Date, date2: Date): boolean {
@@ -327,148 +319,215 @@ export class DatePicker extends BaseComponent {
     }
 
     render(): string {
-        if (this.mode === 'input') {
-            return this.renderInput();
+        const { width, height } = this.size;
+        const lines = this.mode === 'input' ? this.renderInput(width, height) : this.renderCalendar(width, height);
+        this.markClean();
+        return fitFrame(lines, width, height);
+    }
+
+    // ---- input mode -------------------------------------------------------
+
+    /** The text field content (no brackets or border), exactly `width` cells. */
+    private renderField(width: number): string {
+        const focused = this.state.focused;
+        const arrow = this.theme.isUnicodeSupported() ? '▾' : 'v';
+        const textWidth = Math.max(0, width - 2);
+        const cells: Cell[] = [];
+        const invalid = this.inputText.length > 0 && !this.selectedDate;
+
+        if (this.inputText.length === 0) {
+            const placeholder = this.config.format.toLowerCase();
+            for (const ch of placeholder) cells.push({ ch, style: { fg: 'textSecondary', dim: true } });
         } else {
-            return this.renderCalendar();
+            for (const ch of this.inputText) {
+                cells.push({ ch, style: invalid ? { fg: 'warning' } : (focused ? { bold: true } : undefined) });
+            }
         }
+        if (focused) {
+            const at = Math.min(this.cursorPosition, cells.length);
+            if (at === cells.length) cells.push({ ch: ' ' });
+            cells[at] = { ch: cells[at].ch, style: { ...(cells[at].style ?? {}), dim: false, reverse: true } };
+        }
+        // Keep the cursor visible when the text is wider than the field
+        const start = Math.max(0, Math.min(this.cursorPosition + 1, cells.length) - textWidth);
+        const visible = cells.slice(start, start + textWidth);
+        while (visible.length < textWidth) visible.push({ ch: ' ' });
+        const tail = width >= 2 ? ' ' + paint(arrow, { fg: focused ? 'focus' : 'textSecondary' }) : '';
+        return AnsiUtils.fit(cellsToString(visible) + tail, width);
     }
 
-    private renderInput(): string {
-        const theme = this.theme.getCurrentTheme();
-        const width = this.size.width;
-
-        let displayText = this.inputText;
-        if (this.state.focused) {
-            const cursor = this.theme.applyColor('█', 'primary');
-            displayText = displayText.slice(0, this.cursorPosition) +
-                         cursor +
-                         displayText.slice(this.cursorPosition);
+    private renderInput(width: number, height: number): string[] {
+        const focused = this.state.focused;
+        if (height >= 3 && width >= 6) {
+            const box = drawBox([' ' + this.renderField(width - 4) + ' '], width, 3, { focused });
+            if (height >= 4 && focused) {
+                box.push(paint(pickFitting([' ' + this.openHint(), ''], width), { fg: 'textSecondary', dim: true }));
+            }
+            return box;
         }
-
-        const placeholder = this.config.format;
-        if (!displayText) {
-            displayText = this.theme.applyColor(placeholder, 'muted');
+        const open = paint('[', { fg: focused ? 'focus' : 'border' });
+        const close = paint(']', { fg: focused ? 'focus' : 'border' });
+        const line = width >= 4 ? open + this.renderField(width - 2) + close : this.renderField(width);
+        const lines = [line];
+        if (height >= 2 && focused) {
+            lines.push(paint(pickFitting([' ' + this.openHint(), ''], width), { fg: 'textSecondary', dim: true }));
         }
-
-        const paddedText = displayText.padEnd(width, ' ');
-
-        if (this.state.focused) {
-            return this.theme.applyColor(paddedText, 'textPrimary');
-        } else {
-            return this.theme.applyColor(paddedText, 'textSecondary');
-        }
+        return lines;
     }
 
-    private renderCalendar(): string {
-        const theme = this.theme.getCurrentTheme();
-        const lines: string[] = [];
-
-        lines.push(this.renderCalendarHeader());
-        lines.push(this.renderCalendarWeekdays());
-        lines.push(...this.renderCalendarDays());
-
-        return lines.slice(0, this.size.height).join('\n');
+    private openHint(): string {
+        return this.theme.isUnicodeSupported() ? 'Enter or ↓ opens the calendar' : 'Enter opens the calendar';
     }
 
-    private renderCalendarHeader(): string {
-        const theme = this.theme.getCurrentTheme();
-        const months = [
-            'January', 'February', 'March', 'April', 'May', 'June',
-            'July', 'August', 'September', 'October', 'November', 'December'
-        ];
+    // ---- calendar mode ----------------------------------------------------
 
-        const monthYear = `${months[this.viewDate.getMonth()]} ${this.viewDate.getFullYear()}`;
-        const centered = monthYear.padStart(20, ' ').padEnd(40, ' ');
-
-        return this.theme.applyTypography(centered, 'heading');
+    private gridWidth(): number {
+        return 7 * 3 - 1 + (this.config.showWeekNumbers ? 3 : 0);
     }
 
-    private renderCalendarWeekdays(): string {
-        const theme = this.theme.getCurrentTheme();
-        const weekdays = this.config.startOfWeek === 'sunday'
-            ? ['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa']
-            : ['Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa', 'Su'];
+    private renderCalendar(width: number, height: number): string[] {
+        const gridW = this.gridWidth();
+        const bordered = width >= gridW + 2 && height >= 9;
+        const innerW = bordered ? width - 2 : width;
+        const innerH = bordered ? height - 2 : height;
 
-        let line = '';
-        if (this.config.showWeekNumbers) {
-            line += '   ';
+        const header = this.renderHeader(innerW);
+        const weekdays = this.padGrid(this.renderWeekdays(), innerW);
+        const weeks = this.renderWeeks().map((w) => this.padGrid(w, innerW));
+        const unicode = this.theme.isUnicodeSupported();
+        const hint = paint(pickFitting(unicode ? [
+            '←↑↓→ day · PgUp/PgDn month',
+            '←→ day · PgUp/Dn month',
+            'PgUp/Dn month',
+            ''
+        ] : ['arrows: day | PgUp/PgDn: month', 'PgUp/PgDn: month', ''], innerW), { fg: 'textSecondary', dim: true });
+
+        if (width < gridW) {
+            // Too narrow for the grid: month and the day under the cursor
+            const day = paint(this.formatDate(this.viewDate), { bold: true, reverse: this.state.focused });
+            return [header, day];
         }
 
-        for (const day of weekdays) {
-            line += ' ' + this.theme.applyColor(day.padEnd(2), 'textSecondary') + ' ';
-        }
+        const content: string[] = [header];
+        if (innerH >= 3) content.push(weekdays);
+        const showHint = innerH >= 2 + weeks.length + 1;
+        const weekRows = Math.max(0, innerH - content.length - (showHint ? 1 : 0));
+        // Show the weeks around the cursor when they don't all fit
+        const cursorWeek = this.cursorWeekIndex();
+        const firstWeek = Math.max(0, Math.min(cursorWeek - Math.floor(weekRows / 2), weeks.length - weekRows));
+        content.push(...weeks.slice(firstWeek, firstWeek + weekRows));
+        while (content.length < innerH - (showHint ? 1 : 0)) content.push('');
+        if (showHint) content.push(center(hint, innerW));
 
-        return line;
+        if (!bordered) return content;
+        const title = this.selectedDate ? this.formatDate(this.selectedDate) : 'Pick a date';
+        return drawBox(content, width, height, { title, focused: this.state.focused });
     }
 
-    private renderCalendarDays(): string[] {
-        const theme = this.theme.getCurrentTheme();
-        const lines: string[] = [];
+    /** `‹   December 2026   ›` across the inner width. */
+    private renderHeader(width: number): string {
+        const unicode = this.theme.isUnicodeSupported();
+        const prev = unicode ? '‹' : '<';
+        const next = unicode ? '›' : '>';
+        const title = `${MONTHS[this.viewDate.getMonth()]} ${this.viewDate.getFullYear()}`;
+        if (width < 5) return AnsiUtils.fit(title, width);
+        const gridW = Math.min(this.gridWidth(), width);
+        const offset = Math.floor((width - gridW) / 2);
+        const middle = center(paint(title, { bold: true }), Math.max(0, gridW - 2));
+        const arrows = { fg: 'textSecondary' as const };
+        return ' '.repeat(offset) + paint(prev, arrows) + middle + paint(next, arrows);
+    }
 
+    /** Center a grid row (`gridWidth()` cells) in `width`. */
+    private padGrid(row: string, width: number): string {
+        const gridW = this.gridWidth();
+        if (gridW >= width) return row;
+        return ' '.repeat(Math.floor((width - gridW) / 2)) + row;
+    }
+
+    private weekdayOrder(): number[] {
+        return this.config.startOfWeek === 'monday' ? [1, 2, 3, 4, 5, 6, 0] : [0, 1, 2, 3, 4, 5, 6];
+    }
+
+    private renderWeekdays(): string {
+        const names = ['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa'];
+        const parts: string[] = [];
+        if (this.config.showWeekNumbers) parts.push(paint('wk', { fg: 'textSecondary', dim: true }) + ' ');
+        const cells = this.weekdayOrder().map((d) => {
+            const weekend = (d === 0 || d === 6) && this.config.highlightWeekends;
+            return paint(names[d], weekend ? { fg: 'textSecondary', dim: true } : { fg: 'textSecondary', bold: true });
+        });
+        return parts.join('') + cells.join(' ');
+    }
+
+    /** The calendar weeks of the view month: always 6 rows so the height never jumps. */
+    private monthMatrix(): Array<Array<Date | null>> {
         const year = this.viewDate.getFullYear();
         const month = this.viewDate.getMonth();
-        const firstDay = new Date(year, month, 1);
-        const lastDay = new Date(year, month + 1, 0);
-
-        const startOffset = this.config.startOfWeek === 'sunday'
-            ? firstDay.getDay()
-            : (firstDay.getDay() + 6) % 7;
-
-        const daysInMonth = lastDay.getDate();
-        let currentDay = 1;
-        let weekLine = '';
-
-        for (let week = 0; week < 6; week++) {
-            weekLine = '';
-
-            if (this.config.showWeekNumbers) {
-                const weekNum = this.getWeekNumber(new Date(year, month, currentDay));
-                weekLine += this.theme.applyColor(String(weekNum).padStart(3), 'muted') + ' ';
+        const first = new Date(year, month, 1);
+        const daysInMonth = new Date(year, month + 1, 0).getDate();
+        const offset = this.config.startOfWeek === 'monday' ? (first.getDay() + 6) % 7 : first.getDay();
+        const weeks: Array<Array<Date | null>> = [];
+        let day = 1 - offset;
+        for (let w = 0; w < 6; w++) {
+            const week: Array<Date | null> = [];
+            for (let d = 0; d < 7; d++, day++) {
+                week.push(day >= 1 && day <= daysInMonth ? new Date(year, month, day) : null);
             }
-
-            for (let day = 0; day < 7; day++) {
-                if (week === 0 && day < startOffset) {
-                    weekLine += '   ';
-                } else if (currentDay > daysInMonth) {
-                    weekLine += '   ';
-                } else {
-                    const currentDate = new Date(year, month, currentDay);
-                    const isToday = this.isSameDay(currentDate, new Date());
-                    const isSelected = this.selectedDate && this.isSameDay(currentDate, this.selectedDate);
-                    const isDisabled = this.isDateDisabled(currentDate);
-                    const isWeekend = this.isWeekend(currentDate);
-
-                    let dayStr = String(currentDay).padStart(2);
-
-                    if (isSelected) {
-                        dayStr = this.theme.applyColor(dayStr, 'primary');
-                        dayStr = this.theme.applyTypography(dayStr, 'button');
-                    } else if (isToday && this.config.highlightToday) {
-                        dayStr = this.theme.applyColor(dayStr, 'info');
-                    } else if (isWeekend && this.config.highlightWeekends) {
-                        dayStr = this.theme.applyColor(dayStr, 'warning');
-                    } else if (isDisabled) {
-                        dayStr = this.theme.applyColor(dayStr, 'textDisabled');
-                    } else if (this.isSameDay(currentDate, this.viewDate)) {
-                        dayStr = this.theme.applyColor(dayStr, 'focus');
-                    } else {
-                        dayStr = this.theme.applyColor(dayStr, 'textPrimary');
-                    }
-
-                    weekLine += ' ' + dayStr + ' ';
-                    currentDay++;
-                }
-            }
-
-            lines.push(weekLine);
-
-            if (currentDay > daysInMonth) {
-                break;
-            }
+            weeks.push(week);
         }
+        return weeks;
+    }
 
-        return lines;
+    private cursorWeekIndex(): number {
+        const weeks = this.monthMatrix();
+        const i = weeks.findIndex((w) => w.some((d) => d && this.isSameDay(d, this.viewDate)));
+        return Math.max(0, i);
+    }
+
+    private renderWeeks(): string[] {
+        const today = new Date();
+        const focused = this.state.focused;
+        return this.monthMatrix().map((week) => {
+            let line = '';
+            if (this.config.showWeekNumbers) {
+                const firstDay = week.find((d) => d) ?? null;
+                line += firstDay
+                    ? paint(String(this.getWeekNumber(firstDay)).padStart(2), { fg: 'textSecondary', dim: true }) + ' '
+                    : '   ';
+            }
+            const cells = week.map((date) => {
+                if (!date) return '  ';
+                const text = String(date.getDate()).padStart(2);
+                const style: CellStyle = {};
+                const isSelected = !!this.selectedDate && this.isSameDay(date, this.selectedDate);
+                const isCursor = this.isSameDay(date, this.viewDate);
+                if (this.isDateDisabled(date)) {
+                    style.fg = 'textDisabled';
+                    style.dim = true;
+                    style.strike = true;
+                } else if (isSelected) {
+                    style.fg = 'primary';
+                    style.bold = true;
+                } else if (this.config.highlightToday && this.isSameDay(date, today)) {
+                    style.fg = 'info';
+                    style.bold = true;
+                } else if (this.config.highlightWeekends && this.isWeekend(date)) {
+                    style.fg = 'textSecondary';
+                    style.dim = true;
+                }
+                if (this.config.highlightToday && this.isSameDay(date, today)) style.underline = true;
+                if (isCursor) {
+                    // The cursor wins over every other style
+                    style.bold = true;
+                    style.dim = false;
+                    if (focused) style.reverse = true;
+                    else style.underline = true;
+                }
+                return paint(text, style);
+            });
+            return line + cells.join(' ');
+        });
     }
 
     private getWeekNumber(date: Date): number {
@@ -478,4 +537,16 @@ export class DatePicker extends BaseComponent {
         const yearStart = new Date(d.getFullYear(), 0, 1);
         return Math.ceil((((d.getTime() - yearStart.getTime()) / 86400000) + 1) / 7);
     }
+}
+
+function startOfDay(date: Date): Date {
+    return new Date(date.getFullYear(), date.getMonth(), date.getDate());
+}
+
+/** Add months, keeping the day within the target month (Jan 31 + 1 month = Feb 28/29). */
+function addMonths(date: Date, months: number): Date {
+    const target = new Date(date.getFullYear(), date.getMonth() + months, 1);
+    const daysInTarget = new Date(target.getFullYear(), target.getMonth() + 1, 0).getDate();
+    target.setDate(Math.min(date.getDate(), daysInTarget));
+    return target;
 }

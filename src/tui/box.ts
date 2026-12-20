@@ -5,6 +5,7 @@ import { ThemeManager, BORDER_CHARS, type Theme, type BorderChars } from './them
 import { AnsiUtils } from './ansi-utils';
 import { ScreenBuffer } from './screen-buffer';
 import { getMouseEvent } from './input-manager';
+import { wrapText } from './render-utils';
 
 /**
  * Box component options
@@ -24,6 +25,8 @@ export interface BoxOptions {
     backgroundColor?: number;
     /** Plain text shown in the content area (see `setContent`). */
     content?: string;
+    /** Word-wrap `content` to the content width (default `true`). When `false`, long lines are clipped. */
+    wrap?: boolean;
 }
 
 /**
@@ -105,11 +108,26 @@ export class Box extends BaseComponent {
 
     /**
      * Set the text shown in the content area. Multi-line text is split on
-     * `\n`; lines are clipped to the content width.
+     * `\n`; long lines are word-wrapped to the content width (or clipped
+     * with `wrap: false`).
      */
     setContent(content: string): void {
         this.options.content = content;
         this.markDirty();
+    }
+
+    /**
+     * Content text split into the lines that are drawn.
+     */
+    protected getContentLines(): string[] {
+        const content = this.options.content ?? '';
+        if (this.options.wrap === false) return content.split('\n');
+        const padding = LayoutUtils.parseSpacing(this.options.padding || 0);
+        const margin = LayoutUtils.parseSpacing(this.options.margin || 0);
+        const hasBorder = !!this.options.border && this.options.borderStyle !== 'none';
+        const width = this.size.width - margin.left! - margin.right! - (hasBorder ? 2 : 0) - padding.left! - padding.right!;
+        if (width <= 0) return content.split('\n');
+        return wrapText(content, width);
     }
 
     /**
@@ -120,8 +138,8 @@ export class Box extends BaseComponent {
     }
 
     /**
-     * Size of the area available to children (inside margin, border, title
-     * and padding).
+     * Size of the area available to children (inside margin, border and
+     * padding).
      */
     getContentSize(): Size {
         return { ...this.contentSize };
@@ -140,15 +158,15 @@ export class Box extends BaseComponent {
     protected getContentOrigin(): Position {
         const padding = LayoutUtils.parseSpacing(this.options.padding || 0);
         const border = this.options.border ? 1 : 0;
-        const titleRow = this.options.border && this.options.title ? 1 : 0;
         return {
             x: border + padding.left!,
-            y: border + titleRow + padding.top!
+            y: border + padding.top!
         };
     }
 
     /**
-     * Content area: outer size minus margin, padding, border and title row.
+     * Content area: outer size minus margin, padding and border (the title
+     * sits in the top border).
      */
     protected computeContentArea(): Size {
         const padding = LayoutUtils.parseSpacing(this.options.padding || 0);
@@ -162,10 +180,6 @@ export class Box extends BaseComponent {
         if (this.options.border) {
             contentArea.width = Math.max(0, contentArea.width - 2);
             contentArea.height = Math.max(0, contentArea.height - 2);
-
-            if (this.options.title) {
-                contentArea.height = Math.max(0, contentArea.height - 1);
-            }
         }
 
         return contentArea;
@@ -219,7 +233,7 @@ export class Box extends BaseComponent {
      */
     protected getScrollableHeight(): number {
         const origin = this.getContentOrigin();
-        let height = this.options.content ? this.options.content.split('\n').length : 0;
+        let height = this.options.content ? this.getContentLines().length : 0;
         for (const child of this.children) {
             if (!child.isVisible()) continue;
             const pos = child.getPosition();
@@ -335,10 +349,8 @@ export class Box extends BaseComponent {
 
         const hasBorder = !!this.options.border && this.options.borderStyle !== 'none';
         const borderChars = hasBorder ? this.getBorderChars() : null;
-        const titleRows = hasBorder && this.options.title ? 1 : 0;
-
         const innerWidth = Math.max(0, frameWidth - (hasBorder ? 2 : 0));
-        const innerHeight = Math.max(0, frameHeight - (hasBorder ? 2 : 0) - titleRows);
+        const innerHeight = Math.max(0, frameHeight - (hasBorder ? 2 : 0));
 
         const marginLeft = ' '.repeat(margin.left!);
         const marginRight = ' '.repeat(margin.right!);
@@ -382,13 +394,6 @@ export class Box extends BaseComponent {
             }
 
             lines.push(marginLeft + topBorder + marginRight);
-
-            if (titleRows) {
-                const separator = border(borderChars.leftT || borderChars.vertical) +
-                    border(borderChars.horizontal.repeat(innerWidth)) +
-                    border(borderChars.rightT || borderChars.vertical);
-                lines.push(marginLeft + separator + marginRight);
-            }
         }
 
         // Compose content (text and children) into a cell buffer so that
@@ -410,12 +415,12 @@ export class Box extends BaseComponent {
         const clip = this.options.overflow === 'visible' ? undefined : contentClip;
 
         if (this.options.content) {
-            buffer.write(padding.left!, padding.top! - scrollY, this.options.content, clip);
+            buffer.write(padding.left!, padding.top! - scrollY, this.getContentLines().join('\n'), clip);
         }
 
         // Child positions are relative to the frame; convert to the inner area
         const innerOffsetX = hasBorder ? 1 : 0;
-        const innerOffsetY = (hasBorder ? 1 : 0) + titleRows;
+        const innerOffsetY = hasBorder ? 1 : 0;
         for (const child of this.children) {
             if (!child.isVisible()) continue;
             const childRender = child.render();

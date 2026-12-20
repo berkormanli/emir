@@ -3,6 +3,7 @@ import { BaseComponent } from './base-component';
 import type { Position, Size, InputEvent, MouseEvent } from './types';
 import { AnsiUtils } from './ansi-utils';
 import { getMouseEvent } from './input-manager';
+import { LayoutUtils } from './layout-utils';
 
 /**
  * Window state
@@ -648,6 +649,14 @@ export class Window extends Box {
      */
     protected renderContent(width: number, height: number): string[] {
         let canvas: string[] = Array.from({ length: height }, () => ' '.repeat(width));
+
+        // Text set with setContent()/options.content, inside the padding
+        if (this.options.content) {
+            const padding = LayoutUtils.parseSpacing(this.options.padding || 0);
+            const textWidth = Math.max(0, width - padding.left! - padding.right!);
+            const text = this.getContentLines().map((line) => AnsiUtils.truncate(line, textWidth));
+            canvas = overlayLines(canvas, text, padding.left!, padding.top! - this.scrollOffset.y, width);
+        }
 
         for (const child of this.children) {
             if (typeof child.isVisible === 'function' && !child.isVisible()) continue;

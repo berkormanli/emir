@@ -1,6 +1,10 @@
 import { BaseComponent } from '../../base-component';
 import { InputEvent, Position, Size } from '../../types';
 import { ThemeManager } from '../../theme';
+import { AnsiUtils } from '../../ansi-utils';
+import { fitFrame } from '../../render-utils';
+import { getMouseEvent } from '../../input-manager';
+import { Cell, CellStyle, cellsToString, chars, paint, parsePaintColor } from './paint';
 
 export interface TextFormat {
     bold?: boolean;
@@ -46,6 +50,9 @@ export class RichTextEditor extends BaseComponent {
     private scrollY = 0;
     private history: Line[][] = [];
     private historyIndex = -1;
+    private clipboard = '';
+    /** Visual rows of the last render, used to map mouse positions. */
+    private lastRows: VisualRow[] = [];
 
     constructor(
         id: string,
@@ -73,6 +80,8 @@ export class RichTextEditor extends BaseComponent {
         this.lines = this.parseText(text);
         this.cursorLine = 0;
         this.cursorColumn = 0;
+        this.scrollX = 0;
+        this.scrollY = 0;
         this.clearSelection();
         this.saveState();
         this.markDirty();
@@ -103,9 +112,22 @@ export class RichTextEditor extends BaseComponent {
     }
 
     insertText(text: string): void {
-        if (this.config.readOnly) return;
+        if (this.config.readOnly || !text) return;
 
         this.deleteSelection();
+
+        const room = this.config.maxLength - this.getText().length;
+        if (room <= 0) return;
+        if (text.length > room) text = text.slice(0, room);
+
+        if (text.includes('\n')) {
+            const parts = text.replace(/\r\n?/g, '\n').split('\n');
+            parts.forEach((part, i) => {
+                if (i > 0) this.insertNewLine();
+                if (part) this.insertText(part);
+            });
+            return;
+        }
 
         const line = this.lines[this.cursorLine];
         const before = line.text.substring(0, this.cursorColumn);
@@ -151,6 +173,7 @@ export class RichTextEditor extends BaseComponent {
                 spans: line.spans.map(span => ({ ...span, format: { ...span.format } }))
             }));
             this.clearSelection();
+            this.clampCursor();
             this.markDirty();
             return true;
         }
@@ -165,10 +188,16 @@ export class RichTextEditor extends BaseComponent {
                 spans: line.spans.map(span => ({ ...span, format: { ...span.format } }))
             }));
             this.clearSelection();
+            this.clampCursor();
             this.markDirty();
             return true;
         }
         return false;
+    }
+
+    private clampCursor(): void {
+        this.cursorLine = Math.max(0, Math.min(this.cursorLine, this.lines.length - 1));
+        this.cursorColumn = Math.max(0, Math.min(this.cursorColumn, this.lines[this.cursorLine].text.length));
     }
 
     handleInput(input: InputEvent): boolean {
@@ -187,6 +216,31 @@ export class RichTextEditor extends BaseComponent {
         const isCtrl = input.ctrl || false;
         const isShift = input.shift || false;
 
+        if (isCtrl && !input.alt) {
+            switch (input.key) {
+                case 'a':
+                    this.selectAll();
+                    return true;
+                case 'c':
+                    this.copy();
+                    return true;
+                case 'x':
+                    this.cut();
+                    return true;
+                case 'v':
+                    this.paste();
+                    return true;
+                case 'z':
+                case 'Z':
+                    if (isShift) this.redo();
+                    else this.undo();
+                    return true;
+                case 'y':
+                    this.redo();
+                    return true;
+            }
+        }
+
         switch (input.key) {
             case 'enter':
             case 'Return':
@@ -194,7 +248,13 @@ export class RichTextEditor extends BaseComponent {
                 return true;
 
             case 'tab':
+                if (isShift || isCtrl) return false;
                 this.insertTab();
+                return true;
+
+            case 'space':
+                if (isCtrl) return false;
+                this.insertText(' ');
                 return true;
 
             case 'backspace':
@@ -257,54 +317,8 @@ export class RichTextEditor extends BaseComponent {
                 this.movePage(1, isShift);
                 return true;
 
-            case 'a':
-                if (isCtrl) {
-                    this.selectAll();
-                    return true;
-                }
-                break;
-
-            case 'c':
-                if (isCtrl) {
-                    this.copy();
-                    return true;
-                }
-                break;
-
-            case 'x':
-                if (isCtrl) {
-                    this.cut();
-                    return true;
-                }
-                break;
-
-            case 'v':
-                if (isCtrl) {
-                    this.paste();
-                    return true;
-                }
-                break;
-
-            case 'z':
-                if (isCtrl) {
-                    if (isShift) {
-                        this.redo();
-                    } else {
-                        this.undo();
-                    }
-                    return true;
-                }
-                break;
-
-            case 'y':
-                if (isCtrl) {
-                    this.redo();
-                    return true;
-                }
-                break;
-
             default:
-                if (input.key && input.key.length === 1) {
+                if (input.key && [...input.key].length === 1 && !isCtrl && !input.alt) {
                     this.insertText(input.key);
                     return true;
                 }
@@ -314,35 +328,62 @@ export class RichTextEditor extends BaseComponent {
     }
 
     private handleMouseInput(input: InputEvent): boolean {
-        if (!input.mouse) return false;
+        const mouse = getMouseEvent(input);
+        if (!mouse) return false;
 
-        const x = input.mouse.x - this.position.x;
-        const y = input.mouse.y - this.position.y;
-
-        const lineIndex = this.scrollY + y;
-        const columnIndex = this.scrollX + x - (this.config.lineNumbers ? 4 : 0);
-
-        if (lineIndex >= 0 && lineIndex < this.lines.length &&
-            columnIndex >= 0 && columnIndex <= this.lines[lineIndex].text.length) {
-
-            if (input.mouse.action === 'press') {
-                this.cursorLine = lineIndex;
-                this.cursorColumn = columnIndex;
-                this.selectionStart = { line: lineIndex, column: columnIndex };
-                this.selectionEnd = null;
-                this.markDirty();
-            } else if (input.mouse.action === 'move' && this.selectionStart) {
-                this.cursorLine = lineIndex;
-                this.cursorColumn = columnIndex;
-                this.selectionEnd = { line: lineIndex, column: columnIndex };
-                this.markDirty();
-            }
+        if (mouse.action === 'scroll') {
+            this.moveCursorVertical(mouse.button === 'wheel-up' ? -3 : 3, false);
+            return true;
         }
 
+        const x = mouse.x - this.position.x;
+        const y = mouse.y - this.position.y;
+        if (x < 0 || y < 0 || x >= this.size.width || y >= this.size.height) return false;
+
+        const { gutter } = this.layout();
+        const row = this.lastRows[this.scrollY + y] ?? this.lastRows[this.lastRows.length - 1];
+        if (!row) return false;
+
+        // Find the string index under the column
+        const target = Math.max(0, x - gutter + (this.config.wordWrap ? 0 : this.scrollX));
+        const text = this.lines[row.line].text;
+        const segStart = Math.min(row.end, row.start + (row.skipLead ? 1 : 0));
+        let column = row.end;
+        let col = 0;
+        for (const c of chars(text.slice(segStart, row.end))) {
+            if (col + c.w > target) {
+                column = segStart + c.index;
+                break;
+            }
+            col += c.w;
+        }
+
+        if (mouse.action === 'press' && mouse.button === 'left') {
+            this.cursorLine = row.line;
+            this.cursorColumn = column;
+            this.selectionStart = { line: row.line, column };
+            this.selectionEnd = null;
+            this.markDirty();
+            return true;
+        }
+        if ((mouse.action === 'drag' || mouse.action === 'move') && this.selectionStart) {
+            this.cursorLine = row.line;
+            this.cursorColumn = column;
+            this.selectionEnd = { line: row.line, column };
+            this.markDirty();
+            return true;
+        }
+        if (mouse.action === 'release' && this.selectionStart && !this.selectionEnd) {
+            this.selectionStart = null;
+            return true;
+        }
         return false;
     }
 
     private insertNewLine(): void {
+        if (this.config.readOnly) return;
+        this.deleteSelection();
+        if (this.getText().length >= this.config.maxLength) return;
         const line = this.lines[this.cursorLine];
         const before = line.text.substring(0, this.cursorColumn);
         const after = line.text.substring(this.cursorColumn);
@@ -507,7 +548,23 @@ export class RichTextEditor extends BaseComponent {
         this.markDirty();
     }
 
+    /** Before a cursor move: anchor a selection (Shift) or drop it. */
+    private beginMove(shift: boolean): void {
+        if (shift) {
+            if (!this.selectionStart) this.selectionStart = { line: this.cursorLine, column: this.cursorColumn };
+        } else {
+            this.clearSelection();
+        }
+    }
+
+    /** After a cursor move: extend the selection to the cursor (Shift). */
+    private endMove(shift: boolean): void {
+        if (shift) this.selectionEnd = { line: this.cursorLine, column: this.cursorColumn };
+        this.markDirty();
+    }
+
     private moveCursor(direction: number, shift: boolean): void {
+        this.beginMove(shift);
         if (direction < 0 && this.cursorColumn > 0) {
             this.cursorColumn--;
         } else if (direction > 0 && this.cursorColumn < this.lines[this.cursorLine].text.length) {
@@ -520,29 +577,18 @@ export class RichTextEditor extends BaseComponent {
             this.cursorColumn = 0;
         }
 
-        if (shift) {
-            this.extendSelection();
-        } else {
-            this.clearSelection();
-        }
-
-        this.markDirty();
+        this.endMove(shift);
     }
 
     private moveCursorVertical(direction: number, shift: boolean): void {
+        this.beginMove(shift);
         const newLine = Math.max(0, Math.min(this.lines.length - 1, this.cursorLine + direction));
         const targetColumn = Math.min(this.cursorColumn, this.lines[newLine].text.length);
 
         this.cursorLine = newLine;
         this.cursorColumn = targetColumn;
 
-        if (shift) {
-            this.extendSelection();
-        } else {
-            this.clearSelection();
-        }
-
-        this.markDirty();
+        this.endMove(shift);
     }
 
     private moveWord(direction: number): void {
@@ -579,23 +625,15 @@ export class RichTextEditor extends BaseComponent {
     }
 
     private moveToLineStart(shift: boolean): void {
+        this.beginMove(shift);
         this.cursorColumn = 0;
-        if (shift) {
-            this.extendSelection();
-        } else {
-            this.clearSelection();
-        }
-        this.markDirty();
+        this.endMove(shift);
     }
 
     private moveToLineEnd(shift: boolean): void {
+        this.beginMove(shift);
         this.cursorColumn = this.lines[this.cursorLine].text.length;
-        if (shift) {
-            this.extendSelection();
-        } else {
-            this.clearSelection();
-        }
-        this.markDirty();
+        this.endMove(shift);
     }
 
     private movePage(direction: number, shift: boolean): void {
@@ -610,10 +648,10 @@ export class RichTextEditor extends BaseComponent {
         this.markDirty();
     }
 
+    /** Copy the selection to the editor's own clipboard (there is no system clipboard access). */
     private copy(): void {
         if (this.hasSelection()) {
-            // In a real implementation, this would copy to system clipboard
-            // For now, we just have the method placeholder
+            this.clipboard = this.getSelectedText();
         }
     }
 
@@ -625,9 +663,7 @@ export class RichTextEditor extends BaseComponent {
     }
 
     private paste(): void {
-        // In a real implementation, this would paste from system clipboard
-        // For now, we just have the method placeholder
-        this.insertText(''); // Placeholder
+        if (this.clipboard) this.insertText(this.clipboard);
     }
 
     private hasSelection(): boolean {
@@ -663,13 +699,6 @@ export class RichTextEditor extends BaseComponent {
     private clearSelection(): void {
         this.selectionStart = null;
         this.selectionEnd = null;
-    }
-
-    private extendSelection(): void {
-        if (!this.selectionStart) {
-            this.selectionStart = { line: this.cursorLine, column: this.cursorColumn };
-        }
-        this.selectionEnd = { line: this.cursorLine, column: this.cursorColumn };
     }
 
     private parseText(text: string): Line[] {
@@ -844,134 +873,227 @@ export class RichTextEditor extends BaseComponent {
         }
     }
 
+
+    // ---- layout and rendering ---------------------------------------------
+
+    /** Gutter (line numbers + ` │ `) and text area widths. */
+    private layout(): { digits: number; gutter: number; textWidth: number } {
+        const digits = this.config.lineNumbers ? Math.max(2, String(this.lines.length).length) : 0;
+        const gutter = this.config.lineNumbers && this.size.width > digits + 4 ? digits + 3 : 0;
+        return { digits, gutter, textWidth: Math.max(1, this.size.width - gutter) };
+    }
+
+    /**
+     * Split a line into rows of at most `width` cells, breaking after spaces
+     * where possible. A space where a row breaks starts the next row but is
+     * not drawn there (`skipLead`), unless the cursor is on it.
+     */
+    private wrapLine(text: string, width: number): Array<{ start: number; end: number; skipLead: boolean }> {
+        const cs = chars(text);
+        const segments: Array<{ start: number; end: number; skipLead: boolean }> = [];
+        let s = 0;
+        let skipLead = false;
+        while (s < cs.length) {
+            let used = 0;
+            let e = skipLead ? s + 1 : s;
+            let lastSpace = -1;
+            while (e < cs.length && used + cs[e].w <= width) {
+                if (cs[e].ch === ' ') lastSpace = e;
+                used += cs[e].w;
+                e++;
+            }
+            let nextSkip = false;
+            if (e < cs.length) {
+                if (cs[e].ch === ' ') nextSkip = true;
+                else if (lastSpace > s && lastSpace + 1 < e) e = lastSpace + 1;
+            }
+            if (e === s) e = s + 1;
+            segments.push({ start: cs[s].index, end: e < cs.length ? cs[e].index : text.length, skipLead });
+            skipLead = nextSkip;
+            s = e;
+        }
+        if (segments.length === 0) segments.push({ start: 0, end: 0, skipLead: false });
+        return segments;
+    }
+
+    /** The visual rows of the document (one per logical line without word wrap). */
+    private buildRows(textWidth: number): VisualRow[] {
+        const rows: VisualRow[] = [];
+        for (let i = 0; i < this.lines.length; i++) {
+            const text = this.lines[i].text;
+            if (!this.config.wordWrap) {
+                rows.push({ line: i, start: 0, end: text.length, first: true, last: true, skipLead: false });
+                continue;
+            }
+            const segments = this.wrapLine(text, textWidth);
+            segments.forEach((seg, k) => rows.push({ ...seg, line: i, first: k === 0, last: k === segments.length - 1 }));
+            // A cursor after a full last row goes on a row of its own
+            const lastRow = rows[rows.length - 1];
+            if (i === this.cursorLine && this.cursorColumn === text.length && text.length > 0 &&
+                AnsiUtils.visibleLength(text.slice(lastRow.start, lastRow.end)) >= textWidth) {
+                lastRow.last = false;
+                rows.push({ line: i, start: text.length, end: text.length, first: false, last: true, skipLead: false });
+            }
+        }
+        return rows;
+    }
+
+    private cursorRowIndex(rows: VisualRow[]): number {
+        for (let r = 0; r < rows.length; r++) {
+            const row = rows[r];
+            if (row.line !== this.cursorLine) continue;
+            if (this.cursorColumn >= row.start && (this.cursorColumn < row.end || (row.last && this.cursorColumn <= row.end))) return r;
+        }
+        return Math.max(0, rows.findIndex((row) => row.line === this.cursorLine));
+    }
+
+    /** Scroll so the cursor is visible. */
+    private ensureCursorVisible(rows: VisualRow[], textWidth: number): void {
+        const height = Math.max(1, this.size.height);
+        const cursorRow = this.cursorRowIndex(rows);
+        if (cursorRow < this.scrollY) this.scrollY = cursorRow;
+        if (cursorRow >= this.scrollY + height) this.scrollY = cursorRow - height + 1;
+        this.scrollY = Math.max(0, Math.min(this.scrollY, Math.max(0, rows.length - height)));
+
+        if (this.config.wordWrap) {
+            this.scrollX = 0;
+            return;
+        }
+        const text = this.lines[this.cursorLine]?.text ?? '';
+        const cursorCol = AnsiUtils.visibleLength(text.slice(0, this.cursorColumn));
+        if (cursorCol < this.scrollX) this.scrollX = Math.max(0, cursorCol - Math.floor(textWidth / 4));
+        if (cursorCol >= this.scrollX + textWidth) this.scrollX = cursorCol - textWidth + 1;
+    }
+
+    /** The format of each character of a line, by string index. */
+    private formatsOf(line: Line): TextFormat[] {
+        const formats: TextFormat[] = [];
+        for (const span of line.spans) {
+            for (let k = 0; k < span.text.length; k++) formats.push(span.format);
+        }
+        return formats;
+    }
+
+    private styleFor(format: TextFormat | undefined): CellStyle | undefined {
+        if (!format) return undefined;
+        const style: CellStyle = {};
+        if (format.bold) style.bold = true;
+        if (format.italic) style.italic = true;
+        if (format.underline) style.underline = true;
+        if (format.strikethrough) style.strike = true;
+        const fg = parsePaintColor(format.color);
+        const bg = parsePaintColor(format.backgroundColor);
+        if (fg !== undefined) style.fg = fg;
+        if (bg !== undefined) style.bg = bg;
+        return Object.keys(style).length ? style : undefined;
+    }
+
+    private isSelected(line: number, column: number): boolean {
+        if (!this.hasSelection()) return false;
+        const start = this.getSelectionStart();
+        const end = this.getSelectionEnd();
+        if (line < start.line || line > end.line) return false;
+        if (line === start.line && column < start.column) return false;
+        if (line === end.line && column >= end.column) return false;
+        return true;
+    }
+
     render(): string {
-        const theme = this.theme.getCurrentTheme();
-        const lines: string[] = [];
+        const { width, height } = this.size;
+        const { digits, gutter, textWidth } = this.layout();
+        const rows = this.buildRows(textWidth);
+        this.ensureCursorVisible(rows, textWidth);
+        this.lastRows = rows;
 
-        const startLine = Math.max(0, this.scrollY);
-        const endLine = Math.min(this.lines.length - 1, this.scrollY + this.size.height - 1);
+        const focused = this.state.focused;
+        const showCursor = this.config.showCursor && focused && !this.config.readOnly;
+        const unicode = this.theme.isUnicodeSupported();
+        const bar = unicode ? '│' : '|';
+        const isEmpty = this.lines.length === 1 && this.lines[0].text.length === 0;
+        const out: string[] = [];
 
-        for (let i = startLine; i <= endLine; i++) {
-            let lineText = '';
-
-            if (this.config.lineNumbers) {
-                const lineNumber = String(i + 1).padStart(3, ' ');
-                lineText += this.theme.applyColor(lineNumber + ' │ ', 'textDisabled');
+        for (let r = 0; r < height; r++) {
+            const row = rows[this.scrollY + r];
+            let prefix = '';
+            if (gutter > 0) {
+                const isCurrent = row && row.line === this.cursorLine;
+                const number = row && row.first ? String(row.line + 1).padStart(digits) : ' '.repeat(digits);
+                prefix = paint(number, isCurrent && focused ? { fg: 'textPrimary', bold: true } : { fg: 'textSecondary', dim: true }) +
+                    ' ' + paint(bar, { fg: 'border' }) + ' ';
+            }
+            if (!row) {
+                out.push(prefix);
+                continue;
             }
 
-            const line = this.lines[i];
-            if (line.text.length === 0 && i === 0 && this.config.placeholder) {
-                lineText += this.theme.applyColor(this.config.placeholder, 'muted');
+            const cells: Cell[] = [];
+            if (isEmpty && this.config.placeholder) {
+                for (const c of chars(this.config.placeholder)) cells.push({ ch: c.ch, style: { fg: 'textSecondary', dim: true, italic: true } });
+                if (showCursor) cells[0] = { ch: cells[0].ch, style: { reverse: true } };
             } else {
-                const renderedLine = this.renderLineWithSelection(line, i);
-                lineText += renderedLine;
+                cells.push(...this.rowCells(row, textWidth, showCursor));
             }
-
-            if (this.config.showCursor && i === this.cursorLine && this.state.focused) {
-                const cursorPos = this.cursorColumn - this.scrollX;
-                if (cursorPos >= 0 && cursorPos < this.size.width - (this.config.lineNumbers ? 4 : 0)) {
-                    lineText = lineText.slice(0, cursorPos + (this.config.lineNumbers ? 4 : 0)) +
-                              this.theme.applyColor('█', 'primary') +
-                              lineText.slice(cursorPos + (this.config.lineNumbers ? 4 : 0) + 1);
-                }
-            }
-
-            lines.push(lineText);
+            out.push(prefix + cellsToString(cells));
         }
 
-        while (lines.length < this.size.height) {
-            if (this.config.lineNumbers) {
-                lines.push('   │ ');
-            } else {
-                lines.push('');
-            }
-        }
-
-        return lines.join('\n');
+        this.markClean();
+        return fitFrame(out, width, height);
     }
 
-    private renderLineWithSelection(line: Line, lineIndex: number): string {
-        const theme = this.theme.getCurrentTheme();
-        let result = '';
+    /** The cells of one visual row, clipped to the text area (horizontal scroll without wrap). */
+    private rowCells(row: VisualRow, textWidth: number, showCursor: boolean): Cell[] {
+        const line = this.lines[row.line];
+        const formats = this.formatsOf(line);
+        const segment = chars(line.text.slice(row.start, row.end));
+        const cells: Cell[] = [];
+        const selectionStyle: CellStyle = { bg: 'selection', fg: 'selectionText' };
 
-        if (!this.hasSelection()) {
-            for (const span of line.spans) {
-                let text = span.text;
-                if (span.format.bold) text = this.theme.applyTypography(text, 'button');
-                if (span.format.italic) text = this.theme.applyTypography(text, 'heading');
-                if (span.format.underline) text = this.theme.applyTypography(text, 'label');
-                if (span.format.strikethrough) text = this.theme.applyTypography(text, 'error');
-                result += text;
-            }
-        } else {
-            const start = this.getSelectionStart();
-            const end = this.getSelectionEnd();
-
-            if (lineIndex < start.line || lineIndex > end.line) {
-                for (const span of line.spans) {
-                    let text = span.text;
-                    if (span.format.bold) text = this.theme.applyTypography(text, 'button');
-                    if (span.format.italic) text = this.theme.applyTypography(text, 'heading');
-                    if (span.format.underline) text = this.theme.applyTypography(text, 'label');
-                    if (span.format.strikethrough) text = this.theme.applyTypography(text, 'error');
-                    result += text;
-                }
-            } else {
-                let selStart = lineIndex === start.line ? start.column : 0;
-                let selEnd = lineIndex === end.line ? end.column : line.text.length;
-
-                let currentPos = 0;
-                for (const span of line.spans) {
-                    const spanEnd = currentPos + span.text.length;
-
-                    if (spanEnd <= selStart || currentPos >= selEnd) {
-                        let text = span.text;
-                        if (span.format.bold) text = this.theme.applyTypography(text, 'button');
-                        if (span.format.italic) text = this.theme.applyTypography(text, 'heading');
-                        if (span.format.underline) text = this.theme.applyTypography(text, 'label');
-                        if (span.format.strikethrough) text = this.theme.applyTypography(text, 'error');
-                        result += text;
-                    } else {
-                        const beforeText = span.text.substring(0, Math.max(0, selStart - currentPos));
-                        const selectedText = span.text.substring(
-                            Math.max(0, selStart - currentPos),
-                            Math.min(span.text.length, selEnd - currentPos)
-                        );
-                        const afterText = span.text.substring(Math.min(span.text.length, selEnd - currentPos));
-
-                        if (beforeText) {
-                            let text = beforeText;
-                            if (span.format.bold) text = this.theme.applyTypography(text, 'button');
-                            if (span.format.italic) text = this.theme.applyTypography(text, 'heading');
-                            if (span.format.underline) text = this.theme.applyTypography(text, 'label');
-                            if (span.format.strikethrough) text = this.theme.applyTypography(text, 'error');
-                            result += text;
-                        }
-
-                        if (selectedText) {
-                            let text = selectedText;
-                            if (span.format.bold) text = this.theme.applyTypography(text, 'button');
-                            if (span.format.italic) text = this.theme.applyTypography(text, 'heading');
-                            if (span.format.underline) text = this.theme.applyTypography(text, 'label');
-                            if (span.format.strikethrough) text = this.theme.applyTypography(text, 'error');
-                            result += this.theme.applyColor(text, 'selection');
-                        }
-
-                        if (afterText) {
-                            let text = afterText;
-                            if (span.format.bold) text = this.theme.applyTypography(text, 'button');
-                            if (span.format.italic) text = this.theme.applyTypography(text, 'heading');
-                            if (span.format.underline) text = this.theme.applyTypography(text, 'label');
-                            if (span.format.strikethrough) text = this.theme.applyTypography(text, 'error');
-                            result += text;
-                        }
-                    }
-
-                    currentPos = spanEnd;
-                }
-            }
+        for (const c of segment) {
+            const index = row.start + c.index;
+            const cursorHere = showCursor && row.line === this.cursorLine && index === this.cursorColumn;
+            if (row.skipLead && c.index === 0 && !cursorHere) continue;
+            let style = this.styleFor(formats[index]);
+            if (this.isSelected(row.line, index)) style = { ...(style ?? {}), ...selectionStyle };
+            if (showCursor && row.line === this.cursorLine && index === this.cursorColumn) style = { ...(style ?? {}), reverse: true };
+            cells.push({ ch: c.ch, style });
+            if (c.w === 2) cells.push({ ch: '' });
+        }
+        // End of line: cursor cell, or a selected cell standing for the line break
+        if (row.last) {
+            const atEnd = showCursor && row.line === this.cursorLine && this.cursorColumn === line.text.length;
+            const breakSelected = this.hasSelection() && this.isSelected(row.line, line.text.length) && row.line < this.getSelectionEnd().line;
+            if (atEnd) cells.push({ ch: ' ', style: { reverse: true } });
+            else if (breakSelected) cells.push({ ch: ' ', style: selectionStyle });
         }
 
-        return result;
+        // Horizontal scroll (only without word wrap)
+        let visible = cells;
+        if (!this.config.wordWrap) {
+            visible = cells.slice(this.scrollX, this.scrollX + textWidth);
+            // Don't show half of a wide character at the edges
+            if (visible[0]?.ch === '') visible[0] = { ch: ' ' };
+            const lastIndex = this.scrollX + textWidth - 1;
+            if (cells[lastIndex + 1]?.ch === '' && visible.length === textWidth) visible[visible.length - 1] = { ch: ' ' };
+            const more = { fg: 'textSecondary' as const, dim: true };
+            const unicode = this.theme.isUnicodeSupported();
+            if (this.scrollX > 0 && visible.length > 0 && !visible[0].style?.reverse) visible[0] = { ch: unicode ? '‹' : '<', style: more };
+            if (cells.length > this.scrollX + textWidth && visible.length === textWidth && !visible[textWidth - 1].style?.reverse) {
+                visible[textWidth - 1] = { ch: unicode ? '›' : '>', style: more };
+            }
+        }
+        return visible.filter((c) => c.ch !== '');
     }
+}
+
+interface VisualRow {
+    line: number;
+    /** String index range of the logical line shown on this row. */
+    start: number;
+    end: number;
+    /** First row of the logical line (gets the line number). */
+    first: boolean;
+    /** Last row of the logical line. */
+    last: boolean;
+    /** The row starts with the space it was wrapped at, which is not drawn. */
+    skipLead: boolean;
 }

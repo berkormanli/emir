@@ -1,11 +1,14 @@
 import { BaseComponent } from '../../base-component';
 import { InputEvent, Position, Size, Component } from '../../types';
 import { ThemeManager } from '../../theme';
+import { AnsiUtils } from '../../ansi-utils';
+import { fitFrame } from '../../render-utils';
 
 /** Position a child component; uses BaseComponent's setter (which marks it dirty) when available. */
 function setChildPosition(component: Component, position: Position): void {
     if (component instanceof BaseComponent) {
-        component.setPosition(position);
+        const p = component.getPosition();
+        if (p.x !== position.x || p.y !== position.y) component.setPosition(position);
     } else {
         component.position = position;
     }
@@ -14,23 +17,47 @@ function setChildPosition(component: Component, position: Position): void {
 /** Resize a child component; uses BaseComponent's setter (which marks it dirty) when available. */
 function setChildSize(component: Component, size: Size): void {
     if (component instanceof BaseComponent) {
-        component.setSize(size);
+        const s = component.getSize();
+        if (s.width !== size.width || s.height !== size.height) component.setSize(size);
     } else {
         component.size = size;
     }
 }
 
 export interface SplitPaneConfig {
+    /**
+     * Direction of the divider line.
+     * - `'vertical'` (default): a vertical divider, panes side by side (first pane on the left).
+     * - `'horizontal'`: a horizontal divider, panes stacked (first pane on top).
+     */
     orientation?: 'horizontal' | 'vertical';
+    /** Share of the space given to the first pane, between `minSize` and `maxSize`. */
     splitRatio?: number;
     minSize?: number;
     maxSize?: number;
     resizable?: boolean;
     collapsible?: boolean;
+    /** Draw a grip in the middle of the divider. The divider line itself is always drawn. */
     showHandles?: boolean;
     animationDuration?: number;
 }
 
+interface PaneLayout {
+    /** Cells along the split axis given to each pane, and the divider position (-1 when hidden). */
+    first: number;
+    second: number;
+    divider: number;
+}
+
+/**
+ * Two panes separated by a one-cell divider. With `orientation: 'vertical'`
+ * the panes sit side by side; with `'horizontal'` they are stacked.
+ *
+ * Keys go to the focused pane first. Keys it does not use drive the split
+ * pane: Ctrl+arrows resize (left/right for a vertical divider, up/down for a
+ * horizontal one), Ctrl+1 / Ctrl+2 collapse a pane, Ctrl+S swaps the panes.
+ * The divider can be dragged with the mouse.
+ */
 export class SplitPane extends BaseComponent {
     private firstPane: Component | null = null;
     private secondPane: Component | null = null;
@@ -61,7 +88,7 @@ export class SplitPane extends BaseComponent {
             animationDuration: config.animationDuration ?? 200
         };
         this.theme = ThemeManager.getInstance();
-        this.splitRatio = Math.max(this.config.minSize, Math.min(this.config.maxSize, this.config.splitRatio));
+        this.splitRatio = this.clampRatio(this.config.splitRatio);
     }
 
     setFirstPane(pane: Component): void {
@@ -77,7 +104,7 @@ export class SplitPane extends BaseComponent {
     }
 
     setSplitRatio(ratio: number): void {
-        this.splitRatio = Math.max(this.config.minSize, Math.min(this.config.maxSize, ratio));
+        this.splitRatio = this.clampRatio(ratio);
         this.updatePaneSizes();
         this.markDirty();
     }
@@ -112,174 +139,203 @@ export class SplitPane extends BaseComponent {
         const temp = this.firstPane;
         this.firstPane = this.secondPane;
         this.secondPane = temp;
-        this.splitRatio = 1 - this.splitRatio;
+        const collapsed = this.firstPaneCollapsed;
+        this.firstPaneCollapsed = this.secondPaneCollapsed;
+        this.secondPaneCollapsed = collapsed;
+        this.splitRatio = this.clampRatio(1 - this.splitRatio);
         this.updatePaneSizes();
         this.markDirty();
     }
 
+    setSize(size: Size): void {
+        super.setSize(size);
+        this.updatePaneSizes();
+    }
+
+    setPosition(position: Position): void {
+        super.setPosition(position);
+        this.updatePaneSizes();
+    }
+
+    private clampRatio(ratio: number): number {
+        const lo = Math.min(this.config.minSize, this.config.maxSize);
+        const hi = Math.max(this.config.minSize, this.config.maxSize);
+        return Math.max(lo, Math.min(hi, ratio));
+    }
+
+    private get isVertical(): boolean {
+        return this.config.orientation !== 'horizontal';
+    }
+
+    /** Length of the split axis: width for a vertical divider, height for a horizontal one. */
+    private get axisLength(): number {
+        return Math.max(0, this.isVertical ? this.size.width : this.size.height);
+    }
+
+    private computeLayout(): PaneLayout {
+        const total = this.axisLength;
+        const hasFirst = !!this.firstPane && !this.firstPaneCollapsed;
+        const hasSecond = !!this.secondPane && !this.secondPaneCollapsed;
+
+        if (hasFirst && !hasSecond) return { first: total, second: 0, divider: -1 };
+        if (!hasFirst && hasSecond) return { first: 0, second: total, divider: -1 };
+        if (!hasFirst && !hasSecond) {
+            // Nothing to show yet: still draw the divider where it will be.
+            if (!this.firstPane && !this.secondPane && total >= 3) {
+                const first = Math.floor((total - 1) * this.splitRatio);
+                return { first, second: total - 1 - first, divider: first };
+            }
+            return { first: total, second: 0, divider: -1 };
+        }
+
+        if (total < 3) {
+            return { first: total, second: 0, divider: -1 };
+        }
+        const available = total - 1;
+        let first = Math.round(available * this.splitRatio);
+        first = Math.max(1, Math.min(available - 1, first));
+        return { first, second: available - first, divider: first };
+    }
+
     private updatePaneSizes(): void {
-        if (!this.firstPane || !this.secondPane) return;
+        const layout = this.computeLayout();
+        const { x, y } = this.position;
+        const { width, height } = this.size;
+        const secondStart = layout.divider >= 0 ? layout.divider + 1 : layout.first;
 
-        if (this.config.orientation === 'vertical') {
-            const firstWidth = this.firstPaneCollapsed ? 0 :
-                             this.secondPaneCollapsed ? this.size.width :
-                             Math.floor(this.size.width * this.splitRatio);
-            const secondWidth = this.size.width - firstWidth;
-
-            setChildSize(this.firstPane, {
-                width: Math.max(1, firstWidth),
-                height: this.size.height
-            });
-
-            setChildSize(this.secondPane, {
-                width: Math.max(1, secondWidth),
-                height: this.size.height
-            });
-
-            setChildPosition(this.secondPane, {
-                x: this.position.x + firstWidth,
-                y: this.position.y
-            });
-        } else {
-            const firstHeight = this.firstPaneCollapsed ? 0 :
-                              this.secondPaneCollapsed ? this.size.height :
-                              Math.floor(this.size.height * this.splitRatio);
-            const secondHeight = this.size.height - firstHeight;
-
-            setChildSize(this.firstPane, {
-                width: this.size.width,
-                height: Math.max(1, firstHeight)
-            });
-
-            setChildSize(this.secondPane, {
-                width: this.size.width,
-                height: Math.max(1, secondHeight)
-            });
-
-            setChildPosition(this.secondPane, {
-                x: this.position.x,
-                y: this.position.y + firstHeight
-            });
+        if (this.firstPane) {
+            setChildPosition(this.firstPane, { x, y });
+            setChildSize(this.firstPane, this.isVertical
+                ? { width: Math.max(0, layout.first), height }
+                : { width, height: Math.max(0, layout.first) });
+        }
+        if (this.secondPane) {
+            setChildPosition(this.secondPane, this.isVertical
+                ? { x: x + secondStart, y }
+                : { x, y: y + secondStart });
+            setChildSize(this.secondPane, this.isVertical
+                ? { width: Math.max(0, layout.second), height }
+                : { width, height: Math.max(0, layout.second) });
         }
     }
 
     handleInput(input: InputEvent): boolean {
-        if (this.isResizing) {
-            return this.handleResize(input);
-        }
-
-        const firstHandled = this.firstPane?.handleInput(input) ?? false;
-        const secondHandled = this.secondPane?.handleInput(input) ?? false;
-
-        if (!firstHandled && !secondHandled) {
-            return this.handleSplitPaneInput(input);
-        }
-
-        return firstHandled || secondHandled;
-    }
-
-    private handleSplitPaneInput(input: InputEvent): boolean {
         if (input.type === 'mouse') {
             return this.handleMouseInput(input);
         }
 
-        if (input.type === 'key' && input.ctrl) {
-            switch (input.key) {
-                case '1':
-                    this.toggleFirstPane();
-                    return true;
-
-                case '2':
-                    this.toggleSecondPane();
-                    return true;
-
-                case 's':
-                    this.swapPanes();
-                    return true;
-
-                case 'left':
-                    if (this.config.orientation === 'vertical') {
-                        this.adjustSplitRatio(-0.05);
-                        return true;
-                    }
-                    break;
-
-                case 'right':
-                    if (this.config.orientation === 'vertical') {
-                        this.adjustSplitRatio(0.05);
-                        return true;
-                    }
-                    break;
-
-                case 'up':
-                    if (this.config.orientation === 'horizontal') {
-                        this.adjustSplitRatio(-0.05);
-                        return true;
-                    }
-                    break;
-
-                case 'down':
-                    if (this.config.orientation === 'horizontal') {
-                        this.adjustSplitRatio(0.05);
-                        return true;
-                    }
-                    break;
+        if (input.type === 'key') {
+            // Keys go to the focused pane first; when neither pane tracks
+            // focus, offer the key to the visible panes in order. The split
+            // pane's own shortcuts only see keys the panes did not use.
+            const panes = this.visiblePanes();
+            const focused = panes.find((p) => p.state?.focused);
+            if (focused) {
+                if (focused.handleInput(input)) return true;
+            } else {
+                for (const pane of panes) {
+                    if (pane.handleInput(input)) return true;
+                }
             }
+            return this.handleSplitPaneKey(input);
+        }
+
+        return false;
+    }
+
+    private visiblePanes(): Component[] {
+        const panes: Component[] = [];
+        if (this.firstPane && !this.firstPaneCollapsed) panes.push(this.firstPane);
+        if (this.secondPane && !this.secondPaneCollapsed) panes.push(this.secondPane);
+        return panes;
+    }
+
+    private handleSplitPaneKey(input: InputEvent): boolean {
+        if (!input.ctrl) return false;
+
+        switch (input.key) {
+            case '1':
+                if (!this.config.collapsible) return false;
+                this.toggleFirstPane();
+                return true;
+
+            case '2':
+                if (!this.config.collapsible) return false;
+                this.toggleSecondPane();
+                return true;
+
+            case 's':
+                this.swapPanes();
+                return true;
+
+            case 'left':
+            case 'right':
+                if (this.isVertical && this.config.resizable) {
+                    this.adjustSplitRatio(input.key === 'left' ? -0.05 : 0.05);
+                    return true;
+                }
+                break;
+
+            case 'up':
+            case 'down':
+                if (!this.isVertical && this.config.resizable) {
+                    this.adjustSplitRatio(input.key === 'up' ? -0.05 : 0.05);
+                    return true;
+                }
+                break;
         }
 
         return false;
     }
 
     private handleMouseInput(input: InputEvent): boolean {
-        if (!input.mouse || !this.config.resizable) return false;
+        const mouse = input.mouse;
+        if (!mouse) return false;
 
-        const x = input.mouse.x - this.position.x;
-        const y = input.mouse.y - this.position.y;
+        const x = mouse.x - this.position.x;
+        const y = mouse.y - this.position.y;
+        const along = this.isVertical ? x : y;
 
-        const isOnHandle = this.isMouseOnHandle(x, y);
-
-        if (isOnHandle) {
-            if (input.mouse.action === 'press') {
-                this.isResizing = true;
-                this.resizeStartPos = this.config.orientation === 'vertical' ? x : y;
-                this.resizeStartRatio = this.splitRatio;
+        if (this.isResizing) {
+            if (mouse.action === 'release') {
+                this.isResizing = false;
+                this.markDirty();
                 return true;
             }
-        }
-
-        if (this.isResizing && input.mouse.action === 'release') {
-            this.isResizing = false;
+            if (mouse.action === 'drag' || mouse.action === 'move') {
+                const total = Math.max(1, this.axisLength - 1);
+                this.setSplitRatio(this.resizeStartRatio + (along - this.resizeStartPos) / total);
+                return true;
+            }
             return true;
         }
 
-        return false;
-    }
-
-    private handleResize(input: InputEvent): boolean {
-        if (!input.mouse) return false;
-
-        if (input.mouse.action === 'move') {
-            const currentPos = this.config.orientation === 'vertical' ? input.mouse.x : input.mouse.y;
-            const delta = currentPos - this.resizeStartPos;
-            const totalSize = this.config.orientation === 'vertical' ? this.size.width : this.size.height;
-            const ratioDelta = delta / totalSize;
-            this.setSplitRatio(this.resizeStartRatio + ratioDelta);
+        if (this.config.resizable && mouse.action === 'press' && mouse.button === 'left' && this.isMouseOnHandle(x, y)) {
+            this.isResizing = true;
+            this.resizeStartPos = along;
+            this.resizeStartRatio = this.splitRatio;
+            this.markDirty();
             return true;
+        }
+
+        // Forward other mouse events to the pane under the pointer.
+        for (const pane of this.visiblePanes()) {
+            const p = pane.position;
+            const s = pane.size;
+            if (mouse.x >= p.x && mouse.x < p.x + s.width && mouse.y >= p.y && mouse.y < p.y + s.height) {
+                return pane.handleInput(input);
+            }
         }
 
         return false;
     }
 
     private isMouseOnHandle(x: number, y: number): boolean {
-        if (!this.config.showHandles) return false;
-
-        if (this.config.orientation === 'vertical') {
-            const handleX = Math.floor(this.size.width * this.splitRatio);
-            return x >= handleX - 1 && x <= handleX + 1;
-        } else {
-            const handleY = Math.floor(this.size.height * this.splitRatio);
-            return y >= handleY - 1 && y <= handleY + 1;
-        }
+        const { divider } = this.computeLayout();
+        if (divider < 0) return false;
+        if (x < 0 || y < 0 || x >= this.size.width || y >= this.size.height) return false;
+        const along = this.isVertical ? x : y;
+        return along === divider;
     }
 
     private adjustSplitRatio(delta: number): void {
@@ -287,97 +343,92 @@ export class SplitPane extends BaseComponent {
     }
 
     render(): string {
-        const theme = this.theme.getCurrentTheme();
-        const lines: string[] = [];
-
-        if (this.config.orientation === 'vertical') {
-            return this.renderVerticalSplit();
-        } else {
-            return this.renderHorizontalSplit();
+        const width = Math.max(0, this.size.width);
+        const height = Math.max(0, this.size.height);
+        if (width === 0 || height === 0) {
+            this.markClean();
+            return fitFrame([], width, height);
         }
+
+        this.updatePaneSizes();
+        const layout = this.computeLayout();
+        const out = this.isVertical
+            ? this.renderSideBySide(layout, width, height)
+            : this.renderStacked(layout, width, height);
+
+        this.markClean();
+        return fitFrame(out, width, height);
     }
 
-    private renderVerticalSplit(): string {
-        const theme = this.theme.getCurrentTheme();
-        const lines: string[] = [];
-
-        const firstWidth = this.firstPaneCollapsed ? 0 :
-                         this.secondPaneCollapsed ? this.size.width :
-                         Math.floor(this.size.width * this.splitRatio);
-        const handleX = firstWidth;
-
-        const firstRender = this.firstPane ? this.firstPane.render().split('\n') : [];
-        const secondRender = this.secondPane ? this.secondPane.render().split('\n') : [];
-
-        const maxLines = Math.max(
-            firstRender.length,
-            secondRender.length,
-            this.size.height
-        );
-
-        for (let y = 0; y < maxLines; y++) {
-            let line = '';
-
-            if (this.firstPane && !this.firstPaneCollapsed) {
-                const firstLine = firstRender[y] ?? '';
-                line += firstLine.padEnd(firstWidth);
-            }
-
-            if (this.config.showHandles && !this.firstPaneCollapsed && !this.secondPaneCollapsed) {
-                const handleChar = this.isResizing ? '║' : '│';
-                line += this.theme.applyColor(handleChar, 'border');
-            }
-
-            if (this.secondPane && !this.secondPaneCollapsed) {
-                const secondLine = secondRender[y] ?? '';
-                const secondStart = this.firstPaneCollapsed ? 0 : firstWidth + (this.config.showHandles ? 1 : 0);
-                const secondWidth = this.size.width - secondStart;
-
-                if (secondLine.length < secondWidth) {
-                    line += secondLine.padEnd(secondWidth);
-                } else {
-                    line += secondLine.substring(0, secondWidth);
-                }
-            }
-
-            lines.push(line);
-        }
-
-        while (lines.length < this.size.height) {
-            lines.push(''.padEnd(this.size.width));
-        }
-
-        return lines.join('\n');
+    /** Render a pane into exactly `w` x `h` cells. */
+    private renderPane(pane: Component | null, collapsed: boolean, w: number, h: number): string[] {
+        if (w <= 0 || h <= 0) return [];
+        if (!pane || collapsed) return fitFrame([], w, h).split('\n');
+        return fitFrame(pane.render().split('\n'), w, h).split('\n');
     }
 
-    private renderHorizontalSplit(): string {
-        const theme = this.theme.getCurrentTheme();
+    private dividerGlyphs(): { line: string; grip: string } {
+        const unicode = this.theme.isUnicodeSupported();
+        if (this.isVertical) {
+            if (!unicode) return { line: '|', grip: this.isResizing ? '#' : '=' };
+            return { line: this.isResizing ? '║' : '│', grip: this.isResizing ? '║' : '┃' };
+        }
+        if (!unicode) return { line: '-', grip: this.isResizing ? '#' : '=' };
+        return { line: this.isResizing ? '═' : '─', grip: this.isResizing ? '═' : '━' };
+    }
+
+    private colorDivider(text: string, isGrip: boolean): string {
+        if (this.isResizing) return this.theme.applyColor(text, 'focus');
+        if (isGrip) return this.theme.applyColor(text, this.state.focused ? 'focus' : 'textSecondary');
+        return this.theme.applyColor(text, 'border');
+    }
+
+    /** Positions along the divider that carry the grip (centered, up to 3 cells). */
+    private gripRange(length: number): [number, number] {
+        if (!this.config.showHandles || length <= 0) return [0, -1];
+        const size = this.isVertical ? Math.min(3, length) : Math.min(5, length);
+        const start = Math.floor((length - size) / 2);
+        return [start, start + size - 1];
+    }
+
+    private renderSideBySide(layout: PaneLayout, width: number, height: number): string[] {
+        const first = this.renderPane(this.firstPane, this.firstPaneCollapsed, layout.first, height);
+        const second = this.renderPane(this.secondPane, this.secondPaneCollapsed, layout.second, height);
+        const { line, grip } = this.dividerGlyphs();
+        const [g0, g1] = this.gripRange(height);
+
         const lines: string[] = [];
+        for (let y = 0; y < height; y++) {
+            let row = first[y] ?? '';
+            if (layout.divider >= 0) {
+                const isGrip = y >= g0 && y <= g1;
+                row += this.colorDivider(isGrip ? grip : line, isGrip);
+            }
+            row += second[y] ?? '';
+            lines.push(row);
+        }
+        return lines;
+    }
 
-        const firstHeight = this.firstPaneCollapsed ? 0 :
-                          this.secondPaneCollapsed ? this.size.height :
-                          Math.floor(this.size.height * this.splitRatio);
+    private renderStacked(layout: PaneLayout, width: number, height: number): string[] {
+        const lines: string[] = [];
+        lines.push(...this.renderPane(this.firstPane, this.firstPaneCollapsed, width, layout.first));
 
-        const firstRender = this.firstPane ? this.firstPane.render().split('\n') : [];
-        const secondRender = this.secondPane ? this.secondPane.render().split('\n') : [];
-
-        for (let y = 0; y < this.size.height; y++) {
-            if (y < firstHeight && this.firstPane && !this.firstPaneCollapsed) {
-                const line = firstRender[y] ?? '';
-                lines.push(line.padEnd(this.size.width));
-            } else if (y === firstHeight && this.config.showHandles && !this.firstPaneCollapsed && !this.secondPaneCollapsed) {
-                const handleChar = this.isResizing ? '═' : '─';
-                const handleLine = this.theme.applyColor(handleChar.repeat(this.size.width), 'border');
-                lines.push(handleLine);
-            } else if (y > firstHeight && this.secondPane && !this.secondPaneCollapsed) {
-                const secondY = y - firstHeight - (this.config.showHandles ? 1 : 0);
-                const line = secondRender[secondY] ?? '';
-                lines.push(line.padEnd(this.size.width));
+        if (layout.divider >= 0) {
+            const { line, grip } = this.dividerGlyphs();
+            const [g0, g1] = this.gripRange(width);
+            let row = '';
+            if (g1 >= g0) {
+                row += this.colorDivider(line.repeat(g0), false);
+                row += this.colorDivider(grip.repeat(g1 - g0 + 1), true);
+                row += this.colorDivider(line.repeat(width - g1 - 1), false);
             } else {
-                lines.push(''.padEnd(this.size.width));
+                row = this.colorDivider(line.repeat(width), false);
             }
+            lines.push(AnsiUtils.fit(row, width));
         }
 
-        return lines.join('\n');
+        lines.push(...this.renderPane(this.secondPane, this.secondPaneCollapsed, width, layout.second));
+        return lines;
     }
 }

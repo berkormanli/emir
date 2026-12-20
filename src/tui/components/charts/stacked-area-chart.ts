@@ -1,6 +1,12 @@
 import { BaseComponent } from '../../base-component';
 import { InputEvent, Position, Size } from '../../types';
-import { ThemeManager, type ColorScheme } from '../../theme';
+import { ThemeManager } from '../../theme';
+import { AnsiUtils } from '../../ansi-utils';
+import { fitFrame } from '../../render-utils';
+import {
+    compactAnsi, BrailleCanvas, SERIES_PALETTE, axisStyle, colorize, formatTick, labelStyle, niceTicks, paint, placeLabels, resolveColor,
+    type ColorSpec, type Ticks
+} from './chart-utils';
 
 export interface DataPoint {
     x: number | string;
@@ -29,15 +35,39 @@ export interface StackedAreaChartConfig {
     padding?: number;
 }
 
+interface AreaLayout {
+    top: number;
+    plotX: number;
+    plotW: number;
+    plotH: number;
+    yLabelW: number;
+    yTicks: Ticks;
+    showXAxis: boolean;
+    showYAxis: boolean;
+}
+
+const EIGHTHS_LOWER = [' ', '▁', '▂', '▃', '▄', '▅', '▆', '▇', '█'];
+
+/**
+ * Areas of one or more series over a shared x axis. With `stacked` (the
+ * default) each series sits on top of the previous ones; otherwise the areas
+ * overlap, smaller values in front. `area: false` draws lines instead.
+ *
+ * x values can be numbers or category strings (kept in first-seen order).
+ * Series colors come from `series.color` (theme key, ANSI name, hex or
+ * 'rgb(...)') or a default palette.
+ */
 export class StackedAreaChart extends BaseComponent {
     private series: Series[] = [];
     private config: Required<StackedAreaChartConfig>;
     private theme: ThemeManager;
     private minX = 0;
-    private maxX = 100;
+    private maxX = 1;
     private minY = 0;
-    private maxY = 100;
+    private maxY = 1;
+    private categories: string[] = [];
     private hoveredPoint: { series: string; point: DataPoint } | null = null;
+    private hoveredColumn: number | null = null;
 
     constructor(
         id: string,
@@ -64,7 +94,7 @@ export class StackedAreaChart extends BaseComponent {
     }
 
     addSeries(series: Series): void {
-        this.series.push(series);
+        this.series.push({ ...series, data: series.data.slice(-this.config.maxDataPoints) });
         this.updateBounds();
         this.markDirty();
     }
@@ -100,29 +130,47 @@ export class StackedAreaChart extends BaseComponent {
         for (const series of this.series) {
             series.data = [];
         }
+        this.hoveredPoint = null;
+        this.hoveredColumn = null;
+        this.updateBounds();
         this.markDirty();
     }
 
+    // ---- data ----------------------------------------------------------
+
+    /** Position of a point on the x axis: its number, or its category index. */
+    private xPos(x: number | string): number {
+        return typeof x === 'number' ? x : this.categories.indexOf(x);
+    }
+
+    private isCategorical(): boolean {
+        return this.categories.length > 0;
+    }
+
     private updateBounds(): void {
-        if (this.series.length === 0) return;
-
-        let minX = Infinity;
-        let maxX = -Infinity;
-        let minY = 0;
-        let maxY = -Infinity;
-
+        const categories: string[] = [];
         for (const series of this.series) {
             for (const point of series.data) {
-                const xValue = typeof point.x === 'number' ? point.x : 0;
-                minX = Math.min(minX, xValue);
-                maxX = Math.max(maxX, xValue);
+                if (typeof point.x === 'string' && !categories.includes(point.x)) categories.push(point.x);
+            }
+        }
+        this.categories = categories;
+
+        let minX = Infinity, maxX = -Infinity, maxY = 0;
+        for (const series of this.series) {
+            for (const point of series.data) {
+                if (!Number.isFinite(point.y)) continue;
+                const x = this.xPos(point.x);
+                if (!Number.isFinite(x)) continue;
+                minX = Math.min(minX, x);
+                maxX = Math.max(maxX, x);
                 maxY = Math.max(maxY, point.y);
             }
         }
-
+        if (!Number.isFinite(minX)) { minX = 0; maxX = 1; }
         this.minX = minX;
         this.maxX = maxX;
-        this.minY = minY;
+        this.minY = 0;
         this.maxY = maxY;
 
         if (this.config.stacked) {
@@ -131,31 +179,53 @@ export class StackedAreaChart extends BaseComponent {
     }
 
     private calculateStackedBounds(): void {
-        if (this.series.length === 0) return;
-
-        const xValues = new Set<number>();
+        const xs = new Set<number>();
         for (const series of this.series) {
-            for (const point of series.data) {
-                if (typeof point.x === 'number') {
-                    xValues.add(point.x);
-                }
-            }
+            for (const point of series.data) xs.add(this.xPos(point.x));
         }
-
         let maxY = 0;
-        for (const x of xValues) {
-            let stackedY = 0;
-            for (const series of this.series) {
-                const point = series.data.find(p => typeof p.x === 'number' && p.x === x);
-                if (point) {
-                    stackedY += point.y;
-                }
-            }
-            maxY = Math.max(maxY, stackedY);
+        for (const x of xs) {
+            let total = 0;
+            for (const series of this.series) total += Math.max(0, this.valueAt(series, x));
+            maxY = Math.max(maxY, total);
         }
-
         this.maxY = maxY;
     }
+
+    /** A series' value at x, linearly interpolated; 0 outside its data. */
+    private valueAt(series: Series, x: number): number {
+        const points = series.data
+            .map((p) => ({ x: this.xPos(p.x), y: p.y }))
+            .filter((p) => Number.isFinite(p.x) && Number.isFinite(p.y))
+            .sort((a, b) => a.x - b.x);
+        if (points.length === 0) return 0;
+        if (points.length === 1) return Math.abs(points[0].x - x) < 1e-9 ? points[0].y : 0;
+        if (x < points[0].x - 1e-9 || x > points[points.length - 1].x + 1e-9) return 0;
+        for (let i = 0; i < points.length - 1; i++) {
+            const a = points[i], b = points[i + 1];
+            if (x >= a.x - 1e-9 && x <= b.x + 1e-9) {
+                const span = b.x - a.x;
+                return span === 0 ? b.y : a.y + (b.y - a.y) * ((x - a.x) / span);
+            }
+        }
+        return points[points.length - 1].y;
+    }
+
+    /** Layers at x, bottom to top: each covers values up to `top`, drawn in series `index`'s color. */
+    private layersAt(x: number): { top: number; index: number }[] {
+        if (this.config.stacked) {
+            let total = 0;
+            return this.series.map((series, index) => {
+                total += Math.max(0, this.valueAt(series, x));
+                return { top: total, index };
+            });
+        }
+        return this.series
+            .map((series, index) => ({ top: Math.max(0, this.valueAt(series, x)), index }))
+            .sort((a, b) => a.top - b.top);
+    }
+
+    // ---- input ---------------------------------------------------------
 
     handleInput(input: InputEvent): boolean {
         if (input.type === 'mouse') {
@@ -166,243 +236,241 @@ export class StackedAreaChart extends BaseComponent {
 
     private handleMouseInput(input: InputEvent): boolean {
         if (!input.mouse) return false;
+        const L = this.computeLayout();
+        const col = input.mouse.x - this.position.x - L.plotX;
+        const row = input.mouse.y - this.position.y - L.top;
+        const previous = this.hoveredColumn;
 
-        const x = input.mouse.x - this.position.x;
-        const y = input.mouse.y - this.position.y;
-
-        const chartArea = {
-            x: this.config.padding,
-            y: this.config.padding,
-            width: this.size.width - this.config.padding * 2,
-            height: this.size.height - this.config.padding * 2
-        };
-
-        if (x < chartArea.x || x > chartArea.x + chartArea.width ||
-            y < chartArea.y || y > chartArea.y + chartArea.height) {
+        if (col < 0 || col >= L.plotW || row < 0 || row >= L.plotH || this.series.length === 0) {
             this.hoveredPoint = null;
+            this.hoveredColumn = null;
+            if (previous !== null) this.markDirty();
             return false;
         }
 
-        const relativeX = (x - chartArea.x) / chartArea.width;
-        const dataX = this.minX + relativeX * (this.maxX - this.minX);
-
-        this.hoveredPoint = this.findNearestPoint(dataX);
-        this.markDirty();
-
+        this.hoveredColumn = col;
+        const x = this.xAtColumn(col, L);
+        this.hoveredPoint = this.findNearestPoint(x);
+        if (previous !== col) this.markDirty();
         return true;
     }
 
     private findNearestPoint(x: number): { series: string; point: DataPoint } | null {
         let nearest: { series: string; point: DataPoint; distance: number } | null = null;
-
         for (const series of this.series) {
             for (const point of series.data) {
-                if (typeof point.x === 'number') {
-                    const distance = Math.abs(point.x - x);
-                    if (!nearest || distance < nearest.distance) {
-                        nearest = { series: series.name, point, distance };
-                    }
+                const distance = Math.abs(this.xPos(point.x) - x);
+                if (!nearest || distance < nearest.distance) {
+                    nearest = { series: series.name, point, distance };
                 }
             }
         }
-
-        return nearest && nearest.distance < (this.maxX - this.minX) * 0.05 ? nearest : null;
+        return nearest ? { series: nearest.series, point: nearest.point } : null;
     }
+
+    // ---- layout --------------------------------------------------------
+
+    private computeLayout(): AreaLayout {
+        const width = this.size.width;
+        const height = this.size.height;
+        const hasTop = (this.config.showLegend && this.series.length > 0) || !!this.config.yLabel || this.hoveredColumn !== null;
+        const top = hasTop && height >= 6 ? 1 : 0;
+        const showXAxis = this.config.showXAxis && height - top >= 5;
+        const showYAxis = this.config.showYAxis && width >= 16;
+        const plotH = Math.max(1, height - top - (showXAxis ? 2 : 0));
+        // Axis to just above the highest stack (no rounding up to a whole tick: that wastes rows)
+        const yTop = this.maxY > 0 ? this.maxY * 1.05 : 1;
+        const yTicks = niceTicks(0, yTop, Math.max(2, Math.floor((plotH - 1) / 3) + 1), false);
+        const yLabelW = showYAxis ? yTicks.values.reduce((m, v) => Math.max(m, formatTick(v, yTicks.step).length), 1) : 0;
+        const plotX = showYAxis ? yLabelW + 2 : 0;
+        // Leave room on the right so the last x label can center on its column
+        const plotW = Math.max(1, width - plotX - (showYAxis ? 1 : 0));
+        return { top, plotX, plotW, plotH, yLabelW, yTicks, showXAxis, showYAxis };
+    }
+
+    private xAtColumn(col: number, L: AreaLayout): number {
+        return L.plotW > 1 ? this.minX + (col / (L.plotW - 1)) * (this.maxX - this.minX) : this.minX;
+    }
+
+    private columnOf(x: number, L: AreaLayout): number {
+        const span = this.maxX - this.minX;
+        return span > 0 ? Math.round(((x - this.minX) / span) * (L.plotW - 1)) : 0;
+    }
+
+    // ---- rendering -----------------------------------------------------
 
     render(): string {
-        const theme = this.theme.getCurrentTheme();
+        const width = Math.max(0, this.size.width);
+        const height = Math.max(0, this.size.height);
+        if (width === 0 || height === 0) {
+            this.markClean();
+            return fitFrame([], width, height);
+        }
+        const L = this.computeLayout();
+        const yMax = L.yTicks.max;
         const lines: string[] = [];
+        if (L.top) lines.push(this.renderTopRow(width, L));
 
-        const chartHeight = this.size.height - this.config.padding * 2;
-        const chartWidth = this.size.width - this.config.padding * 2;
+        const hasData = this.series.some((s) => s.data.length > 0);
+        const cells: string[][] = Array.from({ length: L.plotH }, () => new Array(L.plotW).fill(' '));
+        const gridRows = new Set<number>();
+        if (this.config.showGrid) {
+            for (const v of L.yTicks.values) {
+                if (v <= 0) continue;
+                gridRows.add(Math.round((1 - v / yMax) * L.plotH));
+            }
+        }
 
-        for (let y = 0; y < this.size.height; y++) {
-            let line = '';
-
-            for (let x = 0; x < this.size.width; x++) {
-                if (y < this.config.padding || y >= this.size.height - this.config.padding ||
-                    x < this.config.padding || x >= this.size.width - this.config.padding) {
-                    if (this.config.showGrid && this.shouldDrawGridLine(x, y)) {
-                        line += this.colorize('·', 'muted');
-                    } else if (this.shouldDrawAxis(x, y)) {
-                        line += this.colorize('│', 'border');
-                    } else {
-                        line += ' ';
-                    }
-                } else {
-                    const char = this.getChartCharacter(x - this.config.padding, y - this.config.padding, chartWidth, chartHeight);
-                    line += char;
+        if (!hasData) {
+            const msg = 'No data';
+            const row = Math.floor((L.plotH - 1) / 2);
+            const start = Math.max(0, Math.floor((L.plotW - msg.length) / 2));
+            if (msg.length <= L.plotW) cells[row].splice(start, msg.length, colorize(msg, 'muted'), ...new Array(msg.length - 1).fill(''));
+        } else if (this.config.area) {
+            for (let c = 0; c < L.plotW; c++) {
+                const layers = this.layersAt(this.xAtColumn(c, L));
+                for (let r = 0; r < L.plotH; r++) {
+                    const lo = (yMax * (L.plotH - 1 - r)) / L.plotH;
+                    const hi = (yMax * (L.plotH - r)) / L.plotH;
+                    cells[r][c] = this.areaCell(layers, lo, hi);
                 }
             }
-
-            lines.push(line);
-        }
-
-        if (this.config.showLegend && this.series.length > 0) {
-            lines.push('');
-            const legendLine = this.renderLegend();
-            lines.push(legendLine);
-        }
-
-        if (this.hoveredPoint) {
-            lines.push('');
-            const tooltip = this.renderTooltip();
-            lines.push(tooltip);
-        }
-
-        return lines.join('\n');
-    }
-
-    private shouldDrawGridLine(x: number, y: number): boolean {
-        if (!this.config.showGrid) return false;
-
-        const gridInterval = 5;
-        return (x % gridInterval === 0 && y >= this.config.padding && y < this.size.height - this.config.padding) ||
-               (y % gridInterval === 0 && x >= this.config.padding && x < this.size.width - this.config.padding);
-    }
-
-    private shouldDrawAxis(x: number, y: number): boolean {
-        return (x === this.config.padding && y >= this.config.padding && y < this.size.height - this.config.padding) ||
-               (y === this.size.height - this.config.padding && x >= this.config.padding && x < this.size.width - this.config.padding);
-    }
-
-    private getChartCharacter(x: number, y: number, width: number, height: number): string {
-        const relativeX = x / width;
-        const relativeY = 1 - (y / height);
-
-        const dataX = this.minX + relativeX * (this.maxX - this.minX);
-        const dataY = this.minY + relativeY * (this.maxY - this.minY);
-
-        if (this.config.stacked) {
-            return this.getStackedChar(dataX, dataY, relativeX, relativeY);
         } else {
-            return this.getSeriesChar(dataX, dataY);
-        }
-    }
-
-    private getStackedChar(x: number, y: number, relativeX: number, relativeY: number): string {
-        const theme = this.theme.getCurrentTheme();
-
-        for (let i = this.series.length - 1; i >= 0; i--) {
-            const series = this.series[i];
-            const color = series.color ?? this.getSeriesColor(i);
-
-            let stackedY = 0;
-            const xValues = new Set<number>();
-            for (const s of this.series) {
-                for (const point of s.data) {
-                    if (typeof point.x === 'number') xValues.add(point.x);
+            const canvas = new BrailleCanvas(L.plotW, L.plotH);
+            const dotsW = L.plotW * 2;
+            const dotY = (v: number) => (1 - v / yMax) * (L.plotH * 4 - 1);
+            this.series.forEach((_, index) => {
+                let prev: { x: number; y: number } | null = null;
+                for (let dx = 0; dx < dotsW; dx++) {
+                    const x = dotsW > 1 ? this.minX + (dx / (dotsW - 1)) * (this.maxX - this.minX) : this.minX;
+                    const layer = this.layersAt(x).find((l) => l.index === index)!;
+                    const y = dotY(layer.top);
+                    if (prev) canvas.line(prev.x, prev.y, dx, y, String(index));
+                    else canvas.set(dx, y, String(index));
+                    prev = { x: dx, y };
                 }
-            }
-
-            const sortedX = Array.from(xValues).sort((a, b) => a - b);
-            for (let j = 0; j < sortedX.length - 1; j++) {
-                const x1 = sortedX[j];
-                const x2 = sortedX[j + 1];
-
-                if (x >= x1 && x <= x2) {
-                    const progress = (x - x1) / (x2 - x1);
-                    let y1 = 0;
-                    let y2 = 0;
-
-                    for (let k = 0; k <= i; k++) {
-                        const s = this.series[k];
-                        const p1 = s.data.find(p => typeof p.x === 'number' && p.x === x1);
-                        const p2 = s.data.find(p => typeof p.x === 'number' && p.x === x2);
-                        y1 += p1 ? p1.y : 0;
-                        y2 += p2 ? p2.y : 0;
-                    }
-
-                    const seriesY = y1 + (y2 - y1) * progress;
-                    const normalizedY = seriesY / this.maxY;
-
-                    if (Math.abs(relativeY - (1 - normalizedY)) < 0.02) {
-                        return this.colorize('●', color);
-                    } else if (relativeY > (1 - normalizedY) && i === this.series.length - 1) {
-                        return this.colorize('█', color);
-                    }
+            });
+            for (let r = 0; r < L.plotH; r++) {
+                for (let c = 0; c < L.plotW; c++) {
+                    const cell = canvas.cell(c, r);
+                    if (cell) cells[r][c] = paint(cell.char, { fg: this.seriesColor(Number(cell.color)) });
                 }
             }
         }
 
-        return ' ';
-    }
-
-    private getSeriesChar(x: number, y: number): string {
-        const theme = this.theme.getCurrentTheme();
-
-        for (let i = this.series.length - 1; i >= 0; i--) {
-            const series = this.series[i];
-            const color = series.color ?? this.getSeriesColor(i);
-
-            for (let j = 0; j < series.data.length - 1; j++) {
-                const p1 = series.data[j];
-                const p2 = series.data[j + 1];
-
-                if (typeof p1.x === 'number' && typeof p2.x === 'number') {
-                    if (x >= p1.x && x <= p2.x) {
-                        const progress = (x - p1.x) / (p2.x - p1.x);
-                        const seriesY = p1.y + (p2.y - p1.y) * progress;
-                        const normalizedY = seriesY / this.maxY;
-
-                        if (Math.abs(y / this.maxY - normalizedY) < 0.02) {
-                            return this.colorize('●', color);
-                        } else if (this.config.area && y / this.maxY <= normalizedY) {
-                            const intensity = Math.floor((1 - y / this.maxY) * 4);
-                            const chars = [' ', '░', '▒', '▓', '█'];
-                            return this.colorize(chars[intensity], color);
-                        }
-                    }
-                }
+        // Faint grid lines where nothing is drawn
+        for (const r of gridRows) {
+            if (r < 0 || r >= L.plotH) continue;
+            for (let c = 1; c < L.plotW; c += 2) {
+                if (cells[r][c] === ' ') cells[r][c] = axisStyle('·');
+            }
+        }
+        if (this.hoveredColumn !== null && this.hoveredColumn < L.plotW) {
+            for (let r = 0; r < L.plotH; r++) {
+                if (cells[r][this.hoveredColumn] === ' ') cells[r][this.hoveredColumn] = axisStyle('│');
             }
         }
 
-        return ' ';
-    }
-
-    private getSeriesColor(index: number): string {
-        const colors = ['primary', 'secondary', 'success', 'warning', 'error', 'info'];
-        return colors[index % colors.length];
-    }
-
-    private renderLegend(): string {
-        const theme = this.theme.getCurrentTheme();
-        let legend = '';
-
-        for (let i = 0; i < this.series.length; i++) {
-            const series = this.series[i];
-            const color = series.color ?? this.getSeriesColor(i);
-
-            if (i > 0) legend += '  ';
-            legend += this.colorize('●', color) + ' ' + series.name;
+        // Y axis
+        const tickRows = new Map<number, string>();
+        for (const v of L.yTicks.values) {
+            const row = Math.min(L.plotH - 1, Math.round((1 - v / yMax) * L.plotH));
+            if (!tickRows.has(row)) tickRows.set(row, formatTick(v, L.yTicks.step));
+        }
+        for (let r = 0; r < L.plotH; r++) {
+            let prefix = '';
+            if (L.showYAxis) {
+                const tick = tickRows.get(r);
+                prefix = labelStyle(AnsiUtils.padStart(tick ?? '', L.yLabelW)) + ' ' + axisStyle(tick !== undefined ? '┤' : '│');
+            }
+            lines.push(prefix + cells[r].join(''));
         }
 
-        return legend;
-    }
+        // X axis
+        if (L.showXAxis) {
+            const labels = this.xLabels(L);
+            const tickCols = new Set(labels.map((l) => l.col));
+            let axis = '';
+            for (let c = 0; c < L.plotW; c++) axis += tickCols.has(c) ? '┬' : '─';
+            const corner = L.showYAxis ? ' '.repeat(L.yLabelW + 1) + axisStyle('└') : '';
+            lines.push(corner + axisStyle(axis));
 
-    private renderTooltip(): string {
-        const theme = this.theme.getCurrentTheme();
-        if (!this.hoveredPoint) return '';
+            const tickLine = placeLabels(L.plotW, labels).replace(/\s+$/, '');
+            const caption = this.config.xLabel;
+            let styled = labelStyle(tickLine);
+            if (caption && AnsiUtils.visibleLength(tickLine) + 2 + caption.length <= L.plotW) {
+                styled = labelStyle(AnsiUtils.padEnd(tickLine, L.plotW - caption.length)) +
+                    colorize(caption, 'textSecondary', { bold: true });
+            }
+            lines.push(' '.repeat(L.plotX) + styled);
+        }
 
-        const series = this.series.find(s => s.name === this.hoveredPoint!.series);
-        const color = series?.color ?? this.getSeriesColor(this.series.findIndex(s => s.name === this.hoveredPoint!.series));
-
-        let tooltip = this.colorize('▲', color) + ' ';
-        tooltip += this.hoveredPoint.series;
-        tooltip += ': (' + this.hoveredPoint.point.x + ', ' + this.hoveredPoint.point.y + ')';
-
-        return tooltip;
+        this.markClean();
+        return fitFrame(lines.map(compactAnsi), width, height);
     }
 
     /**
-     * Color text with a theme color given by name (e.g. 'primary', 'error').
-     * Names that are not keys of the theme's color scheme leave the text uncolored.
+     * One plot cell covering values lo..hi: the layer at its bottom fills it
+     * up to the layer's top (in eighths), with the next layer above as the
+     * background, so stacked boundaries are smooth.
      */
-    private colorize(text: string, color: string): string {
-        const colors = this.theme.getCurrentTheme().colors;
-        if (Object.prototype.hasOwnProperty.call(colors, color)) {
-            return this.theme.applyColor(text, color as keyof ColorScheme);
+    private areaCell(layers: { top: number; index: number }[], lo: number, hi: number): string {
+        const epsilon = (hi - lo) * 1e-6;
+        const j = layers.findIndex((l) => l.top > lo + epsilon);
+        if (j < 0) return ' ';
+        const lower = layers[j];
+        if (lower.top >= hi - epsilon) return paint('█', { fg: this.seriesColor(lower.index) });
+        const eighths = Math.round(((lower.top - lo) / (hi - lo)) * 8);
+        const upper = layers.slice(j + 1).find((l) => l.top > lower.top + epsilon);
+        const upperColor = upper ? this.seriesColor(upper.index) : null;
+        if (eighths <= 0) return upper ? paint('█', { fg: upperColor }) : ' ';
+        return paint(EIGHTHS_LOWER[Math.min(8, eighths)], { fg: this.seriesColor(lower.index), bg: upperColor });
+    }
+
+    private xLabels(L: AreaLayout): { col: number; text: string }[] {
+        if (this.isCategorical()) {
+            return this.categories.map((name, i) => ({ col: this.columnOf(i, L), text: name }));
         }
-        return text;
+        const sample = Math.max(formatTick(this.minX).length, formatTick(this.maxX).length, 2);
+        const ticks = niceTicks(this.minX, this.maxX, Math.max(2, Math.floor(L.plotW / (sample + 4)) + 1), false);
+        return ticks.values.map((v) => ({ col: this.columnOf(v, L), text: formatTick(v, ticks.step) }))
+            .filter((l) => l.col >= 0 && l.col < L.plotW);
+    }
+
+    private seriesColor(index: number): ColorSpec | null {
+        const series = this.series[index];
+        return resolveColor(series?.color, this.theme) ?? resolveColor(SERIES_PALETTE[Math.max(0, index) % SERIES_PALETTE.length]);
+    }
+
+    /** First row: y-axis caption on the left and legend on the right; values under the mouse while hovering. */
+    private renderTopRow(width: number, L: AreaLayout): string {
+        if (this.hoveredColumn !== null) {
+            return AnsiUtils.truncate(this.renderTooltip(L), width, '…');
+        }
+        const caption = this.config.yLabel ? colorize(this.config.yLabel, 'textSecondary', { bold: true }) : '';
+        const legend = this.config.showLegend ? this.renderLegend() : '';
+        const captionW = AnsiUtils.visibleLength(caption);
+        const legendW = AnsiUtils.visibleLength(legend);
+        if (!legend) return caption;
+        if (captionW + 2 + legendW <= width) return caption + ' '.repeat(width - captionW - legendW) + legend;
+        return AnsiUtils.truncate(legend, width, '…');
+    }
+
+    private renderLegend(): string {
+        return this.series
+            .map((series, i) => paint('█', { fg: this.seriesColor(i) }) + ' ' + series.name)
+            .join('  ');
+    }
+
+    private renderTooltip(L: AreaLayout): string {
+        if (this.hoveredColumn === null) return '';
+        const x = this.xAtColumn(this.hoveredColumn, L);
+        const xText = this.isCategorical()
+            ? this.categories[Math.max(0, Math.min(this.categories.length - 1, Math.round(x)))] ?? ''
+            : formatTick(Math.round(x * 100) / 100);
+        const parts = this.series.map((series, i) =>
+            paint('█', { fg: this.seriesColor(i) }) + ' ' + series.name + ' ' +
+            formatTick(Math.round(this.valueAt(series, this.isCategorical() ? Math.round(x) : x) * 100) / 100));
+        return colorize(xText, 'textPrimary', { bold: true }) + '  ' + parts.join('  ');
     }
 }

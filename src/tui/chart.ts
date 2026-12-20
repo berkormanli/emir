@@ -235,22 +235,101 @@ export abstract class Chart extends BaseComponent {
 
     /**
      * Y axis ticks, bottom to top. `offset` counts rows up from the bottom
-     * row of the plotting area.
+     * row of the plotting area. Ticks sit on whole rows, evenly spaced, each
+     * labelled with the exact value of its row.
      */
     protected getYTicks(): { value: number; offset: number }[] {
-        const ticks = this.options.yAxis.ticks || 5;
-        const range = this.scale.maxY - this.scale.minY;
         const rows = this.getPlotHeight() - 1;
-        const result: { value: number; offset: number }[] = [];
+        const { minY, maxY } = this.scale;
+        if (rows < 1) return [{ value: minY, offset: 0 }];
 
-        for (let i = 0; i <= ticks; i++) {
-            result.push({
-                value: this.scale.minY + (range * i / ticks),
-                offset: Math.round((i / ticks) * rows)
-            });
+        const rowStep = this.getYTickRowStep();
+        const ticks: { value: number; offset: number }[] = [];
+        for (let offset = 0; offset <= rows; offset += rowStep) {
+            ticks.push({ value: Chart.roundValue(minY + (offset / rows) * (maxY - minY)), offset });
+        }
+        return ticks;
+    }
+
+    /**
+     * Rows between Y ticks. Chooses the spacing whose tick count is closest
+     * to `yAxis.ticks`, preferring spacings that put a tick on the top row.
+     */
+    protected getYTickRowStep(): number {
+        const rows = this.getPlotHeight() - 1;
+        if (rows < 1) return 1;
+        const wanted = Math.max(1, this.options.yAxis.ticks || 5);
+
+        let best = 1;
+        let bestScore = Infinity;
+        for (let step = 1; step <= rows; step++) {
+            const score = Math.abs(Math.floor(rows / step) - wanted) + (rows % step === 0 ? 0 : 1.5);
+            if (score < bestScore) {
+                best = step;
+                bestScore = score;
+            }
+        }
+        return best;
+    }
+
+    /**
+     * A Y range with "nice" tick values (steps of 1, 1.5, 2, 2.5, 3, 4, 5, 6
+     * or 8 times a power of ten) that covers `dataMin`..`dataMax`, so every
+     * tick lands exactly on a row and every row stands for an exact value.
+     * Respects `yAxis.min` / `yAxis.max`. Returns null when the plot has no
+     * rows or both bounds are fixed.
+     */
+    protected niceYScale(dataMin: number, dataMax: number): { minY: number; maxY: number } | null {
+        const rows = this.getPlotHeight() - 1;
+        if (rows < 1 || !Number.isFinite(dataMin) || !Number.isFinite(dataMax)) return null;
+
+        const userMin = this.options.yAxis.min;
+        const userMax = this.options.yAxis.max;
+        if (userMin !== undefined && userMax !== undefined) return null;
+
+        const rowStep = this.getYTickRowStep();
+        if (userMax !== undefined) {
+            // Only the top is fixed: keep it and the default bottom.
+            return { minY: dataMin, maxY: userMax > dataMin ? userMax : dataMin + 1 };
         }
 
-        return result;
+        const low = userMin ?? dataMin;
+        const range = Math.max(dataMax - low, 0) || Math.abs(low) || 1;
+        let step = Chart.niceStep(range * rowStep / rows);
+
+        for (let attempt = 0; attempt < 20; attempt++) {
+            const minY = userMin ?? Math.floor(low / step) * step;
+            const maxY = minY + (step / rowStep) * rows;
+            if (maxY >= dataMax) {
+                return { minY, maxY };
+            }
+            step = Chart.niceStep(step * 1.0001);
+        }
+        return null;
+    }
+
+    /**
+     * Smallest "nice" number (1, 1.5, 2, 2.5, 3, 4, 5, 6, 8 times a power of
+     * ten) that is at least `value`.
+     */
+    protected static niceStep(value: number): number {
+        if (!(value > 0) || !Number.isFinite(value)) return 1;
+        const exponent = Math.floor(Math.log10(value));
+        const magnitude = Math.pow(10, exponent);
+        const fraction = value / magnitude;
+        for (const nice of [1, 1.5, 2, 2.5, 3, 4, 5, 6, 8, 10]) {
+            if (fraction <= nice + 1e-9) {
+                return Chart.roundValue(nice * magnitude);
+            }
+        }
+        return 10 * magnitude;
+    }
+
+    /**
+     * Strip floating point noise (0.30000000000000004 -> 0.3).
+     */
+    protected static roundValue(value: number): number {
+        return Number.parseFloat(value.toPrecision(12));
     }
 
     /**
@@ -339,7 +418,8 @@ export abstract class Chart extends BaseComponent {
         } else if (value % 1 === 0) {
             return value.toString();
         } else {
-            return value.toFixed(1);
+            // Up to two decimals, so ticks from steps such as 0.25 stay exact
+            return String(Number(value.toFixed(2)));
         }
     }
 

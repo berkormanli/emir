@@ -1,6 +1,8 @@
 import { BaseComponent } from '../../base-component';
 import { InputEvent, Position, Size } from '../../types';
-import { ThemeManager, type ColorScheme } from '../../theme';
+import { ThemeManager, BORDER_CHARS, type ColorScheme } from '../../theme';
+import { AnsiUtils } from '../../ansi-utils';
+import { fitFrame, wrapText } from '../../render-utils';
 
 export enum ToastType {
     SUCCESS = 'success',
@@ -193,11 +195,26 @@ export class ToastManager {
     }
 }
 
+/** One laid-out toast: where it starts in the frame and the rows it draws. */
+interface ToastBox {
+    toast: ToastMessage;
+    top: number;
+    lines: string[];
+    /** Row (relative to `top`) holding the action button, or -1. */
+    actionRow: number;
+    /** Whether the × dismiss button is drawn at column `width - 3` of row 1. */
+    dismissible: boolean;
+}
+
+const SPINNER_FRAMES = ['⠋', '⠙', '⠹', '⠸', '⠼', '⠴', '⠦', '⠧', '⠇', '⠏'];
+const MAX_MESSAGE_LINES = 3;
+/** Narrower than this, toasts are drawn as single lines without a box. */
+const MIN_BOX_WIDTH = 12;
+
 export class Toast extends BaseComponent {
     private manager: ToastManager;
     private currentToasts: readonly ToastMessage[] = [];
     private theme: ThemeManager;
-    private animationFrame: number | null = null;
 
     constructor(
         id: string,
@@ -233,141 +250,162 @@ export class Toast extends BaseComponent {
         return false;
     }
 
+    /**
+     * The toast drawn at (x, y), in coordinates relative to this component.
+     * Uses the same layout as `render()`.
+     */
     private getToastAtPosition(x: number, y: number): ToastMessage | null {
-        const config = this.manager.getConfig();
-        let currentY = 0;
-
-        for (const toast of this.currentToasts) {
-            const toastHeight = this.calculateToastHeight(toast);
-            if (y >= currentY && y < currentY + toastHeight) {
-                return toast;
-            }
-            currentY += toastHeight + 1;
-        }
-
-        return null;
+        if (x < 0 || x >= this.size.width) return null;
+        const box = this.layout().find(b => y >= b.top && y < b.top + b.lines.length);
+        return box ? box.toast : null;
     }
 
     private handleToastClick(toast: ToastMessage, x: number, y: number): void {
-        const config = this.manager.getConfig();
-        const theme = ThemeManager.getInstance();
+        const box = this.layout().find(b => b.toast.id === toast.id);
+        if (!box) return;
+        const row = y - box.top;
 
-        if (config.allowDismiss) {
-            const toastHeight = this.calculateToastHeight(toast);
-            const dismissX = this.size.width - 3;
-
-            if (x >= dismissX && x < dismissX + 2) {
-                this.manager.removeToast(toast.id);
-                return;
-            }
+        // The × sits on the first content row, two cells in from the right edge
+        const dismissX = this.size.width - 3;
+        if (box.dismissible && row >= 0 && row <= 1 && x >= dismissX && x < dismissX + 2) {
+            this.manager.removeToast(toast.id);
+            return;
         }
 
-        if (toast.action) {
-            const actionY = this.calculateToastHeight(toast) - 2;
-            if (y >= actionY) {
-                toast.action.handler();
-                this.manager.removeToast(toast.id);
-            }
+        if (toast.action && row === box.actionRow) {
+            toast.action.handler();
+            this.manager.removeToast(toast.id);
         }
-    }
-
-    private calculateToastHeight(toast: ToastMessage): number {
-        let height = 2;
-        if (toast.title) height += 1;
-        if (toast.action) height += 1;
-        return height;
     }
 
     render(): string {
-        const theme = this.theme.getCurrentTheme();
-        const config = this.manager.getConfig();
-        const lines: string[] = [];
+        const { width, height } = this.size;
+        const lines: string[] = Array.from({ length: Math.max(0, height) }, () => '');
 
-        for (let i = 0; i < this.currentToasts.length; i++) {
-            const toast = this.currentToasts[i];
-            const toastLines = this.renderToast(toast, i === this.currentToasts.length - 1);
-            lines.push(...toastLines);
-
-            if (i < this.currentToasts.length - 1) {
-                lines.push('');
-            }
+        for (const box of this.layout()) {
+            box.lines.forEach((line, i) => {
+                const row = box.top + i;
+                if (row >= 0 && row < lines.length) lines[row] = line;
+            });
         }
 
-        while (lines.length < this.size.height) {
-            lines.push('');
-        }
-
-        return lines.join('\n');
+        this.markClean();
+        return fitFrame(lines, width, height);
     }
 
-    private renderToast(toast: ToastMessage, isLast: boolean): string[] {
-        const theme = this.theme.getCurrentTheme();
+    /**
+     * Lay the toasts out in the frame. Toasts stack in the order they were
+     * shown, one blank row apart; when they don't all fit, the oldest are
+     * left out. `bottom-*` positions anchor the stack to the bottom edge.
+     */
+    private layout(): ToastBox[] {
+        const { width, height } = this.size;
+        if (width <= 0 || height <= 0) return [];
+
         const config = this.manager.getConfig();
-        const lines: string[] = [];
+        const boxes = this.currentToasts.map(toast => this.renderToast(toast, width));
+        const gap = width >= MIN_BOX_WIDTH ? 1 : 0;
+        const total = () => boxes.reduce((sum, b) => sum + b.lines.length, 0) + gap * Math.max(0, boxes.length - 1);
 
-        const bgColor = this.getToastColor(toast.type);
-        const fgColor = this.getToastForegroundColor(toast.type);
-
-        let borderChar = '─';
-        let cornerChar = '┌┐└┘';
-        const border = this.theme.applyBorderColor(borderChar);
-
-        const topBorder = border[0] + border.repeat(this.size.width - 2) + border[1];
-        lines.push(topBorder);
-
-        let contentLine = border[3] + ' ';
-
-        if (config.showIcons || toast.icon) {
-            const icon = toast.icon || this.getDefaultIcon(toast.type);
-            contentLine += icon + ' ';
+        while (boxes.length > 1 && total() > height) {
+            boxes.shift();
+        }
+        // A single toast taller than the frame keeps its bottom border
+        const only = boxes[0];
+        if (boxes.length === 1 && only.lines.length > height && height >= 2) {
+            only.lines = [...only.lines.slice(0, height - 1), only.lines[only.lines.length - 1]];
+            if (only.actionRow >= height - 1) only.actionRow = -1;
         }
 
+        let top = config.position.startsWith('bottom') ? Math.max(0, height - total()) : 0;
+        for (const box of boxes) {
+            box.top = top;
+            top += box.lines.length + gap;
+        }
+        return boxes;
+    }
+
+    private renderToast(toast: ToastMessage, width: number): ToastBox {
+        const config = this.manager.getConfig();
+        const accent = this.getToastColor(toast.type);
+        const icon = this.getIcon(toast);
+        const styledIcon = icon ? this.theme.applyColor(icon, accent) : '';
+
+        if (width < MIN_BOX_WIDTH) {
+            const text = toast.title ? `${toast.title}: ${toast.message}` : toast.message;
+            const line = (styledIcon ? styledIcon + ' ' : '') +
+                this.theme.applyColor(AnsiUtils.truncate(text, Math.max(0, width - (icon ? AnsiUtils.visibleLength(icon) + 1 : 0)), '…'), 'textPrimary');
+            return { toast, top: 0, lines: [line], actionRow: -1, dismissible: false };
+        }
+
+        const chars = this.theme.isUnicodeSupported() ? BORDER_CHARS.rounded : this.theme.getBorderChars();
+        const border = (text: string) => this.theme.applyColor(text, accent);
+        const inner = width - 4;                                  // between "│ " and " │"
+        const iconCell = icon ? AnsiUtils.visibleLength(icon) + 1 : 0;
+        const textWidth = Math.max(1, inner - iconCell);
+        const dismissible = config.allowDismiss;
+        const dismissCell = dismissible ? 2 : 0;
+        const row = (content: string) => border(chars.vertical) + ' ' + AnsiUtils.fit(content, inner) + ' ' + border(chars.vertical);
+
+        // Text rows: the title (bold) then the message, or the message alone
+        const text: string[] = [];
         if (toast.title) {
-            const title = this.theme.applyTypography(toast.title, 'heading');
-            contentLine += title;
-            if (toast.message) {
-                contentLine += ': ';
-            }
+            text.push(AnsiUtils.bold() + this.theme.applyColor(
+                AnsiUtils.truncate(toast.title, Math.max(1, textWidth - dismissCell), '…'), 'textPrimary'));
         }
-
         if (toast.message) {
-            const remainingWidth = this.size.width - contentLine.length - 3;
-            const message = this.truncateText(toast.message, remainingWidth);
-            contentLine += message;
+            const wrapWidth = Math.max(1, textWidth - (toast.title ? 0 : dismissCell));
+            let wrapped = wrapText(toast.message, wrapWidth);
+            if (wrapped.length > MAX_MESSAGE_LINES) {
+                wrapped = wrapped.slice(0, MAX_MESSAGE_LINES);
+                const last = wrapped[MAX_MESSAGE_LINES - 1];
+                wrapped[MAX_MESSAGE_LINES - 1] = AnsiUtils.truncate(last + ' …', wrapWidth, '…');
+            }
+            const color: keyof ColorScheme = toast.title ? 'textSecondary' : 'textPrimary';
+            text.push(...wrapped.map(line => this.theme.applyColor(line, color)));
         }
+        if (text.length === 0) text.push('');
 
-        contentLine += ' ' + border[3];
-        lines.push(contentLine);
+        const lines: string[] = [];
+        lines.push(border(chars.topLeft + chars.horizontal.repeat(width - 2) + chars.topRight));
+
+        text.forEach((line, i) => {
+            const lead = i === 0 ? (styledIcon ? styledIcon + ' ' : '') : ' '.repeat(iconCell);
+            if (i === 0 && dismissible) {
+                const body = AnsiUtils.fit(line, textWidth - dismissCell);
+                lines.push(row(lead + body + ' ' + this.theme.applyColor('×', 'textSecondary')));
+            } else {
+                lines.push(row(lead + line));
+            }
+        });
 
         if (config.showProgress && toast.progress !== undefined) {
-            const progressWidth = this.size.width - 4;
-            const filled = Math.round((toast.progress / 100) * progressWidth);
-            const empty = progressWidth - filled;
-
-            let progressLine = border[3] + ' ';
-            progressLine += this.theme.applyColor('█'.repeat(filled), bgColor);
-            progressLine += this.theme.applyColor('░'.repeat(empty), 'muted');
-            progressLine += ' ' + border[3];
-
-            lines.push(progressLine);
+            const progress = Math.max(0, Math.min(100, toast.progress));
+            const label = `${Math.round(progress)}%`.padStart(4);
+            const barWidth = Math.max(1, textWidth - label.length - 1);
+            const filled = Math.round((progress / 100) * barWidth);
+            lines.push(row(' '.repeat(iconCell) +
+                this.theme.applyColor('█'.repeat(filled), accent) +
+                this.theme.applyColor('░'.repeat(barWidth - filled), 'muted') + ' ' +
+                this.theme.applyColor(label, 'textSecondary')));
         }
 
+        let actionRow = -1;
         if (toast.action) {
-            const actionText = `[${toast.action.label}]`;
-            const actionLine = border[3] + ' '.repeat(this.size.width - actionText.length - 3) +
-                            this.theme.applyColor(actionText, 'primary') + ' ' + border[3];
-            lines.push(actionLine);
+            const label = AnsiUtils.truncate(`[ ${toast.action.label} ]`, inner, '…');
+            actionRow = lines.length;
+            lines.push(row(' '.repeat(Math.max(0, inner - AnsiUtils.visibleLength(label))) +
+                AnsiUtils.bold() + this.theme.applyColor(label, 'primary')));
         }
 
-        let bottomBorder = border[2] + border.repeat(this.size.width - 2);
-        if (config.allowDismiss) {
-            bottomBorder += this.theme.applyColor('×', 'textSecondary') + border[3];
-        } else {
-            bottomBorder += border[2];
-        }
-        lines.push(bottomBorder);
+        lines.push(border(chars.bottomLeft + chars.horizontal.repeat(width - 2) + chars.bottomRight));
+        return { toast, top: 0, lines, actionRow, dismissible };
+    }
 
-        return lines;
+    private getIcon(toast: ToastMessage): string {
+        if (toast.icon) return toast.icon;
+        if (!this.manager.getConfig().showIcons) return '';
+        return this.getDefaultIcon(toast.type);
     }
 
     private getToastColor(type: ToastType): keyof ColorScheme {
@@ -381,31 +419,17 @@ export class Toast extends BaseComponent {
         }
     }
 
-    private getToastForegroundColor(type: ToastType): keyof ColorScheme {
-        switch (type) {
-            case ToastType.ERROR:
-            case ToastType.SUCCESS:
-            case ToastType.WARNING:
-                return 'background';
-            default:
-                return 'textPrimary';
-        }
-    }
-
     private getDefaultIcon(type: ToastType): string {
         switch (type) {
             case ToastType.SUCCESS: return '✓';
             case ToastType.ERROR: return '✗';
             case ToastType.WARNING: return '⚠';
             case ToastType.INFO: return 'ℹ';
-            case ToastType.LOADING: return '⏳';
+            // Braille spinner, one cell wide everywhere; the frame follows the clock,
+            // so it animates when the TUI re-renders (e.g. with `refreshInterval`)
+            case ToastType.LOADING: return SPINNER_FRAMES[Math.floor(Date.now() / 80) % SPINNER_FRAMES.length];
             default: return '•';
         }
-    }
-
-    private truncateText(text: string, maxLength: number): string {
-        if (text.length <= maxLength) return text;
-        return text.substring(0, maxLength - 3) + '...';
     }
 
     destroy(): void {

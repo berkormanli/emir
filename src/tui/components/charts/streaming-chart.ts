@@ -1,6 +1,11 @@
 import { BaseComponent } from '../../base-component';
 import { InputEvent, Position, Size } from '../../types';
-import { ThemeManager, type ColorScheme } from '../../theme';
+import { ThemeManager } from '../../theme';
+import { AnsiUtils } from '../../ansi-utils';
+import { fitFrame } from '../../render-utils';
+import {
+    compactAnsi, BrailleCanvas, SERIES_PALETTE, axisStyle, colorize, formatTick, labelStyle, niceTicks, paint, resolveColor
+} from './chart-utils';
 
 export interface StreamDataPoint {
     timestamp: number;
@@ -32,9 +37,14 @@ export interface StreamStats {
     count: number;
 }
 
+/**
+ * A live line chart of the most recent values. New values enter on the right.
+ * Keys: Ctrl+F fill area, Ctrl+P smoothing, Ctrl+S pause/resume scrolling
+ * (paused shows the whole buffer), Ctrl+C clear.
+ */
 export class StreamingChart extends BaseComponent {
     private buffer: StreamDataPoint[] = [];
-    private config: Required<StreamConfig>;
+    private config: Required<Omit<StreamConfig, 'minValue' | 'maxValue'>> & { minValue?: number; maxValue?: number };
     private theme: ThemeManager;
     private lastUpdate = 0;
     private updateTimer: ReturnType<typeof setInterval> | null = null;
@@ -70,6 +80,7 @@ export class StreamingChart extends BaseComponent {
     }
 
     addDataPoint(value: number, label?: string): void {
+        if (!Number.isFinite(value)) return;
         const point: StreamDataPoint = {
             timestamp: Date.now(),
             value,
@@ -77,14 +88,7 @@ export class StreamingChart extends BaseComponent {
         };
 
         this.buffer.push(point);
-
-        if (this.config.timeWindow) {
-            const cutoff = Date.now() - this.config.timeWindow;
-            this.buffer = this.buffer.filter(p => p.timestamp > cutoff);
-        } else if (this.buffer.length > this.config.bufferSize) {
-            this.buffer = this.buffer.slice(-this.config.bufferSize);
-        }
-
+        this.trimBuffer();
         this.updateStats();
         this.markDirty();
 
@@ -93,8 +97,25 @@ export class StreamingChart extends BaseComponent {
         }
     }
 
+    /** Drop points older than `timeWindow` and keep at most `bufferSize` points. */
+    private trimBuffer(): void {
+        if (this.config.timeWindow > 0) {
+            const cutoff = Date.now() - this.config.timeWindow;
+            if (this.buffer.length && this.buffer[0].timestamp <= cutoff) {
+                this.buffer = this.buffer.filter(p => p.timestamp > cutoff);
+            }
+        }
+        if (this.config.bufferSize > 0 && this.buffer.length > this.config.bufferSize) {
+            this.buffer = this.buffer.slice(-this.config.bufferSize);
+        }
+    }
+
     setConfig(updates: Partial<StreamConfig>): void {
+        const intervalChanged = updates.updateInterval !== undefined && updates.updateInterval !== this.config.updateInterval;
         Object.assign(this.config, updates);
+        this.trimBuffer();
+        this.updateStats();
+        if (intervalChanged) this.startStreaming();
         this.markDirty();
     }
 
@@ -113,251 +134,259 @@ export class StreamingChart extends BaseComponent {
     }
 
     private updateStats(): void {
-        if (this.buffer.length === 0) return;
-
-        this.stats.current = this.buffer[this.buffer.length - 1].value;
-        this.stats.count = this.buffer.length;
+        if (this.buffer.length === 0) {
+            this.stats = { current: 0, average: 0, min: 0, max: 0, count: 0 };
+            return;
+        }
 
         let sum = 0;
         let min = Infinity;
         let max = -Infinity;
-
         for (const point of this.buffer) {
             sum += point.value;
             min = Math.min(min, point.value);
             max = Math.max(max, point.value);
         }
-
-        this.stats.average = sum / this.buffer.length;
-        this.stats.min = min;
-        this.stats.max = max;
+        this.stats = {
+            current: this.buffer[this.buffer.length - 1].value,
+            average: sum / this.buffer.length,
+            min,
+            max,
+            count: this.buffer.length
+        };
     }
 
     private startStreaming(): void {
         if (this.updateTimer) {
             clearInterval(this.updateTimer);
         }
-
         this.updateTimer = setInterval(() => {
             this.lastUpdate = Date.now();
+            // Points age out of the time window even when no new data arrives
+            const before = this.buffer.length;
+            this.trimBuffer();
+            if (this.buffer.length !== before) this.updateStats();
             this.markDirty();
-        }, this.config.updateInterval);
+        }, Math.min(2_147_483_647, Math.max(16, this.config.updateInterval)));
+        // A redraw tick must not keep the process alive on its own
+        (this.updateTimer as { unref?: () => void }).unref?.();
     }
 
     handleInput(input: InputEvent): boolean {
-        if (input.type === 'key') {
-            switch (input.key) {
-                case 'c':
-                case 'C':
-                    if (input.ctrl) {
-                        this.clearBuffer();
-                        return true;
-                    }
-                    break;
-
-                case 's':
-                case 'S':
-                    if (input.ctrl) {
-                        this.config.autoScroll = !this.config.autoScroll;
-                        this.markDirty();
-                        return true;
-                    }
-                    break;
-
-                case 'f':
-                case 'F':
-                    if (input.ctrl) {
-                        this.config.fillArea = !this.config.fillArea;
-                        this.markDirty();
-                        return true;
-                    }
-                    break;
-
-                case 'p':
-                case 'P':
-                    if (input.ctrl) {
-                        this.config.smooth = !this.config.smooth;
-                        this.markDirty();
-                        return true;
-                    }
-                    break;
-            }
+        if (input.type !== 'key' || !input.ctrl) return false;
+        switch (input.key) {
+            case 'c':
+            case 'C':
+                this.clearBuffer();
+                return true;
+            case 's':
+            case 'S':
+                this.config.autoScroll = !this.config.autoScroll;
+                this.markDirty();
+                return true;
+            case 'f':
+            case 'F':
+                this.config.fillArea = !this.config.fillArea;
+                this.markDirty();
+                return true;
+            case 'p':
+            case 'P':
+                this.config.smooth = !this.config.smooth;
+                this.markDirty();
+                return true;
         }
-
         return false;
     }
 
+    // ---- rendering -----------------------------------------------------
+
     render(): string {
-        const theme = this.theme.getCurrentTheme();
-        const lines: string[] = [];
+        const width = Math.max(0, this.size.width);
+        const height = Math.max(0, this.size.height);
+        this.markClean();
+        if (width === 0 || height === 0) return fitFrame([], width, height);
 
         if (this.buffer.length === 0) {
-            lines.push(this.colorize('No data available', 'muted'));
-            return lines.join('\n');
+            const msg = 'No data available';
+            const lines = new Array(height).fill('');
+            const text = AnsiUtils.truncate(msg, width, '…');
+            lines[Math.floor((height - 1) / 2)] = ' '.repeat(Math.max(0, Math.floor((width - text.length) / 2))) + colorize(text, 'muted');
+            return fitFrame(lines.map(compactAnsi), width, height);
         }
 
-        const chartHeight = this.size.height - (this.config.showStats ? 3 : 0) - 2;
-        const chartWidth = this.size.width - (this.config.showYAxis ? 4 : 0) - 1;
+        const showStats = this.config.showStats && height >= 4;
+        const showTime = this.config.showTimeAxis && height - (showStats ? 1 : 0) >= 5;
+        const plotH = Math.max(1, height - (showStats ? 1 : 0) - (showTime ? 2 : 0));
 
-        const minValue = this.config.minValue ?? this.stats.min;
-        const maxValue = this.config.maxValue ?? this.stats.max;
-        const valueRange = maxValue - minValue || 1;
+        // Value range
+        const lo = this.config.minValue ?? this.stats.min;
+        const hi = this.config.maxValue ?? this.stats.max;
+        // Fit the axis to the data (plus a little headroom) so the line uses the full height
+        const fixed = this.config.minValue !== undefined && this.config.maxValue !== undefined;
+        const pad = fixed ? 0 : (hi - lo || Math.abs(hi) || 1) * 0.05;
+        const yTicks = niceTicks(lo - (this.config.minValue === undefined ? pad : 0),
+            hi + (this.config.maxValue === undefined ? pad : 0), Math.max(2, Math.floor((plotH - 1) / 3) + 1), false);
+        const showYAxis = this.config.showYAxis && width >= 14;
+        const yLabelW = showYAxis ? yTicks.values.reduce((m, v) => Math.max(m, formatTick(v, yTicks.step).length), 1) : 0;
+        const plotX = showYAxis ? yLabelW + 2 : 0;
+        const plotW = Math.max(1, width - plotX);
 
-        for (let y = 0; y < chartHeight; y++) {
-            let line = '';
+        const lines: string[] = [];
+        if (showStats) lines.push(this.renderStats(width));
 
-            if (this.config.showYAxis) {
-                const value = maxValue - (y / chartHeight) * valueRange;
-                const tickLabel = value.toFixed(0).padStart(4);
-                line += this.colorize(tickLabel, 'textSecondary') + ' ';
+        const { values, span } = this.visibleValues(plotW * 2);
+        const cells = this.plotCells(values, plotW, plotH, yTicks.min, yTicks.max);
+
+        const rowOf = (v: number) => Math.round(((yTicks.max - v) / (yTicks.max - yTicks.min || 1)) * (plotH - 1));
+        const tickRows = new Map<number, string>();
+        for (const v of yTicks.values) {
+            const row = rowOf(v);
+            if (row >= 0 && row < plotH && !tickRows.has(row)) tickRows.set(row, formatTick(v, yTicks.step));
+        }
+        if (this.config.showGrid) {
+            for (const row of tickRows.keys()) {
+                for (let c = 1; c < plotW; c += 2) if (cells[row][c] === ' ') cells[row][c] = axisStyle('·');
             }
+        }
 
-            for (let x = 0; x < chartWidth; x++) {
-                const char = this.getChartCharacter(x, y, chartWidth, chartHeight, minValue, valueRange);
-                line += char;
+        for (let r = 0; r < plotH; r++) {
+            let prefix = '';
+            if (showYAxis) {
+                const tick = tickRows.get(r);
+                prefix = labelStyle(AnsiUtils.padStart(tick ?? '', yLabelW)) + ' ' + axisStyle(tick !== undefined ? '┤' : '│');
             }
-
-            if (this.config.showGrid && y % Math.floor(chartHeight / 5) === 0) {
-                line = this.colorize(line, 'muted');
-            }
-
-            lines.push(line);
+            lines.push(prefix + cells[r].join(''));
         }
 
-        if (this.config.showTimeAxis) {
-            const axisLine = this.colorize('─'.repeat(this.size.width - (this.config.showYAxis ? 5 : 0)), 'border');
-            lines.push((this.config.showYAxis ? '     ' : '') + axisLine);
+        if (showTime) {
+            const corner = showYAxis ? ' '.repeat(yLabelW + 1) + axisStyle('└') : '';
+            lines.push(corner + axisStyle('─'.repeat(plotW)));
+            const left = span >= 1000 ? '-' + this.formatDuration(span) : values.length > 1 ? `${values.length} pts` : '';
+            const right = 'now';
+            const room = plotW - left.length - right.length;
+            lines.push(' '.repeat(plotX) + labelStyle(room >= 1 ? left + ' '.repeat(room) + right : right.padStart(plotW)));
         }
 
-        if (this.config.showStats) {
-            lines.push('');
-            const statsLine = `Current: ${this.stats.current.toFixed(2)} | ` +
-                             `Avg: ${this.stats.average.toFixed(2)} | ` +
-                             `Min: ${this.stats.min.toFixed(2)} | ` +
-                             `Max: ${this.stats.max.toFixed(2)} | ` +
-                             `Points: ${this.stats.count}`;
-            lines.push(this.colorize(statsLine, 'textSecondary'));
-
-            const statusLine = `Auto-scroll: ${this.config.autoScroll ? 'ON' : 'OFF'} | ` +
-                              `Fill: ${this.config.fillArea ? 'ON' : 'OFF'} | ` +
-                              `Smooth: ${this.config.smooth ? 'ON' : 'OFF'} | ` +
-                              `Buffer: ${this.buffer.length}/${this.config.bufferSize}`;
-            lines.push(this.colorize(statusLine, 'muted'));
-        }
-
-        return lines.join('\n');
+        return fitFrame(lines.map(compactAnsi), width, height);
     }
 
-    private getChartCharacter(x: number, y: number, width: number, height: number,
-                             minValue: number, valueRange: number): string {
-        const theme = this.theme.getCurrentTheme();
-
-        if (this.buffer.length < 2) {
-            return ' ';
-        }
-
-        const oldestTimestamp = this.buffer[0].timestamp;
-        const newestTimestamp = this.buffer[this.buffer.length - 1].timestamp;
-        const timestampRange = newestTimestamp - oldestTimestamp || 1;
-
-        const targetTimestamp = oldestTimestamp + (x / width) * timestampRange;
-        const targetValue = minValue + (1 - y / height) * valueRange;
-
-        let interpolatedValue: number;
-
-        if (this.config.smooth) {
-            interpolatedValue = this.interpolateValue(targetTimestamp);
+    /** Values to draw (at most `maxCount`) and the time they span. */
+    private visibleValues(maxCount: number): { values: number[]; span: number } {
+        let points = this.buffer;
+        let values: number[];
+        if (points.length > maxCount && this.config.autoScroll) {
+            points = points.slice(-maxCount);
+            values = points.map((p) => p.value);
+        } else if (points.length > maxCount) {
+            // Paused: compress the whole buffer into the width (bucket averages)
+            values = [];
+            for (let i = 0; i < maxCount; i++) {
+                const from = Math.floor((i * points.length) / maxCount);
+                const to = Math.max(from + 1, Math.floor(((i + 1) * points.length) / maxCount));
+                let sum = 0;
+                for (let k = from; k < to; k++) sum += points[k].value;
+                values.push(sum / (to - from));
+            }
         } else {
-            interpolatedValue = this.getNearestValue(targetTimestamp);
+            values = points.map((p) => p.value);
         }
-
-        if (interpolatedValue === null) {
-            return ' ';
+        if (this.config.smooth && values.length > 2) {
+            values = values.map((v, i) => {
+                const a = values[Math.max(0, i - 1)], b = values[Math.min(values.length - 1, i + 1)];
+                return (a + 2 * v + b) / 4;
+            });
         }
-
-        const isInValueRange = Math.abs(interpolatedValue - targetValue) < valueRange * 0.02;
-
-        if (isInValueRange) {
-            const percentThroughBuffer = (targetTimestamp - oldestTimestamp) / timestampRange;
-            const color = this.getValueColor(percentThroughBuffer);
-
-            if (this.config.lineStyle === 'dashed' && Math.floor(x) % 4 < 2) {
-                return ' ';
-            } else if (this.config.lineStyle === 'dotted' && Math.floor(x) % 2 === 0) {
-                return ' ';
-            }
-
-            const char = this.config.fillArea && y > height - 2 ? '█' : '●';
-            return this.colorize(char, color);
-        }
-
-        if (this.config.fillArea && interpolatedValue > targetValue) {
-            const percentThroughBuffer = (targetTimestamp - oldestTimestamp) / timestampRange;
-            const color = this.getValueColor(percentThroughBuffer);
-            const intensity = Math.floor((interpolatedValue - targetValue) / valueRange * 3);
-            const chars = [' ', '░', '▒', '▓'];
-            return this.colorize(chars[Math.min(intensity, 3)], color);
-        }
-
-        return ' ';
+        const span = points.length > 1 ? points[points.length - 1].timestamp - points[0].timestamp : 0;
+        return { values, span };
     }
 
-    private getNearestValue(timestamp: number): number | null {
-        let nearest: StreamDataPoint | null = null;
-        let minDistance = Infinity;
+    private plotCells(values: number[], plotW: number, plotH: number, yMin: number, yMax: number): string[][] {
+        const cells: string[][] = Array.from({ length: plotH }, () => new Array(plotW).fill(' '));
+        const canvas = new BrailleCanvas(plotW, plotH);
+        const dotsW = plotW * 2;
+        const dotsH = plotH * 4;
+        const range = yMax - yMin || 1;
+        const dotY = (v: number) => Math.max(0, Math.min(dotsH - 1, ((yMax - v) / range) * (dotsH - 1)));
+        // Newest value at the right edge; with fewer values than dots, spread them over the width
+        const n = values.length;
+        const dotX = (i: number) => (n <= 1 ? dotsW - 1 : (i / (n - 1)) * (dotsW - 1));
 
-        for (const point of this.buffer) {
-            const distance = Math.abs(point.timestamp - timestamp);
-            if (distance < minDistance) {
-                minDistance = distance;
-                nearest = point;
+        const skip = this.config.lineStyle === 'dashed'
+            ? (x: number) => Math.floor(x / 3) % 2 === 1
+            : this.config.lineStyle === 'dotted'
+                ? (x: number) => x % 2 === 1
+                : undefined;
+
+        if (this.config.fillArea && n > 1) {
+            for (let x = 0; x < dotsW; x++) {
+                const t = (x / (dotsW - 1)) * (n - 1);
+                const i = Math.min(n - 2, Math.floor(t));
+                const v = values[i] + (values[i + 1] - values[i]) * (t - i);
+                for (let y = Math.ceil(dotY(v)) + 1; y < dotsH; y += 1) {
+                    if ((x + y) % 2 === 0) canvas.set(x, y, 'fill');
+                }
             }
         }
-
-        const maxDistance = (this.buffer[this.buffer.length - 1].timestamp - this.buffer[0].timestamp) / this.size.width;
-        return minDistance <= maxDistance ? nearest?.value ?? null : null;
-    }
-
-    private interpolateValue(timestamp: number): number | null {
-        if (this.buffer.length < 2) return null;
-
-        for (let i = 0; i < this.buffer.length - 1; i++) {
-            const p1 = this.buffer[i];
-            const p2 = this.buffer[i + 1];
-
-            if (timestamp >= p1.timestamp && timestamp <= p2.timestamp) {
-                const progress = (timestamp - p1.timestamp) / (p2.timestamp - p1.timestamp);
-                return p1.value + (p2.value - p1.value) * progress;
-            }
+        for (let i = 0; i < n; i++) {
+            const x = dotX(i), y = dotY(values[i]);
+            if (i === 0) canvas.set(x, y, 'line');
+            else canvas.line(dotX(i - 1), dotY(values[i - 1]), x, y, 'line', skip);
         }
 
-        return null;
+        const lineColor = resolveColor(SERIES_PALETTE[0]);
+        for (let r = 0; r < plotH; r++) {
+            for (let c = 0; c < plotW; c++) {
+                const cell = canvas.cell(c, r);
+                if (!cell) continue;
+                cells[r][c] = paint(cell.char, { fg: lineColor, dim: cell.color === 'fill' });
+            }
+        }
+        return cells;
     }
 
-    private getValueColor(progress: number): string {
-        if (progress < 0.25) return 'info';
-        if (progress < 0.5) return 'success';
-        if (progress < 0.75) return 'warning';
-        return 'error';
+    /** One line of stats; lower-priority items are dropped when they don't fit. */
+    private renderStats(width: number): string {
+        const fmt = (v: number) => formatTick(Math.round(v * 100) / 100, 0.01);
+        const items: { text: string; styled: string }[] = [
+            { text: `now ${fmt(this.stats.current)}`, styled: labelStyle('now ') + paint(fmt(this.stats.current), { fg: resolveColor(SERIES_PALETTE[0]), bold: true }) },
+            { text: `avg ${fmt(this.stats.average)}`, styled: labelStyle('avg ') + fmt(this.stats.average) },
+            { text: `min ${fmt(this.stats.min)}`, styled: labelStyle('min ') + fmt(this.stats.min) },
+            { text: `max ${fmt(this.stats.max)}`, styled: labelStyle('max ') + fmt(this.stats.max) }
+        ];
+        const right: { text: string; styled: string }[] = [];
+        if (!this.config.autoScroll) right.push({ text: 'paused', styled: colorize('paused', 'warning') });
+        right.push({ text: `${this.buffer.length}/${this.config.bufferSize}`, styled: labelStyle(`${this.buffer.length}/${this.config.bufferSize}`) });
+
+        let left = '';
+        let leftW = 0;
+        for (const item of items) {
+            const add = (leftW ? 2 : 0) + item.text.length;
+            if (leftW + add > width) break;
+            left += (leftW ? '  ' : '') + item.styled;
+            leftW += add;
+        }
+        let rightStyled = '';
+        let rightW = 0;
+        for (const item of right) {
+            const add = (rightW ? 2 : 0) + item.text.length;
+            if (leftW + 2 + rightW + add > width) break;
+            rightStyled += (rightW ? '  ' : '') + item.styled;
+            rightW += add;
+        }
+        return rightW ? left + ' '.repeat(width - leftW - rightW) + rightStyled : left;
     }
 
-    destroy(): void {
+    private formatDuration(ms: number): string {
+        const s = Math.round(ms / 1000);
+        if (s < 60) return `${s}s`;
+        const m = Math.floor(s / 60);
+        return s % 60 ? `${m}m${s % 60}s` : `${m}m`;
+    }
+
+    protected onDestroy(): void {
         if (this.updateTimer) {
             clearInterval(this.updateTimer);
             this.updateTimer = null;
         }
-        super.destroy();
-    }
-
-    /**
-     * Color text with a theme color given by name (e.g. 'primary', 'error').
-     * Names that are not keys of the theme's color scheme leave the text uncolored.
-     */
-    private colorize(text: string, color: string): string {
-        const colors = this.theme.getCurrentTheme().colors;
-        if (Object.prototype.hasOwnProperty.call(colors, color)) {
-            return this.theme.applyColor(text, color as keyof ColorScheme);
-        }
-        return text;
     }
 }

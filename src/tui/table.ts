@@ -274,6 +274,22 @@ export class Table extends BaseComponent {
                     Math.min(baseWidth, maxWidth + this.options.padding * 2, this.options.maxColumnWidth)
                 );
             });
+
+            // Give the width that is left to the auto-sized columns, so the
+            // table spans its full width
+            let spare = availableWidth - this.columnWidths.reduce((sum, w) => sum + w, 0);
+            for (let pass = 0; spare > 0 && pass < availableWidth; pass++) {
+                let grew = false;
+                for (const index of flexColumns) {
+                    if (spare <= 0) break;
+                    if (this.columnWidths[index] < this.options.maxColumnWidth) {
+                        this.columnWidths[index]++;
+                        spare--;
+                        grew = true;
+                    }
+                }
+                if (!grew) break;
+            }
         }
         
         this.totalWidth = this.columnWidths.reduce((sum, w) => sum + w, 0);
@@ -415,7 +431,7 @@ export class Table extends BaseComponent {
         // Row number header
         if (this.options.showRowNumbers) {
             const width = String(this.processedData.length).length + 2;
-            headerCells.push(this.alignText('#', width, 'center'));
+            headerCells.push(this.padCell('#', width, 'right'));
             if (this.options.borderStyle !== 'none') {
                 headerCells.push(chars.vertical);
             }
@@ -430,10 +446,10 @@ export class Table extends BaseComponent {
                 header += this.sortDirection === 'asc' ? ' ▲' : ' ▼';
             }
             
-            const aligned = this.alignText(header, this.columnWidths[index], column.align || 'left');
+            const aligned = this.padCell(header, this.columnWidths[index], column.align || 'left');
             
             if (this.options.highlightHeader) {
-                headerCells.push(AnsiUtils.setForegroundColor(this.options.headerColor) + aligned + AnsiUtils.reset());
+                headerCells.push(AnsiUtils.bold() + AnsiUtils.setForegroundColor(this.options.headerColor) + aligned + AnsiUtils.reset());
             } else {
                 headerCells.push(aligned);
             }
@@ -496,17 +512,33 @@ export class Table extends BaseComponent {
             // Row number
             if (this.options.showRowNumbers) {
                 const width = String(this.processedData.length).length + 2;
-                cells.push(this.alignText(String(rowIndex + 1), width, 'right'));
+                cells.push(AnsiUtils.colorText(this.padCell(String(rowIndex + 1), width, 'right'), 8));
                 if (this.options.borderStyle !== 'none') {
                     cells.push(chars.vertical);
                 }
             }
             
+            // Row background: the cursor row is shown inverted and selected
+            // rows get a background, across the whole row (separators too)
+            const isCursor = this.options.selectable && this.state.focused && rowIndex === this.focusedRow;
+            let rowStyle = '';
+            if (isCursor) {
+                rowStyle = AnsiUtils.reverse();
+            } else if (this.selectedRows.has(rowIndex) && this.options.selectable) {
+                rowStyle = AnsiUtils.setBackgroundColor(this.options.selectedRowColor);
+            } else if (this.options.alternateRowColor) {
+                const bg = rowIndex % 2 === 0 ? this.options.evenRowColor : this.options.oddRowColor;
+                if (bg > 0) rowStyle = AnsiUtils.setBackgroundColor(bg);
+            }
+            const styled = (text: string, fg?: number) => {
+                if (!rowStyle && fg === undefined) return text;
+                return (fg !== undefined ? AnsiUtils.setForegroundColor(fg) : '') + rowStyle + text + AnsiUtils.reset();
+            };
+
             // Data cells
             this.columns.forEach((column, colIndex) => {
                 const value = this.formatCellValue(row[column.key], row, column);
-                const truncated = this.truncateText(value, this.columnWidths[colIndex]);
-                const aligned = this.alignText(truncated, this.columnWidths[colIndex], column.align || 'left');
+                const aligned = this.padCell(value, this.columnWidths[colIndex], column.align || 'left');
                 
                 // Apply cell color
                 let cellColor: number | undefined;
@@ -516,30 +548,10 @@ export class Table extends BaseComponent {
                     cellColor = column.color;
                 }
                 
-                // Apply row highlighting
-                let cellContent = aligned;
-                if (this.options.selectable && this.state.focused && rowIndex === this.focusedRow) {
-                    cellContent = AnsiUtils.reverse() + cellContent + AnsiUtils.reset();
-                } else if (this.selectedRows.has(rowIndex) && this.options.selectable) {
-                    cellContent = AnsiUtils.setBackgroundColor(this.options.selectedRowColor) + cellContent + AnsiUtils.reset();
-                } else if (this.options.alternateRowColor && rowIndex % 2 === 0) {
-                    if (this.options.evenRowColor > 0) {
-                        cellContent = AnsiUtils.setBackgroundColor(this.options.evenRowColor) + cellContent + AnsiUtils.reset();
-                    }
-                } else if (this.options.alternateRowColor && rowIndex % 2 === 1) {
-                    if (this.options.oddRowColor > 0) {
-                        cellContent = AnsiUtils.setBackgroundColor(this.options.oddRowColor) + cellContent + AnsiUtils.reset();
-                    }
-                }
-                
-                if (cellColor !== undefined) {
-                    cellContent = AnsiUtils.setForegroundColor(cellColor) + cellContent + AnsiUtils.reset();
-                }
-                
-                cells.push(cellContent);
+                cells.push(styled(aligned, cellColor));
                 
                 if (this.options.borderStyle !== 'none' && colIndex < this.columns.length - 1) {
-                    cells.push(chars.vertical);
+                    cells.push(rowStyle ? styled(chars.vertical) : chars.vertical);
                 }
             });
             
@@ -576,6 +588,17 @@ export class Table extends BaseComponent {
         }
         
         return lines;
+    }
+
+    /**
+     * A cell: text truncated and aligned inside `width`, with the configured
+     * padding on both sides (dropped when the column is too narrow for it).
+     */
+    private padCell(text: string, width: number, align: 'left' | 'center' | 'right'): string {
+        const pad = width - this.options.padding * 2 >= 1 ? this.options.padding : 0;
+        const inner = width - pad * 2;
+        const space = ' '.repeat(pad);
+        return space + this.alignText(this.truncateText(text, inner), inner, align) + space;
     }
 
     /**

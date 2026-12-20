@@ -1,6 +1,12 @@
 import { BaseComponent } from '../../base-component';
 import { InputEvent, Position, Size } from '../../types';
-import { ThemeManager, type ColorScheme } from '../../theme';
+import { ThemeManager } from '../../theme';
+import { AnsiUtils } from '../../ansi-utils';
+import { fitFrame } from '../../render-utils';
+import {
+    compactAnsi, BrailleCanvas, SERIES_PALETTE, axisStyle, colorize, formatTick, labelStyle, niceTicks, paint, placeLabels, resolveColor,
+    type ColorSpec, type Ticks
+} from './chart-utils';
 
 export interface ScatterPoint {
     x: number;
@@ -37,15 +43,34 @@ export interface ScatterChartConfig {
     padding?: number;
 }
 
+interface ScatterLayout {
+    top: number;          // rows above the plot (caption / legend)
+    plotX: number;        // first plot column
+    plotW: number;
+    plotH: number;
+    yLabelW: number;
+    xTicks: Ticks;
+    yTicks: Ticks;
+    showXAxis: boolean;
+    showYAxis: boolean;
+}
+
+/**
+ * Points of one or more series on numeric x and y axes. Series colors come
+ * from `series.color` (theme key, ANSI name, hex or 'rgb(...)') or a default
+ * palette; each series can use its own point shape.
+ *
+ * Keys (when `enableZoom` / `enablePan`): `+`/`-` zoom, arrows pan, `r` resets.
+ */
 export class ScatterChart extends BaseComponent {
     private series: ScatterSeries[] = [];
     private regressionLines: Map<string, RegressionLine> = new Map();
     private config: Required<ScatterChartConfig>;
     private theme: ThemeManager;
     private minX = 0;
-    private maxX = 100;
+    private maxX = 1;
     private minY = 0;
-    private maxY = 100;
+    private maxY = 1;
     private hoveredPoint: { series: string; point: ScatterPoint } | null = null;
     private zoom = 1;
     private panX = 0;
@@ -74,10 +99,10 @@ export class ScatterChart extends BaseComponent {
     }
 
     addSeries(series: ScatterSeries): void {
-        this.series.push(series);
+        this.series.push({ ...series, data: [...series.data] });
         this.updateBounds();
         if (this.config.showRegression) {
-            this.calculateRegression(series);
+            this.calculateRegression(this.series[this.series.length - 1]);
         }
         this.markDirty();
     }
@@ -85,6 +110,7 @@ export class ScatterChart extends BaseComponent {
     removeSeries(seriesName: string): void {
         this.series = this.series.filter(s => s.name !== seriesName);
         this.regressionLines.delete(seriesName);
+        if (this.hoveredPoint?.series === seriesName) this.hoveredPoint = null;
         this.updateBounds();
         this.markDirty();
     }
@@ -92,7 +118,7 @@ export class ScatterChart extends BaseComponent {
     updateSeries(seriesName: string, data: ScatterPoint[]): void {
         const series = this.series.find(s => s.name === seriesName);
         if (series) {
-            series.data = data;
+            series.data = [...data];
             this.updateBounds();
             if (this.config.showRegression) {
                 this.calculateRegression(series);
@@ -118,71 +144,66 @@ export class ScatterChart extends BaseComponent {
             series.data = [];
         }
         this.regressionLines.clear();
+        this.hoveredPoint = null;
+        this.updateBounds();
         this.markDirty();
     }
 
+    private validPoints(series: ScatterSeries): ScatterPoint[] {
+        return series.data.filter((p) => Number.isFinite(p.x) && Number.isFinite(p.y));
+    }
+
     private updateBounds(): void {
-        if (this.series.length === 0) {
-            this.minX = 0;
-            this.maxX = 100;
-            this.minY = 0;
-            this.maxY = 100;
-            return;
-        }
-
-        let minX = Infinity;
-        let maxX = -Infinity;
-        let minY = Infinity;
-        let maxY = -Infinity;
-
+        let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
         for (const series of this.series) {
-            for (const point of series.data) {
+            for (const point of this.validPoints(series)) {
                 minX = Math.min(minX, point.x);
                 maxX = Math.max(maxX, point.x);
                 minY = Math.min(minY, point.y);
                 maxY = Math.max(maxY, point.y);
             }
         }
-
-        const padding = (maxX - minX) * 0.1;
-        this.minX = minX - padding;
-        this.maxX = maxX + padding;
-        this.minY = minY - padding;
-        this.maxY = maxY + padding;
+        if (!Number.isFinite(minX)) {
+            minX = 0; maxX = 1; minY = 0; maxY = 1;
+        }
+        this.minX = minX;
+        this.maxX = maxX;
+        this.minY = minY;
+        this.maxY = maxY;
     }
 
     private calculateRegression(series: ScatterSeries): void {
-        const points = series.data.filter(p => typeof p.x === 'number' && typeof p.y === 'number');
-        if (points.length < 2) return;
+        const points = this.validPoints(series);
+        if (points.length < 2) {
+            this.regressionLines.delete(series.name);
+            return;
+        }
 
         const n = points.length;
-        let sumX = 0;
-        let sumY = 0;
-        let sumXY = 0;
-        let sumX2 = 0;
-        let sumY2 = 0;
-
+        let sumX = 0, sumY = 0, sumXY = 0, sumX2 = 0;
         for (const point of points) {
             sumX += point.x;
             sumY += point.y;
             sumXY += point.x * point.y;
             sumX2 += point.x * point.x;
-            sumY2 += point.y * point.y;
         }
 
-        const slope = (n * sumXY - sumX * sumY) / (n * sumX2 - sumX * sumX);
+        const denominator = n * sumX2 - sumX * sumX;
+        if (denominator === 0) {
+            this.regressionLines.delete(series.name);
+            return;
+        }
+        const slope = (n * sumXY - sumX * sumY) / denominator;
         const intercept = (sumY - slope * sumX) / n;
 
         let ssTotal = 0;
         let ssResidual = 0;
-
         for (const point of points) {
             const predicted = slope * point.x + intercept;
             ssTotal += Math.pow(point.y - sumY / n, 2);
             ssResidual += Math.pow(point.y - predicted, 2);
         }
-
-        const r2 = 1 - (ssResidual / ssTotal);
+        const r2 = ssTotal > 0 ? 1 - (ssResidual / ssTotal) : 1;
 
         this.regressionLines.set(series.name, {
             slope,
@@ -204,6 +225,8 @@ export class ScatterChart extends BaseComponent {
 
     private handleKeyInput(input: InputEvent): boolean {
         if (!this.config.enableZoom && !this.config.enablePan) return false;
+        const spanX = (this.maxX - this.minX || 1) / this.zoom;
+        const spanY = (this.maxY - this.minY || 1) / this.zoom;
 
         switch (input.key) {
             case '+':
@@ -214,7 +237,6 @@ export class ScatterChart extends BaseComponent {
                     return true;
                 }
                 break;
-
             case '-':
             case '_':
                 if (this.config.enableZoom) {
@@ -223,7 +245,6 @@ export class ScatterChart extends BaseComponent {
                     return true;
                 }
                 break;
-
             case 'r':
             case 'R':
                 this.zoom = 1;
@@ -231,200 +252,233 @@ export class ScatterChart extends BaseComponent {
                 this.panY = 0;
                 this.markDirty();
                 return true;
-
             case 'left':
-            case 'ArrowLeft':
             case 'right':
-            case 'ArrowRight':
             case 'up':
-            case 'ArrowUp':
             case 'down':
-            case 'ArrowDown':
                 if (this.config.enablePan) {
-                    const panSpeed = 10 / this.zoom;
-                    switch (input.key) {
-                        case 'left':
-                        case 'ArrowLeft':
-                            this.panX -= panSpeed;
-                            break;
-                        case 'right':
-                        case 'ArrowRight':
-                            this.panX += panSpeed;
-                            break;
-                        case 'up':
-                        case 'ArrowUp':
-                            this.panY += panSpeed;
-                            break;
-                        case 'down':
-                        case 'ArrowDown':
-                            this.panY -= panSpeed;
-                            break;
-                    }
+                    if (input.key === 'left') this.panX -= spanX * 0.1;
+                    if (input.key === 'right') this.panX += spanX * 0.1;
+                    if (input.key === 'up') this.panY += spanY * 0.1;
+                    if (input.key === 'down') this.panY -= spanY * 0.1;
                     this.markDirty();
                     return true;
                 }
                 break;
         }
-
         return false;
     }
 
     private handleMouseInput(input: InputEvent): boolean {
         if (!input.mouse) return false;
+        const layout = this.computeLayout();
+        const col = input.mouse.x - this.position.x - layout.plotX;
+        const row = input.mouse.y - this.position.y - layout.top;
+        const previous = this.hoveredPoint;
 
-        const x = input.mouse.x - this.position.x;
-        const y = input.mouse.y - this.position.y;
-
-        const chartArea = {
-            x: this.config.padding,
-            y: this.config.padding,
-            width: this.size.width - this.config.padding * 2,
-            height: this.size.height - this.config.padding * 2
-        };
-
-        if (x < chartArea.x || x > chartArea.x + chartArea.width ||
-            y < chartArea.y || y > chartArea.y + chartArea.height) {
+        if (col < 0 || col >= layout.plotW || row < 0 || row >= layout.plotH) {
             this.hoveredPoint = null;
+            if (previous) this.markDirty();
             return false;
         }
 
-        const dataPoint = this.screenToData(x - chartArea.x, y - chartArea.y, chartArea.width, chartArea.height);
-        this.hoveredPoint = this.findNearestPoint(dataPoint.x, dataPoint.y);
-        this.markDirty();
-
+        // Nearest point in screen cells (rows count double: cells are tall)
+        let best: { series: string; point: ScatterPoint; d: number } | null = null;
+        for (const series of this.series) {
+            for (const point of this.validPoints(series)) {
+                const pos = this.toCell(point, layout);
+                if (!pos) continue;
+                const d = Math.hypot(pos.col - col, (pos.row - row) * 2);
+                if (d <= 2.5 && (!best || d < best.d)) best = { series: series.name, point, d };
+            }
+        }
+        this.hoveredPoint = best ? { series: best.series, point: best.point } : null;
+        if (this.hoveredPoint?.point !== previous?.point) this.markDirty();
         return true;
     }
 
-    private screenToData(screenX: number, screenY: number, width: number, height: number): { x: number; y: number } {
-        const relativeX = screenX / width;
-        const relativeY = 1 - (screenY / height);
+    // ---- layout --------------------------------------------------------
 
-        const dataWidth = (this.maxX - this.minX) / this.zoom;
-        const dataHeight = (this.maxY - this.minY) / this.zoom;
-
-        const centerX = (this.minX + this.maxX) / 2 + this.panX;
-        const centerY = (this.minY + this.maxY) / 2 + this.panY;
-
+    /** Visible data range after zoom and pan. */
+    private viewRange(): { x0: number; x1: number; y0: number; y1: number; free: boolean } {
+        const free = this.zoom === 1 && this.panX === 0 && this.panY === 0;
+        const spanX = (this.maxX - this.minX) || Math.max(1, Math.abs(this.maxX) * 0.2);
+        const spanY = (this.maxY - this.minY) || Math.max(1, Math.abs(this.maxY) * 0.2);
+        const cx = (this.minX + this.maxX) / 2 + this.panX;
+        const cy = (this.minY + this.maxY) / 2 + this.panY;
         return {
-            x: centerX - dataWidth / 2 + relativeX * dataWidth,
-            y: centerY - dataHeight / 2 + relativeY * dataHeight
+            x0: cx - spanX / 2 / this.zoom, x1: cx + spanX / 2 / this.zoom,
+            y0: cy - spanY / 2 / this.zoom, y1: cy + spanY / 2 / this.zoom,
+            free
         };
     }
 
-    private findNearestPoint(x: number, y: number): { series: string; point: ScatterPoint } | null {
-        let nearest: { series: string; point: ScatterPoint; distance: number } | null = null;
-        const threshold = Math.max((this.maxX - this.minX) / this.zoom * 0.02,
-                                   (this.maxY - this.minY) / this.zoom * 0.02);
+    private computeLayout(): ScatterLayout {
+        const width = this.size.width;
+        const height = this.size.height;
+        const hasTop = (this.config.showLegend && this.series.length > 0) || !!this.config.yLabel || !!this.hoveredPoint;
+        let top = hasTop && height >= 6 ? 1 : 0;
+        const showXAxis = this.config.showXAxis && height - top >= 5;
+        const showYAxis = this.config.showYAxis && width >= 16;
+        if (!showXAxis && top && height < 4) top = 0;
 
-        for (const series of this.series) {
-            for (const point of series.data) {
-                const distance = Math.sqrt(Math.pow(point.x - x, 2) + Math.pow(point.y - y, 2));
-                if (distance < threshold && (!nearest || distance < nearest.distance)) {
-                    nearest = { series: series.name, point, distance };
-                }
-            }
-        }
+        const plotH = Math.max(1, height - top - (showXAxis ? 2 : 0));
+        const view = this.viewRange();
+        const yTicks = niceTicks(view.y0, view.y1, Math.max(2, Math.floor((plotH - 1) / 3) + 1), view.free);
 
-        return nearest;
+        const yTexts = yTicks.values.map((v) => formatTick(v, yTicks.step));
+        const yLabelW = showYAxis ? yTexts.reduce((m, t) => Math.max(m, t.length), 1) : 0;
+        const plotX = showYAxis ? yLabelW + 2 : 0;
+        const plotW = Math.max(1, width - plotX - (showYAxis ? 1 : 0));
+
+        const sample = Math.max(formatTick(view.x0).length, formatTick(view.x1).length, 3);
+        const xTicks = niceTicks(view.x0, view.x1, Math.max(2, Math.floor(plotW / (sample + 4)) + 1), view.free);
+        return { top, plotX, plotW, plotH, yLabelW, xTicks, yTicks, showXAxis, showYAxis };
     }
+
+    private colOf(x: number, L: ScatterLayout): number {
+        const span = L.xTicks.max - L.xTicks.min || 1;
+        return Math.round(((x - L.xTicks.min) / span) * (L.plotW - 1));
+    }
+
+    private rowOf(y: number, L: ScatterLayout): number {
+        const span = L.yTicks.max - L.yTicks.min || 1;
+        return Math.round(((L.yTicks.max - y) / span) * (L.plotH - 1));
+    }
+
+    private toCell(point: ScatterPoint, L: ScatterLayout): { col: number; row: number } | null {
+        const col = this.colOf(point.x, L);
+        const row = this.rowOf(point.y, L);
+        if (col < 0 || col >= L.plotW || row < 0 || row >= L.plotH) return null;
+        return { col, row };
+    }
+
+    // ---- rendering -----------------------------------------------------
 
     render(): string {
-        const theme = this.theme.getCurrentTheme();
+        const width = Math.max(0, this.size.width);
+        const height = Math.max(0, this.size.height);
+        if (width === 0 || height === 0) {
+            this.markClean();
+            return fitFrame([], width, height);
+        }
+        const L = this.computeLayout();
         const lines: string[] = [];
 
-        const chartArea = {
-            x: this.config.padding,
-            y: this.config.padding,
-            width: this.size.width - this.config.padding * 2,
-            height: this.size.height - this.config.padding * 2
-        };
+        if (L.top) lines.push(this.renderTopRow(width));
 
-        for (let y = 0; y < this.size.height; y++) {
-            let line = '';
+        // Plot cells
+        const cells: string[][] = Array.from({ length: L.plotH }, () => new Array(L.plotW).fill(' '));
+        if (this.config.showGrid) {
+            for (const v of L.yTicks.values) {
+                const row = this.rowOf(v, L);
+                if (row < 0 || row >= L.plotH) continue;
+                for (let c = 2; c < L.plotW; c += 2) cells[row][c] = axisStyle('·');
+            }
+        }
 
-            for (let x = 0; x < this.size.width; x++) {
-                if (y < this.config.padding || y >= this.size.height - this.config.padding ||
-                    x < this.config.padding || x >= this.size.width - this.config.padding) {
-                    if (this.config.showGrid && this.shouldDrawGridLine(x, y)) {
-                        line += this.colorize('·', 'muted');
-                    } else if (this.shouldDrawAxis(x, y)) {
-                        line += this.colorize('│', 'border');
-                    } else {
-                        line += ' ';
-                    }
-                } else {
-                    const char = this.getChartCharacter(
-                        x - this.config.padding,
-                        y - this.config.padding,
-                        chartArea.width,
-                        chartArea.height
-                    );
-                    line += char;
+        if (this.config.showRegression && this.regressionLines.size > 0) {
+            const canvas = new BrailleCanvas(L.plotW, L.plotH);
+            for (const [name, regression] of this.regressionLines) {
+                const index = this.series.findIndex((s) => s.name === name);
+                if (index < 0) continue;
+                const toDotY = (x: number) => {
+                    const y = regression.slope * x + regression.intercept;
+                    return ((L.yTicks.max - y) / (L.yTicks.max - L.yTicks.min || 1)) * (L.plotH * 4 - 1);
+                };
+                const xAt = (dx: number) => L.xTicks.min + (dx / (L.plotW * 2 - 1)) * (L.xTicks.max - L.xTicks.min);
+                const key = String(index);
+                canvas.line(0, toDotY(xAt(0)), L.plotW * 2 - 1, toDotY(xAt(L.plotW * 2 - 1)), key,
+                    regression.dashed ? (x) => x % 4 >= 2 : undefined);
+            }
+            for (let r = 0; r < L.plotH; r++) {
+                for (let c = 0; c < L.plotW; c++) {
+                    const cell = canvas.cell(c, r);
+                    if (cell) cells[r][c] = paint(cell.char, { fg: this.seriesColor(Number(cell.color)), dim: true });
                 }
             }
-
-            lines.push(line);
         }
 
-        if (this.config.showLegend && this.series.length > 0) {
-            lines.push('');
-            lines.push(this.renderLegend());
+        if (!this.series.some((series) => this.validPoints(series).length > 0)) {
+            const msg = 'No data';
+            const row = Math.floor((L.plotH - 1) / 2);
+            const start = Math.max(0, Math.floor((L.plotW - msg.length) / 2));
+            if (msg.length <= L.plotW) cells[row].splice(start, msg.length, colorize(msg, 'muted'), ...new Array(msg.length - 1).fill(''));
         }
-
+        this.series.forEach((series, index) => {
+            const glyph = paint(this.getPointChar(series.pointShape ?? 'circle'), { fg: this.seriesColor(index) });
+            for (const point of this.validPoints(series)) {
+                const pos = this.toCell(point, L);
+                if (pos) cells[pos.row][pos.col] = glyph;
+            }
+        });
         if (this.hoveredPoint) {
-            lines.push('');
-            lines.push(this.renderTooltip());
-        }
-
-        return lines.join('\n');
-    }
-
-    private shouldDrawGridLine(x: number, y: number): boolean {
-        if (!this.config.showGrid) return false;
-
-        const gridInterval = 4;
-        return (x % gridInterval === 0 && y >= this.config.padding && y < this.size.height - this.config.padding) ||
-               (y % gridInterval === 0 && x >= this.config.padding && x < this.size.width - this.config.padding);
-    }
-
-    private shouldDrawAxis(x: number, y: number): boolean {
-        return (x === this.config.padding && y >= this.config.padding && y < this.size.height - this.config.padding) ||
-               (y === this.size.height - this.config.padding && x >= this.config.padding && x < this.size.width - this.config.padding);
-    }
-
-    private getChartCharacter(screenX: number, screenY: number, width: number, height: number): string {
-        const theme = this.theme.getCurrentTheme();
-        const dataPoint = this.screenToData(screenX, screenY, width, height);
-
-        if (this.config.showRegression) {
-            for (const [seriesName, regression] of this.regressionLines) {
-                const y = regression.slope * dataPoint.x + regression.intercept;
-                const distance = Math.abs(y - dataPoint.y) / this.zoom;
-                const threshold = (this.maxY - this.minY) * 0.01;
-
-                if (distance < threshold) {
-                    const color = regression.color ?? this.getSeriesColor(this.series.findIndex(s => s.name === seriesName));
-                    const char = regression.dashed && (Math.floor(screenX) % 4 < 2) ? '·' : '─';
-                    return this.colorize(char, color);
-                }
+            const index = this.series.findIndex((s) => s.name === this.hoveredPoint!.series);
+            const pos = this.toCell(this.hoveredPoint.point, L);
+            const series = this.series[index];
+            if (pos && series) {
+                // Reverse video marks the hovered point
+                cells[pos.row][pos.col] = '\x1b[7m' + paint(this.getPointChar(series.pointShape ?? 'circle'),
+                    { fg: this.seriesColor(index), bold: true });
             }
         }
 
-        const nearest = this.findNearestPoint(dataPoint.x, dataPoint.y);
-        if (nearest) {
-            const series = this.series.find(s => s.name === nearest.series);
-            const color = series?.color ?? this.getSeriesColor(this.series.findIndex(s => s.name === nearest.series));
-            const shape = series?.pointShape ?? 'circle';
-            const char = this.getPointChar(shape);
-            return this.colorize(char, color);
+        // Y axis and rows
+        const tickRows = new Map<number, string>();
+        for (const v of L.yTicks.values) {
+            const row = this.rowOf(v, L);
+            if (row >= 0 && row < L.plotH && !tickRows.has(row)) tickRows.set(row, formatTick(v, L.yTicks.step));
+        }
+        for (let r = 0; r < L.plotH; r++) {
+            let prefix = '';
+            if (L.showYAxis) {
+                const tick = tickRows.get(r);
+                prefix = labelStyle(AnsiUtils.padStart(tick ?? '', L.yLabelW)) + ' ' + axisStyle(tick !== undefined ? '┤' : '│');
+            }
+            lines.push(prefix + cells[r].join(''));
         }
 
-        return ' ';
+        // X axis
+        if (L.showXAxis) {
+            const tickCols = L.xTicks.values.map((v) => this.colOf(v, L)).filter((c) => c >= 0 && c < L.plotW);
+            let axis = '';
+            for (let c = 0; c < L.plotW; c++) axis += tickCols.includes(c) ? '┬' : '─';
+            const corner = L.showYAxis ? ' '.repeat(L.yLabelW + 1) + axisStyle('└') : '';
+            lines.push(corner + axisStyle(axis));
+
+            const labels = L.xTicks.values
+                .map((v) => ({ col: this.colOf(v, L), text: formatTick(v, L.xTicks.step) }))
+                .filter((l) => l.col >= 0 && l.col < L.plotW);
+            const tickLine = placeLabels(L.plotW, labels).replace(/\s+$/, '');
+            const caption = this.config.xLabel;
+            let styled = labelStyle(tickLine);
+            if (caption && AnsiUtils.visibleLength(tickLine) + 2 + caption.length <= L.plotW) {
+                styled = labelStyle(AnsiUtils.padEnd(tickLine, L.plotW - caption.length)) +
+                    colorize(caption, 'textSecondary', { bold: true });
+            }
+            lines.push(' '.repeat(L.plotX) + styled);
+        }
+
+        this.markClean();
+        return fitFrame(lines.map(compactAnsi), width, height);
+    }
+
+    /** First row: y-axis caption on the left, legend on the right; a tooltip while hovering. */
+    private renderTopRow(width: number): string {
+        if (this.hoveredPoint) return AnsiUtils.truncate(this.renderTooltip(), width, '…');
+        const caption = this.config.yLabel ? colorize(this.config.yLabel, 'textSecondary', { bold: true }) : '';
+        const legend = this.config.showLegend ? this.renderLegend() : '';
+        const captionW = AnsiUtils.visibleLength(caption);
+        const legendW = AnsiUtils.visibleLength(legend);
+        if (!legend) return caption;
+        if (captionW + 2 + legendW <= width) {
+            return caption + ' '.repeat(width - captionW - legendW) + legend;
+        }
+        return AnsiUtils.truncate(legend, width, '…');
     }
 
     private getPointChar(shape: string): string {
         switch (shape) {
-            case 'circle': return '●';
             case 'square': return '■';
             case 'triangle': return '▲';
             case 'diamond': return '◆';
@@ -432,64 +486,35 @@ export class ScatterChart extends BaseComponent {
         }
     }
 
-    private getSeriesColor(index: number): string {
-        const colors = ['primary', 'secondary', 'success', 'warning', 'error', 'info'];
-        return colors[index % colors.length];
+    private seriesColor(index: number): ColorSpec | null {
+        const series = this.series[index];
+        return resolveColor(series?.color, this.theme) ?? resolveColor(SERIES_PALETTE[Math.max(0, index) % SERIES_PALETTE.length]);
     }
 
     private renderLegend(): string {
-        const theme = this.theme.getCurrentTheme();
-        let legend = '';
-
-        for (let i = 0; i < this.series.length; i++) {
-            const series = this.series[i];
-            const color = series.color ?? this.getSeriesColor(i);
-            const shape = series.pointShape ?? 'circle';
-            const char = this.getPointChar(shape);
-
-            if (i > 0) legend += '  ';
-            legend += this.colorize(char, color) + ' ' + series.name;
-
+        const parts: string[] = [];
+        this.series.forEach((series, i) => {
+            let part = paint(this.getPointChar(series.pointShape ?? 'circle'), { fg: this.seriesColor(i) }) + ' ' + series.name;
             const regression = this.regressionLines.get(series.name);
-            if (regression && regression.r2 !== undefined) {
-                legend += ` (R²=${regression.r2.toFixed(3)})`;
+            if (this.config.showRegression && regression?.r2 !== undefined) {
+                part += labelStyle(` R²=${regression.r2.toFixed(2)}`);
             }
-        }
-
-        return legend;
+            parts.push(part);
+        });
+        return parts.join('  ');
     }
 
     private renderTooltip(): string {
-        const theme = this.theme.getCurrentTheme();
         if (!this.hoveredPoint) return '';
+        const index = this.series.findIndex(s => s.name === this.hoveredPoint!.series);
+        const series = this.series[index];
+        const { point } = this.hoveredPoint;
 
-        const series = this.series.find(s => s.name === this.hoveredPoint!.series);
-        const color = series?.color ?? this.getSeriesColor(this.series.findIndex(s => s.name === this.hoveredPoint!.series));
-
-        let tooltip = this.colorize('●', color) + ' ';
-        tooltip += this.hoveredPoint.series;
-        tooltip += ': (' + this.hoveredPoint.point.x.toFixed(2) + ', ' + this.hoveredPoint.point.y.toFixed(2) + ')';
-
-        if (this.hoveredPoint.point.label) {
-            tooltip += ' - ' + this.hoveredPoint.point.label;
-        }
-
-        if (this.hoveredPoint.point.value !== undefined) {
-            tooltip += ' [value: ' + this.hoveredPoint.point.value.toFixed(2) + ']';
-        }
-
+        let tooltip = paint(this.getPointChar(series?.pointShape ?? 'circle'), { fg: this.seriesColor(index) }) + ' ';
+        tooltip += colorize(this.hoveredPoint.series, 'textPrimary', { bold: true });
+        tooltip += ` x ${formatTick(point.x)}  y ${formatTick(point.y)}`;
+        if (point.label) tooltip += `  ${point.label}`;
+        if (point.value !== undefined) tooltip += `  value ${formatTick(point.value)}`;
         return tooltip;
-    }
-
-    /**
-     * Color text with a theme color given by name (e.g. 'primary', 'error').
-     * Names that are not keys of the theme's color scheme leave the text uncolored.
-     */
-    private colorize(text: string, color: string): string {
-        const colors = this.theme.getCurrentTheme().colors;
-        if (Object.prototype.hasOwnProperty.call(colors, color)) {
-            return this.theme.applyColor(text, color as keyof ColorScheme);
-        }
-        return text;
     }
 }

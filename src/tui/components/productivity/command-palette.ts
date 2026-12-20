@@ -2,6 +2,8 @@ import { BaseComponent } from '../../base-component';
 import { InputEvent, Position, Size } from '../../types';
 import { ThemeManager } from '../../theme';
 import { AnsiUtils } from '../../ansi-utils';
+import { BORDER_CHARS } from '../../theme';
+import { fitFrame } from '../../render-utils';
 
 export interface Command {
     id: string;
@@ -29,6 +31,39 @@ export interface CommandPaletteConfig {
 interface CommandWithScore extends Command {
     score: number;
     matches?: { start: number; end: number }[];
+    /** Heading the result is listed under ('' for none). */
+    group?: string;
+}
+
+type ResultRow = { kind: 'header'; text: string } | { kind: 'item'; index: number };
+
+const KEY_NAMES: Record<string, string> = {
+    ctrl: 'Ctrl', control: 'Ctrl', cmd: 'Cmd', command: 'Cmd', meta: 'Meta', super: 'Super', win: 'Win',
+    alt: 'Alt', option: 'Alt', opt: 'Alt', shift: 'Shift', enter: 'Enter', return: 'Enter',
+    esc: 'Esc', escape: 'Esc', tab: 'Tab', space: 'Space', backspace: 'Backspace', delete: 'Del', del: 'Del',
+    up: '↑', down: '↓', left: '←', right: '→', pageup: 'PgUp', pagedown: 'PgDn', home: 'Home', end: 'End'
+};
+
+/**
+ * Readable shortcut text: `['ctrl', 'o']` becomes `Ctrl+O`. When the entries
+ * are whole combinations (`['ctrl+o', 'cmd+o']`) they are alternatives,
+ * shown as `Ctrl+O / Cmd+O`.
+ */
+export function formatShortcut(keys: string[]): string {
+    const formatKey = (key: string): string => {
+        const trimmed = key.trim();
+        const named = KEY_NAMES[trimmed.toLowerCase()];
+        if (named) return named;
+        if (/^f\d{1,2}$/i.test(trimmed)) return trimmed.toUpperCase();
+        if (AnsiUtils.visibleLength(trimmed) === 1) return trimmed.toUpperCase();
+        return trimmed.charAt(0).toUpperCase() + trimmed.slice(1);
+    };
+    const combo = (text: string) => text.split('+').filter(Boolean).map(formatKey).join('+');
+    const parts = keys.filter(k => k.trim().length > 0);
+    if (parts.some(k => k.length > 1 && k.includes('+'))) {
+        return parts.map(combo).join(' / ');
+    }
+    return parts.map(formatKey).join('+');
 }
 
 export class CommandPalette extends BaseComponent {
@@ -41,6 +76,7 @@ export class CommandPalette extends BaseComponent {
     private config: Required<CommandPaletteConfig>;
     private theme: ThemeManager;
     private history: string[] = [];
+    private scrollOffset = 0;
 
     constructor(
         id: string,
@@ -84,6 +120,7 @@ export class CommandPalette extends BaseComponent {
     show(): void {
         this.isShowing = true;
         this.searchQuery = '';
+        this.scrollOffset = 0;
         this.focus();
         this.performSearch();
         this.markDirty();
@@ -141,71 +178,78 @@ export class CommandPalette extends BaseComponent {
     }
 
     handleInput(input: InputEvent): boolean {
-        if (!this.isShowing) return false;
+        if (!this.isShowing || input.type !== 'key') return false;
 
-        if (input.type === 'key') {
-            switch (input.key) {
-                case 'up':
-                case 'ArrowUp':
-                    this.navigateUp();
-                    return true;
+        switch (input.key) {
+            case 'up':
+            case 'ArrowUp':
+                this.moveSelection(-1);
+                return true;
 
-                case 'down':
-                case 'ArrowDown':
-                    this.navigateDown();
-                    return true;
+            case 'down':
+            case 'ArrowDown':
+                this.moveSelection(1);
+                return true;
 
-                case 'enter':
-                case 'Return':
+            case 'pageup':
+                this.moveSelection(-Math.max(1, this.getResultRows() - 1), false);
+                return true;
+
+            case 'pagedown':
+                this.moveSelection(Math.max(1, this.getResultRows() - 1), false);
+                return true;
+
+            case 'enter':
+            case 'Return':
+                this.executeSelected();
+                return true;
+
+            case 'tab':
+                if (!input.shift && this.searchResults.length === 1) {
                     this.executeSelected();
-                    return true;
+                } else {
+                    this.moveSelection(input.shift ? -1 : 1);
+                }
+                return true;
 
-                case 'tab':
-                    this.selectNextResult();
-                    return true;
+            case 'escape':
+                this.hide();
+                return true;
 
-                case 'escape':
-                    this.hide();
-                    return true;
+            case 'backspace':
+                if (this.searchQuery.length > 0) {
+                    this.searchQuery = this.searchQuery.slice(0, -1);
+                    this.performSearch();
+                    this.markDirty();
+                }
+                return true;
+        }
 
-                case 'backspace':
-                    if (this.searchQuery.length > 0) {
-                        this.searchQuery = this.searchQuery.slice(0, -1);
-                        this.performSearch();
-                        this.markDirty();
-                    }
-                    return true;
-
-                default:
-                    if (input.key && input.key.length === 1) {
-                        this.searchQuery += input.key;
-                        this.performSearch();
-                        this.markDirty();
-                        return true;
-                    }
-            }
+        if (input.ctrl || input.alt || !input.key) return false;
+        const char = input.key === 'space' ? ' ' : input.key;
+        if (char.length === 1) {
+            this.searchQuery += char;
+            this.performSearch();
+            this.markDirty();
+            return true;
         }
 
         return false;
     }
 
-    private navigateUp(): void {
-        if (this.selectedIndex > 0) {
-            this.selectedIndex--;
-            this.markDirty();
+    /** Move the selection; single steps wrap around the ends. */
+    private moveSelection(delta: number, wrap = true): void {
+        const count = this.searchResults.length;
+        if (count === 0) return;
+        let next = this.selectedIndex + delta;
+        if (wrap && Math.abs(delta) === 1) {
+            next = (next + count) % count;
+        } else {
+            next = Math.max(0, Math.min(count - 1, next));
         }
-    }
-
-    private navigateDown(): void {
-        if (this.selectedIndex < this.searchResults.length - 1) {
-            this.selectedIndex++;
+        if (next !== this.selectedIndex) {
+            this.selectedIndex = next;
             this.markDirty();
-        }
-    }
-
-    private selectNextResult(): void {
-        if (this.searchResults.length === 1) {
-            this.executeSelected();
         }
     }
 
@@ -221,11 +265,13 @@ export class CommandPalette extends BaseComponent {
             // Recent commands first, then the rest in registration order
             const recent = this.config.showRecent ? this.recentCommands : [];
             const recentIds = new Set(recent.map(cmd => cmd.id));
-            this.searchResults = [
-                ...recent.map(cmd => ({ ...cmd, score: 1000 })),
-                ...this.commands.filter(cmd => !recentIds.has(cmd.id)).map(cmd => ({ ...cmd, score: 500 }))
-            ].slice(0, this.config.maxResults);
+            const results: CommandWithScore[] = [
+                ...recent.map(cmd => ({ ...cmd, score: 1000, group: 'Recent' })),
+                ...this.commands.filter(cmd => !recentIds.has(cmd.id)).map(cmd => ({ ...cmd, score: 500, group: cmd.category ?? '' }))
+            ];
+            this.searchResults = this.groupResults(results).slice(0, this.config.maxResults);
             this.selectedIndex = 0;
+            this.scrollOffset = 0;
             return;
         }
 
@@ -237,14 +283,31 @@ export class CommandPalette extends BaseComponent {
                 results.push({
                     ...command,
                     score,
+                    group: command.category ?? '',
                     matches: this.findMatches(command, this.searchQuery)
                 });
             }
         }
 
         results.sort((a, b) => b.score - a.score);
-        this.searchResults = results.slice(0, this.config.maxResults);
+        this.searchResults = this.groupResults(results.slice(0, this.config.maxResults));
         this.selectedIndex = 0;
+        this.scrollOffset = 0;
+    }
+
+    /**
+     * With categories shown, keep each category's results together, in the
+     * order the categories first appear, so no heading is repeated.
+     */
+    private groupResults(results: CommandWithScore[]): CommandWithScore[] {
+        if (!this.config.showCategories) return results;
+        const groups = new Map<string, CommandWithScore[]>();
+        for (const result of results) {
+            const key = result.group ?? '';
+            if (!groups.has(key)) groups.set(key, []);
+            groups.get(key)!.push(result);
+        }
+        return Array.from(groups.values()).flat();
     }
 
     private calculateScore(command: Command, query: string): number {
@@ -283,11 +346,14 @@ export class CommandPalette extends BaseComponent {
             }
         }
 
-        if (command.shortcut) {
-            for (const key of command.shortcut) {
-                if (key.toLowerCase().includes(queryLower)) {
-                    score += 15;
-                }
+        // Typing a shortcut ("ctrl+o") finds its command; a fragment of a key
+        // name ("c" in "ctrl") is not a match on its own
+        if (command.shortcut && command.shortcut.length > 0) {
+            const shortcut = formatShortcut(command.shortcut).toLowerCase();
+            if (shortcut === queryLower.trim() || command.shortcut.join('+').toLowerCase() === queryLower.trim()) {
+                score += 150;
+            } else if (score > 0 && shortcut.includes(queryLower)) {
+                score += 15;
             }
         }
 
@@ -325,111 +391,188 @@ export class CommandPalette extends BaseComponent {
         const queryLower = this.config.caseSensitive ? query : query.toLowerCase();
         const title = this.config.caseSensitive ? command.title : command.title.toLowerCase();
 
+        if (queryLower.length === 0) return matches;
+
         let start = title.indexOf(queryLower);
         while (start !== -1) {
-            matches.push({ start, end: start + query.length });
-            start = title.indexOf(queryLower, start + 1);
+            matches.push({ start, end: start + queryLower.length });
+            start = title.indexOf(queryLower, start + queryLower.length);
         }
+        if (matches.length > 0 || !this.config.fuzzySearch) return matches;
 
-        return matches;
+        // Fuzzy: highlight the characters of the subsequence match
+        let q = 0;
+        for (let i = 0; i < title.length && q < queryLower.length; i++) {
+            if (title[i] !== queryLower[q]) continue;
+            const last = matches[matches.length - 1];
+            if (last && last.end === i) last.end = i + 1;
+            else matches.push({ start: i, end: i + 1 });
+            q++;
+        }
+        return q === queryLower.length ? matches : [];
+    }
+
+    /** Whether the palette is drawn in a box (needs room for it). */
+    private isBoxed(): boolean {
+        return this.size.width >= 20 && this.size.height >= 6;
+    }
+
+    /** Rows available for results. */
+    private getResultRows(): number {
+        const { height } = this.size;
+        return Math.max(0, this.isBoxed() ? height - 4 : height - 1);
+    }
+
+    private buildRows(): ResultRow[] {
+        const rows: ResultRow[] = [];
+        let lastGroup: string | undefined;
+        this.searchResults.forEach((result, index) => {
+            const group = result.group ?? '';
+            if (this.config.showCategories && group !== lastGroup) {
+                if (group) rows.push({ kind: 'header', text: group });
+                lastGroup = group;
+            }
+            rows.push({ kind: 'item', index });
+        });
+        return rows;
+    }
+
+    /** Paint a row with the selection background. */
+    private highlightRow(row: string): string {
+        const colors = this.theme.getCurrentTheme().colors;
+        if (this.theme.getColorCapabilities() === 0) {
+            return AnsiUtils.reverse() + AnsiUtils.stripAnsi(row) + AnsiUtils.reset();
+        }
+        const on = AnsiUtils.setBackgroundColor(colors.selection);
+        const reset = AnsiUtils.reset();
+        return on + row.split(reset).join(reset + on) + reset;
+    }
+
+    private renderTitle(command: CommandWithScore, maxWidth: number, selected: boolean): string {
+        const title = AnsiUtils.truncate(command.title, maxWidth, '…');
+        const truncated = title !== command.title;
+        const kept = truncated ? title.slice(0, -1) : title;
+        const base: 'selectionText' | 'textPrimary' = selected ? 'selectionText' : 'textPrimary';
+        const ranges = (command.matches ?? []).filter(m => m.start < kept.length);
+        let out = '';
+        let last = 0;
+        for (const range of ranges) {
+            const end = Math.min(range.end, kept.length);
+            if (range.start > last) out += this.theme.applyColor(kept.slice(last, range.start), base);
+            out += AnsiUtils.bold() + this.theme.applyColor(kept.slice(range.start, end), 'highlight');
+            last = end;
+        }
+        if (last < kept.length) out += this.theme.applyColor(kept.slice(last), base);
+        if (truncated) out += this.theme.applyColor('…', base);
+        return out;
+    }
+
+    private renderItem(command: CommandWithScore, width: number, selected: boolean): string {
+        const indent = this.config.showCategories && command.group ? 2 : 0;
+        const shortcut = this.config.showShortcuts && command.shortcut && command.shortcut.length > 0
+            ? formatShortcut(command.shortcut) : '';
+        const icon = command.icon ? command.icon + ' ' : '';
+        const iconWidth = AnsiUtils.visibleLength(icon);
+        let shortcutWidth = AnsiUtils.visibleLength(shortcut);
+        // Drop the shortcut before squeezing the title below 8 cells
+        if (shortcutWidth && width - indent - iconWidth - shortcutWidth - 2 < Math.min(8, AnsiUtils.visibleLength(command.title))) {
+            shortcutWidth = 0;
+        }
+        const titleRoom = Math.max(1, width - indent - iconWidth - (shortcutWidth ? shortcutWidth + 2 : 0));
+
+        let line = ' '.repeat(indent) + icon + this.renderTitle(command, titleRoom, selected);
+        if (command.description) {
+            const room = titleRoom - AnsiUtils.visibleLength(command.title) - 2;
+            if (room >= 10) {
+                line += '  ' + this.theme.applyColor(AnsiUtils.truncate(command.description, room, '…'), selected ? 'selectionText' : 'muted');
+            }
+        }
+        if (shortcutWidth) {
+            const gap = Math.max(1, width - AnsiUtils.visibleLength(line) - shortcutWidth);
+            line += ' '.repeat(gap) + this.theme.applyColor(shortcut, selected ? 'selectionText' : 'textSecondary');
+        }
+        return AnsiUtils.fit(line, width);
     }
 
     render(): string {
         if (!this.isShowing) return '';
 
         const { width, height } = this.size;
+        const boxed = this.isBoxed();
+        const theme = this.theme;
+        const chars = theme.isUnicodeSupported() ? BORDER_CHARS.rounded : theme.getBorderChars();
+        const border = (text: string) => theme.applyBorderColor(text);
+        // Content width between the borders and their one-cell padding
+        const inner = Math.max(0, boxed ? width - 4 : width - 1);
+        const frameRow = (content: string, highlighted = false): string => {
+            const padded = ' ' + AnsiUtils.fit(content, inner) + (boxed ? ' ' : '');
+            const body = highlighted ? this.highlightRow(padded) : padded;
+            return boxed ? border(chars.vertical) + body + border(chars.vertical) : body;
+        };
+
+        // Input line
+        const prompt = theme.applyColor('❯ ', 'primary');
+        let input: string;
+        if (this.searchQuery.length > 0) {
+            const cursor = theme.getColorCapabilities() === 0 ? '_' : AnsiUtils.reverse() + ' ' + AnsiUtils.reset();
+            const room = Math.max(0, inner - 3);
+            // Keep the end of a long query (where the cursor is) visible
+            let query = this.searchQuery;
+            while (AnsiUtils.visibleLength(query) > room && query.length > 0) query = query.slice(1);
+            input = prompt + theme.applyColor(query, 'textPrimary') + cursor;
+        } else {
+            input = prompt + theme.applyColor(AnsiUtils.truncate(this.config.placeholder, Math.max(0, inner - 2), '…'), 'textDisabled');
+        }
+
         const lines: string[] = [];
+        if (boxed) lines.push(border(chars.topLeft + chars.horizontal.repeat(width - 2) + chars.topRight));
+        lines.push(frameRow(input));
+        if (boxed) lines.push(border((chars.leftT ?? chars.vertical) + chars.horizontal.repeat(width - 2) + (chars.rightT ?? chars.vertical)));
 
-        // Prompt: the query with a cursor, or the placeholder while it is empty
-        const searchLine = this.searchQuery.length > 0
-            ? this.theme.applyColor(AnsiUtils.fit(`> ${this.searchQuery}_`, width), 'textPrimary')
-            : this.theme.applyColor('> ', 'textPrimary') +
-              this.theme.applyColor(AnsiUtils.fit(this.config.placeholder, Math.max(0, width - 2)), 'textDisabled');
-        lines.push(searchLine);
-
+        // Results, scrolled so the selection stays visible
+        const viewport = this.getResultRows();
+        const rows = this.buildRows();
+        const body: string[] = [];
         if (this.searchResults.length === 0) {
-            lines.push('');
-            const message = this.searchQuery.length > 0 ? '  No commands found' : '  No commands';
-            lines.push(this.theme.applyColor(message, 'textDisabled'));
-            return this.fitToSize(lines);
-        }
-
-        let lastCategory = '';
-
-        for (let i = 0; i < Math.min(this.searchResults.length, this.config.maxResults); i++) {
-            const command = this.searchResults[i];
-            const isSelected = i === this.selectedIndex;
-
-            if (this.config.showCategories && command.category && command.category !== lastCategory) {
-                if (i > 0) lines.push('');
-                lines.push(this.theme.applyColor(` ${command.category}`, 'muted'));
-                lastCategory = command.category;
+            const message = this.searchQuery.length > 0 ? 'No commands found' : 'No commands';
+            body.push(frameRow(theme.applyColor(AnsiUtils.truncate(message, inner, '…'), 'textDisabled')));
+        } else {
+            const selectedRow = rows.findIndex(r => r.kind === 'item' && r.index === this.selectedIndex);
+            if (selectedRow !== -1) {
+                // Show the category heading above the first item of a group
+                const wanted = selectedRow > 0 && rows[selectedRow - 1].kind === 'header' ? selectedRow - 1 : selectedRow;
+                if (wanted < this.scrollOffset) this.scrollOffset = wanted;
+                if (selectedRow >= this.scrollOffset + viewport) this.scrollOffset = selectedRow - viewport + 1;
             }
+            this.scrollOffset = Math.max(0, Math.min(this.scrollOffset, rows.length - viewport));
 
-            let line = ' ';
-
-            if (this.config.showShortcuts && command.shortcut) {
-                const shortcut = command.shortcut.join(' or ');
-                line += this.theme.applyColor(`[${shortcut}]`.padEnd(12), 'textSecondary') + ' ';
-            } else {
-                line += ' '.repeat(13);
-            }
-
-            if (command.icon) {
-                line += command.icon + ' ';
-            }
-
-            if (command.matches && command.matches.length > 0) {
-                let highlightedTitle = '';
-                let lastEnd = 0;
-
-                for (const match of command.matches) {
-                    highlightedTitle += command.title.substring(lastEnd, match.start);
-                    highlightedTitle += this.theme.applyColor(
-                        command.title.substring(match.start, match.end),
-                        'warning'
-                    );
-                    lastEnd = match.end;
-                }
-                highlightedTitle += command.title.substring(lastEnd);
-
-                line += highlightedTitle;
-            } else {
-                line += command.title;
-            }
-
-            if (command.description) {
-                const desc = ' - ' + command.description;
-                const maxLength = width - AnsiUtils.visibleLength(line);
-                if (maxLength > 0) {
-                    line += this.theme.applyColor(AnsiUtils.truncate(desc, maxLength, '…'), 'textSecondary');
+            for (const row of rows.slice(this.scrollOffset, this.scrollOffset + viewport)) {
+                if (row.kind === 'header') {
+                    body.push(frameRow(AnsiUtils.bold() + theme.applyColor(AnsiUtils.truncate(row.text, inner, '…'), 'muted')));
+                } else {
+                    const selected = row.index === this.selectedIndex;
+                    body.push(frameRow(this.renderItem(this.searchResults[row.index], inner, selected), selected));
                 }
             }
+        }
+        while (body.length < viewport) body.push(frameRow(''));
+        lines.push(...body.slice(0, viewport));
 
-            line = AnsiUtils.fit(line, width);
-
-            if (isSelected) {
-                line = this.theme.applyColor(line, 'primary');
-                line = this.theme.applyTypography(line, 'button');
-            }
-
-            lines.push(line);
-
-            if (lines.length >= height) break;
+        if (boxed) {
+            const count = this.searchResults.length > 0 ? ` ${this.selectedIndex + 1}/${this.searchResults.length} ` : '';
+            const hints = ' ↑↓ select · ⏎ run · esc close ';
+            const room = width - 4;
+            let label = '';
+            if (AnsiUtils.visibleLength(hints) + count.length + 1 <= room) label = hints;
+            const fill = Math.max(0, room - AnsiUtils.visibleLength(label) - count.length);
+            lines.push(border(chars.bottomLeft + chars.horizontal) +
+                (label ? theme.applyColor(label, 'muted') : '') +
+                border(chars.horizontal.repeat(fill)) +
+                (count && count.length <= room ? theme.applyColor(count, 'muted') : '') +
+                border(chars.horizontal + chars.bottomRight));
         }
 
-        return this.fitToSize(lines);
-    }
-
-    /**
-     * Exactly `size.height` lines of `size.width` columns.
-     */
-    private fitToSize(lines: string[]): string {
-        const { width, height } = this.size;
-        const result = lines.slice(0, Math.max(0, height)).map(line => AnsiUtils.fit(line, width));
-        while (result.length < height) {
-            result.push(' '.repeat(Math.max(0, width)));
-        }
-        return result.join('\n');
+        this.markClean();
+        return fitFrame(lines, width, height);
     }
 }

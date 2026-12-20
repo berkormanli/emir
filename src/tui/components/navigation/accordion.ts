@@ -1,7 +1,9 @@
 import { BaseComponent } from '../../base-component';
 import { InputEvent, Position, Size } from '../../types';
-import { ThemeManager } from '../../theme';
+import { ColorScheme, ThemeManager } from '../../theme';
 import { AnsiUtils } from '../../ansi-utils';
+import { getMouseEvent } from '../../input-manager';
+import { fitFrame, wrapText } from '../../render-utils';
 
 export interface AccordionItem {
     id: string;
@@ -24,13 +26,35 @@ export interface AccordionConfig {
     showBorders?: boolean;
 }
 
+interface FlatItem {
+    item: AccordionItem;
+    depth: number;
+    parentId: string | null;
+}
+
+interface DisplayLine {
+    text: string;
+    itemId: string;
+    header: boolean;
+}
+
+interface Style {
+    fg?: keyof ColorScheme | number;
+    bg?: keyof ColorScheme | number;
+    bold?: boolean;
+    dim?: boolean;
+}
+
 export class Accordion extends BaseComponent {
     private items: AccordionItem[] = [];
     private expandedIds: Set<string> = new Set();
-    private selectedIndex = 0;
+    private selectedId: string | null = null;
+    private scrollTop = 0;
+    /** False after a wheel scroll, so render() doesn't scroll back to the selection; any key turns it on again. */
+    private followSelection = true;
     private config: Required<AccordionConfig>;
     private theme: ThemeManager;
-    private animationFrames: Map<string, number> = new Map();
+    private lastLines: DisplayLine[] = [];
 
     constructor(
         id: string,
@@ -63,8 +87,14 @@ export class Accordion extends BaseComponent {
             this.items.push(item);
         }
 
-        if (item.expanded) {
-            this.expandedIds.add(item.id);
+        const markExpanded = (node: AccordionItem) => {
+            if (node.expanded) this.expandedIds.add(node.id);
+            node.children?.forEach(markExpanded);
+        };
+        markExpanded(item);
+
+        if (this.selectedId === null && !item.disabled && !parentId) {
+            this.selectedId = item.id;
         }
 
         this.markDirty();
@@ -77,7 +107,8 @@ export class Accordion extends BaseComponent {
                     items.splice(i, 1);
                     return true;
                 }
-                if (items[i].children && removeRecursive(items[i].children)) {
+                const children = items[i].children;
+                if (children && removeRecursive(children)) {
                     return true;
                 }
             }
@@ -86,6 +117,9 @@ export class Accordion extends BaseComponent {
 
         removeRecursive(this.items);
         this.expandedIds.delete(itemId);
+        if (this.selectedId === itemId) {
+            this.selectedId = this.getFlatItems().find(f => !f.item.disabled)?.item.id ?? null;
+        }
         this.markDirty();
     }
 
@@ -93,7 +127,10 @@ export class Accordion extends BaseComponent {
         const item = this.findItem(itemId);
         if (item && !item.disabled) {
             if (!this.config.multiple) {
-                this.expandedIds.clear();
+                // Only one open section per level: close the siblings, keep the ancestors open
+                for (const sibling of this.siblingsOf(itemId)) {
+                    if (sibling.id !== itemId) this.expandedIds.delete(sibling.id);
+                }
             }
             this.expandedIds.add(itemId);
             this.markDirty();
@@ -154,217 +191,301 @@ export class Accordion extends BaseComponent {
         return null;
     }
 
-    handleInput(input: InputEvent): boolean {
-        if (input.type === 'key') {
-            switch (input.key) {
-                case 'up':
-                case 'ArrowUp':
-                    this.navigateUp();
-                    return true;
-                case 'down':
-                case 'ArrowDown':
-                    this.navigateDown();
-                    return true;
-                case 'left':
-                case 'ArrowLeft':
-                    this.navigateLeft();
-                    return true;
-                case 'right':
-                case 'ArrowRight':
-                    this.navigateRight();
-                    return true;
-                case 'enter':
-                case 'Return':
-                case ' ':
-                    this.toggleSelectedItem();
-                    return true;
-                case 'escape':
-                    this.blur();
-                    return true;
+    private siblingsOf(itemId: string, items: AccordionItem[] = this.items): AccordionItem[] {
+        if (items.some(i => i.id === itemId)) return items;
+        for (const item of items) {
+            if (item.children) {
+                const found = this.siblingsOf(itemId, item.children);
+                if (found.length) return found;
             }
-        } else if (input.type === 'mouse') {
+        }
+        return [];
+    }
+
+    private hasBody(item: AccordionItem): boolean {
+        return !!item.content || (!!item.children && item.children.length > 0);
+    }
+
+    handleInput(input: InputEvent): boolean {
+        if (input.type === 'key') this.followSelection = true;
+        if (input.type === 'mouse') {
             return this.handleMouseInput(input);
+        }
+        if (input.type !== 'key') return false;
+
+        switch (input.key) {
+            case 'up':
+            case 'ArrowUp':
+                this.moveSelection(-1);
+                return true;
+            case 'down':
+            case 'ArrowDown':
+                this.moveSelection(1);
+                return true;
+            case 'home':
+                this.moveSelection(-Infinity);
+                return true;
+            case 'end':
+                this.moveSelection(Infinity);
+                return true;
+            case 'left':
+            case 'ArrowLeft':
+                return this.navigateLeft();
+            case 'right':
+            case 'ArrowRight':
+                return this.navigateRight();
+            case 'enter':
+            case 'Return':
+            case 'space':
+            case ' ':
+                this.toggleSelectedItem();
+                return true;
+            case 'escape':
+                this.blur();
+                return true;
         }
 
         return false;
     }
 
-    private navigateUp(): void {
-        const flatItems = this.getFlatItems();
-        if (this.selectedIndex > 0) {
-            this.selectedIndex--;
+    /** Move the selection by `step` headers, skipping disabled ones. ±Infinity jumps to the ends. */
+    private moveSelection(step: number): void {
+        const flat = this.getFlatItems();
+        const enabled = flat.map((f, i) => (f.item.disabled ? -1 : i)).filter(i => i >= 0);
+        if (enabled.length === 0) return;
+
+        let target: number;
+        if (step === -Infinity) target = enabled[0];
+        else if (step === Infinity) target = enabled[enabled.length - 1];
+        else {
+            const current = this.currentIndex(flat);
+            target = current;
+            let i = current + step;
+            while (i >= 0 && i < flat.length) {
+                if (!flat[i].item.disabled) { target = i; break; }
+                i += step;
+            }
+        }
+
+        if (flat[target] && flat[target].item.id !== this.selectedId) {
+            this.selectedId = flat[target].item.id;
             this.markDirty();
         }
     }
 
-    private navigateDown(): void {
-        const flatItems = this.getFlatItems();
-        if (this.selectedIndex < flatItems.length - 1) {
-            this.selectedIndex++;
+    private navigateLeft(): boolean {
+        const flat = this.getFlatItems();
+        const current = flat[this.currentIndex(flat)];
+        if (!current) return false;
+        if (this.isExpanded(current.item.id) && this.config.collapsible) {
+            this.collapseItem(current.item.id);
+            return true;
+        }
+        if (current.parentId) {
+            this.selectedId = current.parentId;
             this.markDirty();
+            return true;
         }
+        return false;
     }
 
-    private navigateLeft(): void {
-        const selectedItem = this.getSelectedItem();
-        if (selectedItem && this.isExpanded(selectedItem.id)) {
-            this.collapseItem(selectedItem.id);
+    private navigateRight(): boolean {
+        const flat = this.getFlatItems();
+        const current = flat[this.currentIndex(flat)];
+        if (!current || current.item.disabled || !this.hasBody(current.item)) return false;
+        if (!this.isExpanded(current.item.id)) {
+            this.expandItem(current.item.id);
+            return true;
         }
-    }
-
-    private navigateRight(): void {
-        const selectedItem = this.getSelectedItem();
-        if (selectedItem && !this.isExpanded(selectedItem.id)) {
-            this.expandItem(selectedItem.id);
+        const firstChild = current.item.children?.find(c => !c.disabled);
+        if (firstChild) {
+            this.selectedId = firstChild.id;
+            this.markDirty();
+            return true;
         }
+        return false;
     }
 
     private toggleSelectedItem(): void {
         const selectedItem = this.getSelectedItem();
-        if (selectedItem && !selectedItem.disabled) {
+        if (selectedItem && !selectedItem.disabled && this.hasBody(selectedItem)) {
             this.toggleItem(selectedItem.id);
         }
     }
 
-    private getSelectedItem(): AccordionItem | null {
-        const flatItems = this.getFlatItems();
-        if (this.selectedIndex >= 0 && this.selectedIndex < flatItems.length) {
-            return flatItems[this.selectedIndex];
-        }
-        return null;
+    private currentIndex(flat: FlatItem[]): number {
+        const index = flat.findIndex(f => f.item.id === this.selectedId);
+        if (index !== -1) return index;
+        // The selected item was hidden (its parent collapsed): fall back to its nearest visible ancestor
+        const fallback = Math.max(0, flat.findIndex(f => !f.item.disabled));
+        if (flat[fallback]) this.selectedId = flat[fallback].item.id;
+        return fallback;
     }
 
-    private getFlatItems(): Array<AccordionItem & { _depth?: number }> {
-        const flat: Array<AccordionItem & { _depth?: number }> = [];
+    private getSelectedItem(): AccordionItem | null {
+        const flat = this.getFlatItems();
+        return flat[this.currentIndex(flat)]?.item ?? null;
+    }
 
-        const flatten = (items: AccordionItem[], depth: number = 0) => {
+    private getFlatItems(): FlatItem[] {
+        const flat: FlatItem[] = [];
+
+        const flatten = (items: AccordionItem[], depth: number, parentId: string | null) => {
             for (const item of items) {
-                flat.push({ ...item, _depth: depth });
-                if (this.isExpanded(item.id) && item.children) {
-                    flatten(item.children, depth + 1);
+                flat.push({ item, depth, parentId });
+                if (this.isExpanded(item.id) && item.children && depth + 1 < this.config.maxDepth) {
+                    flatten(item.children, depth + 1, item.id);
                 }
             }
         };
 
-        flatten(this.items);
+        flatten(this.items, 0, null);
         return flat;
     }
 
     private handleMouseInput(input: InputEvent): boolean {
-        if (!input.mouse) return false;
+        const mouse = getMouseEvent(input);
+        if (!mouse) return false;
+        const x = mouse.x - this.position.x;
+        const y = mouse.y - this.position.y;
+        if (x < 0 || y < 0 || x >= this.size.width || y >= this.size.height) return false;
 
-        const x = input.mouse.x - this.position.x;
-        const y = input.mouse.y - this.position.y;
-
-        const lines = this.renderToLines();
-        if (y >= 0 && y < lines.length) {
-            const line = lines[y];
-            const itemMatch = line.match(/\[([^\]]+)\]/);
-            if (itemMatch) {
-                const itemId = itemMatch[1];
-                const item = this.findItem(itemId);
-                if (item && !item.disabled) {
-                    this.toggleItem(itemId);
-                    return true;
-                }
-            }
+        if (mouse.action === 'scroll') {
+            this.scrollTop += mouse.button === 'wheel-up' ? -1 : 1;
+            this.followSelection = false;
+            this.markDirty();
+            return true;
         }
+        if (mouse.button !== 'left' || mouse.action !== 'press') return false;
 
-        return false;
+        const line = this.lastLines[this.scrollTop + y];
+        if (!line) return false;
+        const item = this.findItem(line.itemId);
+        if (!item || item.disabled) return false;
+
+        this.selectedId = item.id;
+        if (line.header && this.hasBody(item)) this.toggleItem(item.id);
+        this.markDirty();
+        return true;
     }
+
+    // ---------------------------------------------------------------- styling
+
+    private paint(text: string, style: Style): string {
+        if (!text) return '';
+        const colors = this.theme.getCurrentTheme().colors;
+        const caps = this.theme.getColorCapabilities();
+        const resolve = (c: keyof ColorScheme | number) => (typeof c === 'number' ? c : colors[c]);
+        let prefix = '';
+        if (style.bold) prefix += AnsiUtils.bold();
+        if (style.dim) prefix += AnsiUtils.dim();
+        if (caps === 0) {
+            if (style.bg !== undefined) prefix += AnsiUtils.reverse();
+        } else {
+            if (style.fg !== undefined) prefix += colorCode(resolve(style.fg), false);
+            if (style.bg !== undefined) prefix += colorCode(resolve(style.bg), true);
+        }
+        return prefix ? prefix + text + AnsiUtils.reset() : text;
+    }
+
+    private border(text: string): string {
+        const color = this.theme.getCurrentTheme().borders.color;
+        return color === undefined ? text : this.paint(text, { fg: color });
+    }
+
+    // ----------------------------------------------------------------- render
 
     render(): string {
-        const lines = this.renderToLines();
-        return lines.slice(0, this.size.height).join('\n');
-    }
+        const { width, height } = this.size;
+        const lines = this.buildLines(width);
+        this.lastLines = lines;
 
-    private renderToLines(): string[] {
-        const lines: string[] = [];
-        const theme = this.theme.getCurrentTheme();
-        const flatItems = this.getFlatItems();
+        // Keep the selected header in view, and as much of its open body as fits
+        const headerLine = lines.findIndex(l => l.header && l.itemId === this.selectedId);
+        if (this.followSelection && headerLine !== -1 && height > 0) {
+            let bodyEnd = headerLine;
+            while (bodyEnd + 1 < lines.length && !lines[bodyEnd + 1].header && lines[bodyEnd + 1].itemId === this.selectedId) bodyEnd++;
+            if (bodyEnd >= this.scrollTop + height) this.scrollTop = bodyEnd - height + 1;
+            if (headerLine >= this.scrollTop + height) this.scrollTop = headerLine - height + 1;
+            if (headerLine < this.scrollTop) this.scrollTop = headerLine;
+        }
+        this.scrollTop = Math.max(0, Math.min(this.scrollTop, Math.max(0, lines.length - height)));
 
-        for (let i = 0; i < flatItems.length; i++) {
-            const item = flatItems[i];
-            const depth = item._depth || 0;
-            const isExpanded = this.isExpanded(item.id);
-            const isSelected = this.state.focused && i === this.selectedIndex;
-
-            let line = ' '.repeat(depth * this.config.indentSize);
-
-            if (this.config.showIcons) {
-                const icon = item.icon || (item.children && item.children.length > 0 ? '📁' : '📄');
-                line += icon + ' ';
-            }
-
-            const expandedChar = isExpanded ? '▼' : '▶';
-            const hasChildren = item.children && item.children.length > 0;
-            const toggleChar = hasChildren ? expandedChar : ' ';
-
-            line += '[' + toggleChar + '] ';
-
-            let title = item.title;
-            if (isSelected) {
-                title = this.theme.applyTypography(title, 'button');
-                title = this.theme.applyColor(title, 'primary');
-            } else if (item.disabled) {
-                title = this.theme.applyColor(title, 'textDisabled');
-            } else {
-                title = this.theme.applyColor(title, 'textPrimary');
-            }
-
-            line += title;
-
-            if (this.config.showBorders && depth === 0) {
-                line = this.theme.applyBorderColor('├─ ') + line;
-            }
-
-            lines.push(line);
-
-            if (isExpanded && item.content) {
-                const contentLines = this.renderContent(item.content, depth + 1);
-                lines.push(...contentLines);
-            }
+        const visible = lines.slice(this.scrollTop, this.scrollTop + height).map(l => l.text);
+        const moreAbove = this.scrollTop > 0;
+        const moreBelow = this.scrollTop + height < lines.length;
+        if (width >= 2 && visible.length > 0) {
+            const hint = (row: number, glyph: string) => {
+                visible[row] = AnsiUtils.fit(visible[row], width - 1) + this.paint(glyph, { fg: 'muted' });
+            };
+            const unicode = this.theme.isUnicodeSupported();
+            if (moreAbove) hint(0, unicode ? '↑' : '^');
+            if (moreBelow) hint(visible.length - 1, unicode ? '↓' : 'v');
         }
 
-        return lines;
+        this.markClean();
+        return fitFrame(visible, width, height);
     }
 
-    private renderContent(content: string, depth: number): string[] {
-        const lines: string[] = [];
-        const theme = this.theme.getCurrentTheme();
-        const indent = ' '.repeat((depth + 1) * this.config.indentSize);
-        const maxWidth = this.size.width - indent.length;
+    private buildLines(width: number): DisplayLine[] {
+        const lines: DisplayLine[] = [];
+        if (width <= 0) return lines;
 
-        if (this.config.wrapContent) {
-            const words = content.split(' ');
-            let currentLine = '';
+        const flat = this.getFlatItems();
+        const selectedIndex = this.currentIndex(flat);
+        const unicode = this.theme.isUnicodeSupported();
 
-            for (const word of words) {
-                const testLine = currentLine ? currentLine + ' ' + word : word;
-                if (testLine.length <= maxWidth) {
-                    currentLine = testLine;
-                } else {
-                    if (currentLine) {
-                        lines.push(indent + this.theme.applyColor(currentLine, 'textSecondary'));
-                        currentLine = word;
-                    } else {
-                        lines.push(indent + this.theme.applyColor(word.substring(0, maxWidth), 'textSecondary'));
-                        currentLine = word.substring(maxWidth);
-                    }
+        flat.forEach((entry, index) => {
+            const { item, depth } = entry;
+            const expanded = this.isExpanded(item.id);
+            const isSelected = index === selectedIndex;
+            const indent = ' '.repeat(1 + depth * this.config.indentSize);
+
+            const chevron = this.hasBody(item)
+                ? (expanded ? (unicode ? '▾' : 'v') : (unicode ? '▸' : '>'))
+                : (unicode ? '·' : '-');
+            const icon = this.config.showIcons && item.icon ? item.icon + ' ' : '';
+            const headerPlain = AnsiUtils.fit(
+                AnsiUtils.truncate(`${indent}${chevron} ${icon}${item.title}`, width - 1, '…'),
+                width
+            );
+
+            let text: string;
+            if (isSelected && this.state.focused && !item.disabled) {
+                text = this.paint(headerPlain, { fg: 'selectionText', bg: 'selection', bold: true });
+            } else if (item.disabled) {
+                text = this.paint(headerPlain, { fg: 'textDisabled', dim: true });
+            } else {
+                const prefix = `${indent}${chevron} `;
+                const rest = headerPlain.slice(prefix.length);
+                text = this.paint(prefix, { fg: expanded ? 'primary' : 'muted' }) +
+                    this.paint(rest, { fg: isSelected || expanded ? 'textPrimary' : 'textSecondary', bold: expanded || isSelected });
+            }
+            lines.push({ text, itemId: item.id, header: true });
+
+            if (expanded && item.content) {
+                const rail = this.config.showBorders ? this.theme.getBorderChars().vertical : ' ';
+                const textWidth = Math.max(1, width - indent.length - 4);
+                const body = this.config.wrapContent
+                    ? wrapText(item.content, textWidth)
+                    : item.content.split('\n').map(l => AnsiUtils.truncate(l, textWidth, '…'));
+                for (const row of body) {
+                    lines.push({
+                        text: indent + this.border(rail) + ' ' + this.paint(row, { fg: 'textSecondary' }),
+                        itemId: item.id,
+                        header: false
+                    });
                 }
             }
-
-            if (currentLine) {
-                lines.push(indent + this.theme.applyColor(currentLine, 'textSecondary'));
-            }
-        } else {
-            const contentLines = content.split('\n');
-            for (const line of contentLines) {
-                const truncated = line.length > maxWidth ? line.substring(0, maxWidth - 3) + '...' : line;
-                lines.push(indent + this.theme.applyColor(truncated, 'textSecondary'));
-            }
-        }
+        });
 
         return lines;
     }
+}
+
+function colorCode(color: number, background: boolean): string {
+    if (color < 16) {
+        return background ? AnsiUtils.setBackgroundColor(color) : AnsiUtils.setForegroundColor(color);
+    }
+    return background ? AnsiUtils.setBackgroundColor256(color) : AnsiUtils.setForegroundColor256(color);
 }

@@ -1,6 +1,7 @@
 import { BaseComponent } from './base-component';
 import type { InputEvent, Position, Size, ValidationState } from './types';
 import { AnsiUtils } from './ansi-utils';
+import { fitFrame } from './render-utils';
 import { ThemeManager } from './theme';
 import { getMouseEvent } from './input-manager';
 
@@ -75,7 +76,9 @@ const BORDER_CHARS = {
         bottomLeft: '└',
         bottomRight: '┘',
         horizontal: '─',
-        vertical: '│'
+        vertical: '│',
+        leftT: '├',
+        rightT: '┤'
     },
     double: {
         topLeft: '╔',
@@ -83,7 +86,9 @@ const BORDER_CHARS = {
         bottomLeft: '╚',
         bottomRight: '╝',
         horizontal: '═',
-        vertical: '║'
+        vertical: '║',
+        leftT: '╠',
+        rightT: '╣'
     },
     rounded: {
         topLeft: '╭',
@@ -91,7 +96,9 @@ const BORDER_CHARS = {
         bottomLeft: '╰',
         bottomRight: '╯',
         horizontal: '─',
-        vertical: '│'
+        vertical: '│',
+        leftT: '├',
+        rightT: '┤'
     },
     thick: {
         topLeft: '┏',
@@ -99,7 +106,9 @@ const BORDER_CHARS = {
         bottomLeft: '┗',
         bottomRight: '┛',
         horizontal: '━',
-        vertical: '┃'
+        vertical: '┃',
+        leftT: '┣',
+        rightT: '┫'
     }
 };
 
@@ -184,6 +193,55 @@ export abstract class BaseFormField implements FormField {
 
     abstract handleInput(input: InputEvent): boolean;
     abstract render(width: number, focused: boolean): string;
+
+    /**
+     * The label line: bold cyan while the field is active, red with an error,
+     * plain otherwise.
+     */
+    protected renderLabel(active: boolean): string {
+        const text = this.label + ':';
+        if (this.disabled) return AnsiUtils.colorText(text, 8);
+        if (active) return AnsiUtils.bold() + AnsiUtils.colorText(text, 6);
+        if (this.error) return AnsiUtils.colorText(text, 1);
+        return AnsiUtils.colorText(text, 7);
+    }
+
+    /**
+     * Wrap a field body (already `width` cells) in brackets colored by state.
+     */
+    protected frameField(body: string, active: boolean): string {
+        if (this.disabled) return AnsiUtils.colorText('[' + AnsiUtils.stripAnsi(body) + ']', 8);
+        const color = active ? 6 : this.error ? 1 : undefined;
+        const bracket = (ch: string) => (color === undefined ? ch : AnsiUtils.colorText(ch, color));
+        return bracket('[') + (active ? AnsiUtils.bold() + body + AnsiUtils.reset() : body) + bracket(']');
+    }
+
+    /**
+     * Text of a single-line input: the value scrolled so the cursor stays
+     * visible, the cursor drawn inverted, and a dim placeholder when empty.
+     */
+    protected renderInputBody(value: string, cursor: number, width: number, active: boolean, placeholder?: string): string {
+        const inverted = (ch: string) => AnsiUtils.reverse() + ch + AnsiUtils.reset();
+        const chars = [...value];
+        if (chars.length === 0) {
+            const hint = placeholder
+                ? AnsiUtils.colorText(AnsiUtils.truncate(placeholder, Math.max(0, width - (active ? 1 : 0)), '…'), 8)
+                : '';
+            return AnsiUtils.padEnd((active ? inverted(' ') : '') + hint, width);
+        }
+        if (!active) {
+            return AnsiUtils.padEnd(AnsiUtils.truncate(value, width, '…'), width);
+        }
+        const pos = Math.max(0, Math.min(cursor, chars.length));
+        // Leave room for the cursor cell after the text
+        const offset = Math.max(0, pos - width + 1);
+        const visible = chars.slice(offset, offset + width);
+        const at = pos - offset;
+        const before = visible.slice(0, at).join('');
+        const under = visible[at] ?? ' ';
+        const after = visible.slice(at + 1).join('');
+        return AnsiUtils.fit(before + inverted(under) + after, width);
+    }
 }
 
 /**
@@ -279,51 +337,20 @@ export class TextInput extends BaseFormField {
         
         // Render label
         if (this.label) {
-            lines.push(AnsiUtils.colorText(this.label + ':', 7));
+            lines.push(this.renderLabel(focused && this.focused));
         }
         
         // Calculate field width
         const fieldWidth = width - 2; // Account for borders/padding
         
-        // Prepare field value (masked for password fields)
-        let displayValue = String(this.value || '');
+        // Field value (masked for password fields)
+        let displayValue = String(this.value ?? '');
         if (this.type === 'password' && displayValue) {
             displayValue = '•'.repeat([...displayValue].length);
         }
-        if (!displayValue && this.placeholder && !focused) {
-            displayValue = this.placeholder;
-        }
-        
-        // Truncate if too long
-        if (displayValue.length > fieldWidth) {
-            displayValue = displayValue.substring(0, fieldWidth - 3) + '...';
-        }
-        
-        // Add cursor if focused
-        if (focused && this.focused) {
-            const beforeCursor = displayValue.slice(0, this.cursorPosition);
-            const atCursor = displayValue[this.cursorPosition] || ' ';
-            const afterCursor = displayValue.slice(this.cursorPosition + 1);
-            
-            displayValue = beforeCursor + 
-                          AnsiUtils.colorText(atCursor, 0, 7) + // Inverted colors for cursor
-                          afterCursor;
-        }
-        
-        // Pad to width
-        const paddedValue = displayValue + ' '.repeat(Math.max(0, fieldWidth - AnsiUtils.visibleLength(displayValue)));
-        
-        // Apply styling
-        let fieldLine = '';
-        if (this.disabled) {
-            fieldLine = AnsiUtils.colorText('[' + paddedValue + ']', 8);
-        } else if (focused && this.focused) {
-            fieldLine = '[' + AnsiUtils.colorText(paddedValue, 15) + ']';
-        } else if (this.error) {
-            fieldLine = '[' + AnsiUtils.colorText(paddedValue, 1) + ']';
-        } else {
-            fieldLine = '[' + paddedValue + ']';
-        }
+        const active = focused && this.focused;
+        const body = this.renderInputBody(displayValue, this.cursorPosition, fieldWidth, active, this.placeholder);
+        const fieldLine = this.frameField(body, active);
         
         lines.push(fieldLine);
         
@@ -494,7 +521,7 @@ export class NumberInput extends BaseFormField {
         
         // Render label
         if (this.label) {
-            lines.push(AnsiUtils.colorText(this.label + ':', 7));
+            lines.push(this.renderLabel(focused && this.focused));
         }
         
         // Calculate field width
@@ -505,31 +532,8 @@ export class NumberInput extends BaseFormField {
             Number(this.value).toFixed(this.decimals) : 
             String(this.value);
         
-        // Add cursor if focused
-        if (focused && this.focused) {
-            const beforeCursor = displayValue.slice(0, this.cursorPosition);
-            const atCursor = displayValue[this.cursorPosition] || ' ';
-            const afterCursor = displayValue.slice(this.cursorPosition + 1);
-            
-            displayValue = beforeCursor + 
-                          AnsiUtils.colorText(atCursor, 0, 7) +
-                          afterCursor;
-        }
-        
-        // Pad to width
-        const paddedValue = displayValue + ' '.repeat(Math.max(0, fieldWidth - AnsiUtils.visibleLength(displayValue)));
-        
-        // Apply styling
-        let fieldLine = '';
-        if (this.disabled) {
-            fieldLine = AnsiUtils.colorText('[' + paddedValue + ']', 8);
-        } else if (focused && this.focused) {
-            fieldLine = '[' + AnsiUtils.colorText(paddedValue, 15) + ']';
-        } else if (this.error) {
-            fieldLine = '[' + AnsiUtils.colorText(paddedValue, 1) + ']';
-        } else {
-            fieldLine = '[' + paddedValue + ']';
-        }
+        const active = focused && this.focused;
+        const fieldLine = this.frameField(this.renderInputBody(displayValue, this.cursorPosition, fieldWidth, active), active);
         
         lines.push(fieldLine);
         
@@ -838,7 +842,7 @@ export class SelectField extends BaseFormField {
         const isActive = focused && this.focused;
 
         if (this.label) {
-            lines.push(AnsiUtils.colorText(this.label + ':', 7));
+            lines.push(this.renderLabel(focused && this.focused));
         }
 
         const fieldWidth = Math.max(4, width - 2);
@@ -848,15 +852,7 @@ export class SelectField extends BaseFormField {
         let display = AnsiUtils.fit(text, fieldWidth - 2) + ' ' + arrow;
         if (!selected) display = AnsiUtils.colorText(display, 8);
 
-        if (this.disabled) {
-            lines.push(AnsiUtils.colorText('[' + AnsiUtils.stripAnsi(display) + ']', 8));
-        } else if (isActive) {
-            lines.push('[' + AnsiUtils.colorText(AnsiUtils.stripAnsi(display), 15) + ']');
-        } else if (this.error) {
-            lines.push('[' + AnsiUtils.colorText(AnsiUtils.stripAnsi(display), 1) + ']');
-        } else {
-            lines.push('[' + display + ']');
-        }
+        lines.push(this.frameField(display, isActive));
 
         if (this.open) {
             const end = Math.min(this.options.length, this.scrollTop + this.maxVisibleOptions);
@@ -964,16 +960,20 @@ export class CheckboxField extends BaseFormField {
 
     render(width: number, focused: boolean): string {
         const unicode = ThemeManager.getInstance().isUnicodeSupported();
-        const mark = this.isChecked() ? (unicode ? '✔' : 'x') : ' ';
-        let line = `[${mark}] ${this.text}`;
-        line = AnsiUtils.truncate(line, Math.max(4, width), '…');
-
+        const checked = this.isChecked();
+        const mark = checked ? (unicode ? '✔' : 'x') : ' ';
+        const active = focused && this.focused;
+        const text = AnsiUtils.truncate(this.text, Math.max(1, width - 4), '…');
+        let line: string;
         if (this.disabled) {
-            line = AnsiUtils.colorText(line, 8);
-        } else if (focused && this.focused) {
-            line = AnsiUtils.colorText(line, 15);
-        } else if (this.error) {
-            line = AnsiUtils.colorText(line, 1);
+            line = AnsiUtils.colorText(`[${mark}] ${text}`, 8);
+        } else {
+            const boxColor = active ? 6 : this.error ? 1 : undefined;
+            const bracket = (ch: string) => (boxColor === undefined ? ch : AnsiUtils.colorText(ch, boxColor));
+            const box = bracket('[') + (checked ? AnsiUtils.colorText(mark, 2) : mark) + bracket(']');
+            const label = active ? AnsiUtils.bold() + AnsiUtils.colorText(text, 6)
+                : this.error ? AnsiUtils.colorText(text, 1) : text;
+            line = `${box} ${label}`;
         }
 
         const lines = [line];
@@ -1318,99 +1318,110 @@ export class Form extends BaseComponent {
     }
 
     /**
+     * Set the form size. A form given a size keeps it: when the fields don't
+     * fit, they scroll to keep the focused field visible.
+     */
+    setSize(size: Size): void {
+        this.explicitSize = true;
+        super.setSize(size);
+    }
+
+    /**
      * Render the form
      */
     render(): string {
-        const lines: string[] = [];
         const borderChars = BORDER_CHARS[this.options.borderStyle || 'single'];
-        const hasBorder = this.options.showBorder;
+        const hasBorder = !!this.options.showBorder;
         const hasTitle = !!this.options.title;
-        const innerWidth = this.size.width - (hasBorder ? 2 : 0);
-        
-        // Top border
+        const innerWidth = Math.max(0, this.size.width - (hasBorder ? 2 : 0));
+        const row = (content: string) => {
+            const fitted = AnsiUtils.fit(content, innerWidth);
+            return hasBorder ? borderChars.vertical + fitted + borderChars.vertical : fitted;
+        };
+
+        // Header: top border, title, separator
+        const header: string[] = [];
         if (hasBorder) {
-            const topBorder = borderChars.topLeft + 
-                             borderChars.horizontal.repeat(this.size.width - 2) + 
-                             borderChars.topRight;
-            lines.push(topBorder);
+            header.push(borderChars.topLeft + borderChars.horizontal.repeat(innerWidth) + borderChars.topRight);
         }
-        
-        // Title
         if (hasTitle) {
-            const title = this.options.title!;
-            const centeredTitle = this.centerText(title, innerWidth);
-            const titleLine = hasBorder ? 
-                borderChars.vertical + AnsiUtils.colorText(centeredTitle, 7) + borderChars.vertical :
-                AnsiUtils.colorText(centeredTitle, 7);
-            lines.push(titleLine);
-            
-            // Separator
-            const separator = hasBorder ?
-                borderChars.vertical + borderChars.horizontal.repeat(innerWidth) + borderChars.vertical :
-                borderChars.horizontal.repeat(innerWidth);
-            lines.push(separator);
+            const title = AnsiUtils.truncate(this.options.title!, innerWidth, '…');
+            header.push(row(AnsiUtils.bold() + this.centerText(title, innerWidth) + AnsiUtils.reset()));
+            header.push(hasBorder
+                ? (borderChars.leftT || borderChars.vertical) + borderChars.horizontal.repeat(innerWidth) + (borderChars.rightT || borderChars.vertical)
+                : borderChars.horizontal.repeat(innerWidth));
         }
-        
-        // Render fields
-        this.fieldRows = [];
+
+        // Body: fields separated by blank lines
+        const leftLabels = this.options.labelPosition === 'left' && this.options.showLabels !== false;
+        const labelWidth = leftLabels
+            ? Math.min(Math.floor(innerWidth / 3), Math.max(0, ...this.fields.map(f => AnsiUtils.visibleLength(f.label) + 2)))
+            : 0;
+        const body: string[] = [];
+        const rows: Array<{ start: number; end: number }> = [];
         for (let i = 0; i < this.fields.length; i++) {
             const field = this.fields[i];
             const isFocused = i === this.currentFieldIndex && this.state.focused;
-            const fieldLines = field.render(innerWidth - 2, isFocused).split('\n');
-            this.fieldRows.push({ start: lines.length, end: lines.length + fieldLines.length });
-            
-            for (const fieldLine of fieldLines) {
-                const paddedLine = ' ' + AnsiUtils.fit(fieldLine, Math.max(0, innerWidth - 1));
-                const line = hasBorder ?
-                    borderChars.vertical + paddedLine + borderChars.vertical :
-                    paddedLine;
-                lines.push(line);
+            let fieldLines: string[];
+            if (leftLabels) {
+                // Render the field without its own label and put ours on the left
+                const label = field.label;
+                field.label = '';
+                fieldLines = field.render(Math.max(4, innerWidth - 2 - labelWidth), isFocused).split('\n').filter((l, n) => n > 0 || l !== '');
+                field.label = label;
+                const active = isFocused && !field.disabled;
+                const text = AnsiUtils.padEnd(AnsiUtils.truncate(label ? label + ':' : '', labelWidth - 1, '…'), labelWidth);
+                const styled = field.disabled ? AnsiUtils.colorText(text, 8)
+                    : active ? AnsiUtils.bold() + AnsiUtils.colorText(text, 6)
+                    : field.error ? AnsiUtils.colorText(text, 1) : text;
+                fieldLines = fieldLines.map((l, n) => (n === 0 ? styled : ' '.repeat(labelWidth)) + l);
+            } else {
+                fieldLines = field.render(Math.max(4, innerWidth - 2), isFocused).split('\n');
             }
-            
-            // Add spacing between fields
-            if (i < this.fields.length - 1) {
-                const spacer = ' '.repeat(innerWidth);
-                const spacerLine = hasBorder ?
-                    borderChars.vertical + spacer + borderChars.vertical :
-                    spacer;
-                lines.push(spacerLine);
-            }
-        }
-        
-        // Separator before buttons
-        const buttonSeparator = ' '.repeat(innerWidth);
-        const buttonSeparatorLine = hasBorder ?
-            borderChars.vertical + buttonSeparator + borderChars.vertical :
-            buttonSeparator;
-        lines.push(buttonSeparatorLine);
-        
-        // Render buttons
-        const submitButton = `[${this.options.submitText}]`;
-        const cancelButton = `[${this.options.cancelText}]`;
-        const buttons = `  ${submitButton}  ${cancelButton}`;
-        const centeredButtons = this.centerText(buttons, innerWidth);
-        const buttonLine = hasBorder ?
-            borderChars.vertical + centeredButtons + borderChars.vertical :
-            centeredButtons;
-        lines.push(buttonLine);
-        
-        // Bottom border
-        if (hasBorder) {
-            const bottomBorder = borderChars.bottomLeft + 
-                               borderChars.horizontal.repeat(this.size.width - 2) + 
-                               borderChars.bottomRight;
-            lines.push(bottomBorder);
-        }
-        
-        // Grow or shrink with content (e.g. while a dropdown is open)
-        if (!this.explicitSize) {
-            this.size = { width: this.size.width, height: lines.length };
+            rows.push({ start: body.length, end: body.length + fieldLines.length });
+            for (const fieldLine of fieldLines) body.push(row(' ' + fieldLine));
+            if (i < this.fields.length - 1 && !leftLabels) body.push(row(''));
         }
 
-        // Mark as clean
+        // Footer: blank line, buttons, bottom border
+        const buttons = `[${this.options.submitText}]  [${this.options.cancelText}]`;
+        const footer = [row(''), row(this.centerText(buttons, innerWidth))];
+        if (hasBorder) {
+            footer.push(borderChars.bottomLeft + borderChars.horizontal.repeat(innerWidth) + borderChars.bottomRight);
+        }
+
+        // Grow or shrink with content (e.g. while a dropdown is open), unless sized
+        if (!this.explicitSize) {
+            this.size = { width: this.size.width, height: header.length + body.length + footer.length };
+        }
+
+        // Scroll the body so the focused field fits, pad it so the buttons
+        // stay at the bottom
+        const room = Math.max(0, this.size.height - header.length - footer.length);
+        let offset = 0;
+        if (body.length > room) {
+            const focused = rows[this.currentFieldIndex];
+            if (focused) {
+                if (focused.end > room) offset = focused.end - room;
+                if (focused.start < offset) offset = focused.start;
+            }
+            offset = Math.max(0, Math.min(offset, body.length - room));
+        }
+        const visible = body.slice(offset, offset + room);
+        while (visible.length < room) visible.push(row(''));
+        if (hasBorder && room > 0) {
+            // Scroll hints in the right border
+            const hint = (i: number, ch: string) => {
+                visible[i] = AnsiUtils.truncate(visible[i], this.size.width - 1) + AnsiUtils.colorText(ch, 8);
+            };
+            if (offset > 0) hint(0, '↑');
+            if (offset + room < body.length) hint(room - 1, '↓');
+        }
+
+        this.fieldRows = rows.map(r => ({ start: header.length + r.start - offset, end: header.length + r.end - offset }));
+
         this.markClean();
-        
-        return lines.join('\n');
+        return fitFrame([...header, ...visible, ...footer], this.size.width, this.size.height);
     }
 
     /**

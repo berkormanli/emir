@@ -1,6 +1,9 @@
 import { BaseComponent } from '../../base-component';
 import { InputEvent, Position, Size } from '../../types';
-import { ThemeManager } from '../../theme';
+import { ColorScheme, ThemeManager } from '../../theme';
+import { AnsiUtils } from '../../ansi-utils';
+import { getMouseEvent } from '../../input-manager';
+import { fitFrame } from '../../render-utils';
 
 export interface StatusItem {
     id: string;
@@ -10,6 +13,7 @@ export interface StatusItem {
     color?: 'primary' | 'secondary' | 'success' | 'warning' | 'error' | 'info' | 'textPrimary' | 'textSecondary';
     tooltip?: string;
     action?: () => void;
+    /** Higher priority items are kept longer when the bar is too narrow. Default 0. */
     priority?: number;
 }
 
@@ -29,14 +33,41 @@ export interface StatusBarConfig {
     hideDelay?: number;
 }
 
+interface Style {
+    fg?: keyof ColorScheme | number;
+    bg?: keyof ColorScheme | number;
+    bold?: boolean;
+    dim?: boolean;
+}
+
+/** Something drawn in the bar: a status item, or the inline progress bar. */
+interface Entry {
+    section: number;
+    order: number;
+    item: StatusItem | null;
+    width: number;
+    priority: number;
+}
+
+interface PlacedItem {
+    item: StatusItem;
+    x0: number;
+    x1: number;
+}
+
+const SECTION_GAP = 2;
+const INLINE_BAR_WIDTH = 10;
+const INLINE_BAR_MIN = 5;
+
 export class StatusBar extends BaseComponent {
-    private sections: StatusItem[][] = [];
+    private sections: StatusItem[][] = [[], [], []];
     private config: Required<StatusBarConfig>;
     private theme: ThemeManager;
     private progress = 0;
     private isHovered = false;
     private hoveredItemId: string | null = null;
     private lastInteraction = Date.now();
+    private lastPlaced: PlacedItem[] = [];
 
     constructor(
         id: string,
@@ -59,10 +90,13 @@ export class StatusBar extends BaseComponent {
             hideDelay: config.hideDelay ?? 3000
         };
         this.theme = ThemeManager.getInstance();
+        if (config.sections) this.setSections(config.sections);
     }
 
-    addItem(item: StatusItem, section: 'left' | 'center' | 'right' = 'left'): void {
-        const sectionIndex = section === 'left' ? 0 : section === 'center' ? 1 : 2;
+    /** Add (or replace, by id) an item. The section defaults to the item's `position`. */
+    addItem(item: StatusItem, section?: 'left' | 'center' | 'right'): void {
+        const where = section ?? item.position ?? 'left';
+        const sectionIndex = where === 'left' ? 0 : where === 'center' ? 1 : 2;
         if (!this.sections[sectionIndex]) {
             this.sections[sectionIndex] = [];
         }
@@ -72,7 +106,6 @@ export class StatusBar extends BaseComponent {
             this.sections[sectionIndex][existingIndex] = item;
         } else {
             this.sections[sectionIndex].push(item);
-            this.sections[sectionIndex].sort((a, b) => (b.priority ?? 0) - (a.priority ?? 0));
         }
 
         this.lastInteraction = Date.now();
@@ -112,10 +145,9 @@ export class StatusBar extends BaseComponent {
         return this.progress;
     }
 
+    /** Replace all items: `[left, center, right]`. Items are drawn in the given order. */
     setSections(sections: StatusItem[][]): void {
-        this.sections = sections.map(section =>
-            [...section].sort((a, b) => (b.priority ?? 0) - (a.priority ?? 0))
-        );
+        this.sections = [0, 1, 2].map(i => [...(sections[i] ?? [])]);
         this.lastInteraction = Date.now();
         this.markDirty();
     }
@@ -135,12 +167,14 @@ export class StatusBar extends BaseComponent {
     }
 
     private handleMouseInput(input: InputEvent): boolean {
-        if (!input.mouse) return false;
+        const mouse = getMouseEvent(input);
+        if (!mouse) return false;
 
-        const x = input.mouse.x - this.position.x;
-        const y = input.mouse.y - this.position.y;
+        const x = mouse.x - this.position.x;
+        const y = mouse.y - this.position.y;
+        const placed = y === 0 ? this.lastPlaced.find(p => x >= p.x0 && x < p.x1) : undefined;
 
-        if (y !== 0 && (!this.config.showProgressBar || y !== 0)) {
+        if (!placed) {
             if (this.isHovered) {
                 this.isHovered = false;
                 this.hoveredItemId = null;
@@ -149,210 +183,218 @@ export class StatusBar extends BaseComponent {
             return false;
         }
 
-        const clickedItem = this.getItemAtPosition(x);
-        if (clickedItem) {
-            if (input.mouse.action === 'press') {
-                this.isHovered = true;
-                this.hoveredItemId = clickedItem.id;
-                this.markDirty();
-            } else if (input.mouse.action === 'release' && this.isHovered) {
-                if (clickedItem.action) {
-                    clickedItem.action();
-                }
-                this.isHovered = false;
-                this.hoveredItemId = null;
-                this.markDirty();
-                return true;
-            }
-        } else {
-            if (this.isHovered) {
-                this.isHovered = false;
-                this.hoveredItemId = null;
-                this.markDirty();
-            }
+        if (mouse.action === 'press' && mouse.button === 'left') {
+            this.isHovered = true;
+            this.hoveredItemId = placed.item.id;
+            this.markDirty();
+            return true;
+        }
+        if (mouse.action === 'release' && this.isHovered) {
+            const clicked = this.hoveredItemId === placed.item.id;
+            this.isHovered = false;
+            this.hoveredItemId = null;
+            this.markDirty();
+            if (clicked && placed.item.action) placed.item.action();
+            return true;
         }
 
         return false;
     }
 
-    private getItemAtPosition(x: number): StatusItem | null {
-        const sections = this.renderSections();
-        let currentX = 0;
+    // ---------------------------------------------------------------- styling
 
-        for (let i = 0; i < 3; i++) {
-            const sectionText = sections[i];
-            const sectionWidth = this.stripAnsiCodes(sectionText).length;
-
-            if (x >= currentX && x < currentX + sectionWidth) {
-                const relativeX = x - currentX;
-                const items = this.sections[i];
-
-                let itemX = 0;
-                for (const item of items) {
-                    const itemWidth = this.getItemWidth(item);
-                    if (relativeX >= itemX && relativeX < itemX + itemWidth) {
-                        return item;
-                    }
-                    itemX += itemWidth + 2;
-                }
-            }
-
-            currentX += sectionWidth;
-
-            if (i < 2) {
-                const remainingWidth = this.size.width - currentX;
-                if (i === 0) {
-                    currentX += Math.floor(remainingWidth / 3);
-                } else if (i === 1) {
-                    currentX += Math.floor(remainingWidth / 2);
-                }
-            }
+    private paint(text: string, style: Style): string {
+        if (!text) return '';
+        const colors = this.theme.getCurrentTheme().colors;
+        const caps = this.theme.getColorCapabilities();
+        const resolve = (c: keyof ColorScheme | number) => (typeof c === 'number' ? c : colors[c]);
+        let prefix = '';
+        if (style.bold) prefix += AnsiUtils.bold();
+        if (style.dim) prefix += AnsiUtils.dim();
+        if (caps === 0) {
+            if (style.bg !== undefined) prefix += AnsiUtils.reverse();
+        } else {
+            if (style.fg !== undefined) prefix += colorCode(resolve(style.fg), false);
+            if (style.bg !== undefined) prefix += colorCode(resolve(style.bg), true);
         }
-
-        return null;
+        return prefix ? prefix + text + AnsiUtils.reset() : text;
     }
 
-    private getItemWidth(item: StatusItem): number {
-        let width = item.text.length;
-        if (item.icon) width += 2;
-        return width;
+    private separator(): string {
+        const color = this.theme.getCurrentTheme().borders.color;
+        const glyph = this.theme.isUnicodeSupported() ? ' │ ' : ' | ';
+        return color === undefined ? glyph : this.paint(glyph, { fg: color });
     }
 
-    private renderSections(): [string, string, string] {
-        const leftSection = this.renderSection(0);
-        const centerSection = this.renderSection(1);
-        const rightSection = this.renderSection(2);
+    // ----------------------------------------------------------------- layout
 
-        return [leftSection, centerSection, rightSection];
+    private itemPlain(item: StatusItem): string {
+        return (item.icon ? item.icon + ' ' : '') + item.text;
     }
 
-    private renderSection(index: number): string {
-        const section = this.sections[index] ?? [];
-        const theme = this.theme.getCurrentTheme();
+    private renderItem(item: StatusItem, maxWidth?: number): string {
+        let text = this.itemPlain(item);
+        if (maxWidth !== undefined) text = AnsiUtils.truncate(text, maxWidth, '…');
+        if (this.hoveredItemId === item.id) return this.paint(text, { fg: 'selectionText', bg: 'hover' });
+        if (item.color) return this.paint(text, { fg: item.color, bold: true });
+        return this.paint(text, { fg: 'textSecondary' });
+    }
+
+    private progressText(): { label: string; percent: string } {
+        const cfg = this.config.progressBar;
+        return {
+            label: cfg.showLabel && cfg.label ? cfg.label : '',
+            percent: cfg.showPercentage ? `${Math.round(this.progress)}%` : ''
+        };
+    }
+
+    /** Label, bar and percentage, joined by spaces, `barWidth` cells of bar. */
+    private renderProgress(barWidth: number): string {
+        const cfg = this.config.progressBar;
+        const { label, percent } = this.progressText();
+        const unicode = this.theme.isUnicodeSupported();
+        const filled = Math.round((this.progress / 100) * barWidth);
+        const bar = this.paint((unicode ? '█' : '#').repeat(filled), { fg: cfg.color ?? 'primary' }) +
+            this.paint((unicode ? '░' : '-').repeat(barWidth - filled), { fg: 'muted' });
         const parts: string[] = [];
-
-        for (const item of section) {
-            let itemText = '';
-
-            if (item.icon) {
-                itemText += item.icon + ' ';
-            }
-
-            itemText += item.text;
-
-            const isHovered = this.hoveredItemId === item.id;
-            if (isHovered) {
-                itemText = this.theme.applyColor(itemText, 'hover');
-            } else if (item.color) {
-                itemText = this.theme.applyColor(itemText, item.color);
-            } else {
-                itemText = this.theme.applyColor(itemText, 'textSecondary');
-            }
-
-            parts.push(itemText);
-        }
-
-        return parts.join('  ');
+        if (label) parts.push(this.paint(label, { fg: 'textSecondary' }));
+        parts.push(bar);
+        if (percent) parts.push(this.paint(percent.padStart(4), { fg: 'textPrimary', bold: true }));
+        return parts.join(' ');
     }
 
-    private stripAnsiCodes(text: string): string {
-        return text.replace(/\x1b\[[0-9;]*m/g, '');
+    private progressWidth(barWidth: number): number {
+        const { label, percent } = this.progressText();
+        return (label ? AnsiUtils.visibleLength(label) + 1 : 0) + barWidth + (percent ? 5 : 0);
     }
+
+    private sectionWidth(entries: Entry[], section: number, centerLimit?: number): number {
+        const list = entries.filter(e => e.section === section);
+        if (list.length === 0) return 0;
+        const sep = 3;
+        const total = list.reduce((sum, e) => sum + e.width, 0) + (list.length - 1) * sep;
+        return centerLimit !== undefined && section === 1 ? Math.min(total, centerLimit) : total;
+    }
+
+    // ----------------------------------------------------------------- render
 
     render(): string {
-        const theme = this.theme.getCurrentTheme();
-        const borderChars = this.theme.getBorderChars();
+        const { width, height } = this.size;
+        const lines: string[] = [];
 
-        if (this.config.autoHide && Date.now() - this.lastInteraction > this.config.hideDelay) {
-            return borderChars.horizontal.repeat(this.size.width);
-        }
-
-        const [leftSection, centerSection, rightSection] = this.renderSections();
-        const leftWidth = this.stripAnsiCodes(leftSection).length;
-        const rightWidth = this.stripAnsiCodes(rightSection).length;
-        const centerMaxWidth = this.size.width - leftWidth - rightWidth - 4;
-
-        let centerText = centerSection;
-        if (this.stripAnsiCodes(centerText).length > centerMaxWidth) {
-            centerText = this.truncateText(centerText, centerMaxWidth);
-        }
-
-        const padding = Math.max(1, (centerMaxWidth - this.stripAnsiCodes(centerText).length) / 2);
-        const centerPadded = ' '.repeat(Math.floor(padding)) + centerText + ' '.repeat(Math.ceil(padding));
-
-        let statusBarLine = leftSection + centerPadded + rightSection;
-
-        if (this.config.showProgressBar) {
-            const progressBarLine = this.renderProgressBar();
-            return statusBarLine + '\n' + progressBarLine;
-        }
-
-        return statusBarLine;
-    }
-
-    private renderProgressBar(): string {
-        const theme = this.theme.getCurrentTheme();
-        const barWidth = this.size.width - 4;
-        const filledWidth = Math.floor((this.progress / 100) * barWidth);
-        const emptyWidth = barWidth - filledWidth;
-
-        const filledChar = this.config.progressBar.color === 'success' ? '█' :
-                          this.config.progressBar.color === 'warning' ? '▓' :
-                          this.config.progressBar.color === 'error' ? '▓' : '█';
-
-        const emptyChar = '░';
-
-        let bar = '[';
-        bar += this.theme.applyColor(filledChar.repeat(filledWidth), this.config.progressBar.color);
-        bar += this.theme.applyColor(emptyChar.repeat(emptyWidth), 'muted');
-        bar += ']';
-
-        if (this.config.progressBar.showPercentage) {
-            const percentage = `${Math.round(this.progress)}%`;
-            bar += ` ${percentage}`;
-        }
-
-        if (this.config.progressBar.showLabel && this.config.progressBar.label) {
-            bar += ` ${this.config.progressBar.label}`;
-        }
-
-        return bar;
-    }
-
-    private truncateText(text: string, maxLength: number): string {
-        if (this.stripAnsiCodes(text).length <= maxLength) return text;
-
-        const ansiRegex = /\x1b\[[0-9;]*m/g;
-        const parts: { plain: string; ansi: string }[] = [];
-        let currentPlain = '';
-        let result = '';
-
-        for (let i = 0; i < text.length; i++) {
-            const char = text[i];
-            if (char === '\x1b') {
-                const endOfAnsi = text.indexOf('m', i);
-                if (endOfAnsi !== -1) {
-                    parts.push({ plain: currentPlain, ansi: text.substring(i, endOfAnsi + 1) });
-                    currentPlain = '';
-                    i = endOfAnsi;
-                    continue;
+        if (width > 0 && height > 0) {
+            if (this.config.autoHide && Date.now() - this.lastInteraction > this.config.hideDelay) {
+                this.lastPlaced = [];
+                lines.push(this.paint(this.theme.getBorderChars().horizontal.repeat(width), { fg: 'muted' }));
+            } else {
+                const inlineProgress = this.config.showProgressBar && height === 1;
+                lines.push(this.renderStatusLine(width, inlineProgress));
+                if (this.config.showProgressBar && height >= 2) {
+                    const barWidth = Math.max(1, width - 2 - this.progressWidth(0));
+                    lines.push(' ' + this.renderProgress(barWidth));
                 }
             }
-            currentPlain += char;
+        }
 
-            if (currentPlain.length >= maxLength - 3) {
-                parts.push({ plain: currentPlain.substring(0, maxLength - 3), ansi: '' });
+        this.markClean();
+        return fitFrame(lines, width, height);
+    }
+
+    private renderStatusLine(width: number, inlineProgress: boolean): string {
+        const inner = Math.max(0, width - 2);
+        let entries: Entry[] = [];
+        let order = 0;
+        let barWidth = INLINE_BAR_WIDTH;
+        for (let s = 0; s < 3; s++) {
+            if (s === 2 && inlineProgress) {
+                entries.push({ section: 2, order: order++, item: null, width: this.progressWidth(INLINE_BAR_WIDTH), priority: 0 });
+            }
+            for (const item of this.sections[s] ?? []) {
+                entries.push({ section: s, order: order++, item, width: AnsiUtils.visibleLength(this.itemPlain(item)), priority: item.priority ?? 0 });
+            }
+        }
+
+        const gaps = (l: number, c: number, r: number) =>
+            ([l, c, r].filter(w => w > 0).length - 1) * SECTION_GAP;
+        let centerLimit: number | undefined;
+
+        for (;;) {
+            const l = this.sectionWidth(entries, 0);
+            const c = this.sectionWidth(entries, 1);
+            const r = this.sectionWidth(entries, 2);
+            if (l + c + r + Math.max(0, gaps(l, c, r)) <= inner) break;
+
+            // First shrink the inline progress bar, down to half its size
+            const overflow = l + c + r + Math.max(0, gaps(l, c, r)) - inner;
+            const progress = entries.find(e => e.item === null);
+            if (progress && barWidth > INLINE_BAR_MIN) {
+                const shrink = Math.min(overflow, barWidth - INLINE_BAR_MIN);
+                barWidth -= shrink;
+                progress.width -= shrink;
+                continue;
+            }
+
+            // A long centre (e.g. a file path) is shortened before anything is dropped
+            const centreRoom = inner - l - r - Math.max(0, gaps(l, 1, r));
+            if (c > 0 && centreRoom >= Math.min(c, 8)) {
+                centerLimit = centreRoom;
                 break;
             }
+            if (entries.length === 0) break;
+
+            // Drop the lowest priority entry; on a tie, the one added last
+            const victim = [...entries].sort((a, b) => a.priority - b.priority || b.order - a.order)[0];
+            entries = entries.filter(e => e !== victim);
         }
 
-        for (const part of parts) {
-            if (part.ansi) {
-                result += part.ansi;
-            }
-            result += part.plain;
-        }
+        const l = this.sectionWidth(entries, 0);
+        const c = this.sectionWidth(entries, 1, centerLimit);
+        const r = this.sectionWidth(entries, 2);
 
-        return result + this.theme.applyColor('...', 'textSecondary');
+        // Centre on the whole bar, nudged away from the sides when they are long
+        const lo = l > 0 ? l + SECTION_GAP : 0;
+        const hi = inner - r - (r > 0 ? SECTION_GAP : 0) - c;
+        const centreStart = Math.max(lo, Math.min(hi, Math.floor((inner - c) / 2)));
+
+        const placed: PlacedItem[] = [];
+        const drawSection = (section: number, start: number, limit?: number): string => {
+            const list = entries.filter(e => e.section === section);
+            const parts: string[] = [];
+            let x = start;
+            let remaining = limit ?? Infinity;
+            list.forEach((entry, i) => {
+                if (remaining <= 0) return;
+                if (i > 0) { parts.push(this.separator()); x += 3; remaining -= 3; }
+                if (entry.item) {
+                    const w = Math.min(entry.width, remaining);
+                    parts.push(this.renderItem(entry.item, w));
+                    placed.push({ item: entry.item, x0: 1 + x, x1: 1 + x + w });
+                    x += w;
+                    remaining -= w;
+                } else {
+                    parts.push(this.renderProgress(barWidth));
+                    x += entry.width;
+                    remaining -= entry.width;
+                }
+            });
+            return parts.join('');
+        };
+
+        const left = drawSection(0, 0);
+        const centre = drawSection(1, centreStart, c);
+        const right = drawSection(2, inner - r);
+        this.lastPlaced = placed;
+
+        let line = ' ' + left;
+        line = AnsiUtils.padEnd(line, 1 + centreStart) + centre;
+        line = AnsiUtils.padEnd(line, 1 + inner - r) + right;
+        return AnsiUtils.fit(line, width);
     }
+}
+
+function colorCode(color: number, background: boolean): string {
+    if (color < 16) {
+        return background ? AnsiUtils.setBackgroundColor(color) : AnsiUtils.setForegroundColor(color);
+    }
+    return background ? AnsiUtils.setBackgroundColor256(color) : AnsiUtils.setForegroundColor256(color);
 }

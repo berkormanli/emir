@@ -194,6 +194,20 @@ export class Flex extends Box {
                             sizes[i] = next;
                         }
                     });
+                    // Hand out the cells lost to rounding, one each, so the
+                    // growing items fill the line exactly
+                    let leftover = free - distributed;
+                    for (let pass = 0; leftover > 0 && pass < 2; pass++) {
+                        line.forEach((item, i) => {
+                            if (leftover <= 0 || !item.flexGrow) return;
+                            const next = this.clampSize(item, sizes[i] + 1);
+                            if (next > sizes[i]) {
+                                sizes[i] = next;
+                                distributed++;
+                                leftover--;
+                            }
+                        });
+                    }
                     free -= distributed;
                 }
             } else if (free < 0) {

@@ -1,3 +1,4 @@
+import { AnsiUtils } from './ansi-utils.js';
 import { BaseComponent } from './base-component.js';
 import type { Position, Size, InputEvent } from './types.js';
 
@@ -425,7 +426,7 @@ export abstract class VirtualizedRenderer extends BaseComponent {
                 const headerLines = header.split('\n');
                 for (const line of headerLines) {
                     if (currentLine < this.size.height) {
-                        output.push(line.padEnd(this.size.width));
+                        output.push(AnsiUtils.fit(line, this.size.width));
                         currentLine++;
                     }
                 }
@@ -446,7 +447,7 @@ export abstract class VirtualizedRenderer extends BaseComponent {
             const lines = itemContent.split('\n');
             for (const line of lines) {
                 if (offsetY <= 0 && currentLine < this.size.height - this.getFooterHeight()) {
-                    output.push(line.padEnd(this.size.width));
+                    output.push(AnsiUtils.fit(line, this.size.width));
                     currentLine++;
                 }
                 offsetY--;
@@ -467,7 +468,7 @@ export abstract class VirtualizedRenderer extends BaseComponent {
                 const footerLines = footer.split('\n');
                 for (const line of footerLines) {
                     if (currentLine < this.size.height) {
-                        output.push(line.padEnd(this.size.width));
+                        output.push(AnsiUtils.fit(line, this.size.width));
                         currentLine++;
                     }
                 }
@@ -547,20 +548,25 @@ export class VirtualizedTable extends VirtualizedRenderer {
      * Calculate column widths
      */
     private calculateColumnWidths(): void {
-        const totalWidth = this.size.width;
+        // Each row starts with a 1-cell selection marker and every cell has a
+        // space on both sides
+        const totalWidth = this.size.width - 1 - this.columns.length * 2;
         const resizableColumns = this.columns.filter(col => col.resizable !== false);
         const fixedWidth = this.columns
             .filter(col => col.resizable === false)
             .reduce((sum, col) => sum + col.width, 0);
 
         const availableWidth = totalWidth - fixedWidth;
-        const widthPerColumn = Math.floor(availableWidth / resizableColumns.length);
+        const widthPerColumn = Math.floor(availableWidth / Math.max(1, resizableColumns.length));
+        let extra = availableWidth - widthPerColumn * resizableColumns.length;
 
         this.columns.forEach(col => {
             if (col.resizable === false) {
                 this.columnWidths.set(col.id, col.width);
             } else {
-                this.columnWidths.set(col.id, Math.max(col.minWidth || 10, widthPerColumn));
+                const width = widthPerColumn + (extra > 0 ? 1 : 0);
+                if (extra > 0) extra--;
+                this.columnWidths.set(col.id, Math.max(col.minWidth ?? 1, width));
             }
         });
     }
@@ -594,7 +600,7 @@ export class VirtualizedTable extends VirtualizedRenderer {
             separatorRow += '─'.repeat(width + 2);
         });
 
-        return titleRow + '\n' + separatorRow;
+        return ' ' + AnsiUtils.bold() + titleRow + AnsiUtils.reset() + '\n' + AnsiUtils.dim() + '─' + separatorRow + AnsiUtils.reset();
     }
 
     /**
@@ -613,20 +619,18 @@ export class VirtualizedTable extends VirtualizedRenderer {
                 value = col.formatter(value);
             }
 
-            // Truncate if necessary
-            value = value.toString().substring(0, width);
-
-            // Apply alignment
+            // Truncate and align by display width (wide characters count as 2)
+            value = AnsiUtils.truncate(String(value), width, '…');
+            const room = Math.max(0, width - AnsiUtils.visibleLength(value));
             switch (col.align) {
                 case 'center':
-                    value = value.padStart(Math.floor((width - value.length) / 2) + value.length)
-                              .padEnd(width);
+                    value = ' '.repeat(Math.floor(room / 2)) + value + ' '.repeat(room - Math.floor(room / 2));
                     break;
                 case 'right':
-                    value = value.padStart(width);
+                    value = ' '.repeat(room) + value;
                     break;
                 default:
-                    value = value.padEnd(width);
+                    value = value + ' '.repeat(room);
             }
 
             row += ` ${value} `;

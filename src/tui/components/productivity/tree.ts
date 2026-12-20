@@ -1,7 +1,17 @@
 import { BaseComponent } from '../../base-component';
 import { InputEvent, Position, Size } from '../../types';
-import { ThemeManager } from '../../theme';
+import { ThemeManager, type ColorScheme } from '../../theme';
 import { AnsiUtils } from '../../ansi-utils';
+import { fitFrame } from '../../render-utils';
+
+/** A node as laid out for display: its depth and the tree-guide flags. */
+type VisibleNode = TreeNode & {
+    _depth?: number;
+    /** Whether this node is the last of its siblings. */
+    _last?: boolean;
+    /** For each ancestor below the root level, whether it has later siblings. */
+    _guides?: boolean[];
+};
 
 export interface TreeNode {
     id: string;
@@ -44,7 +54,7 @@ export class Tree extends BaseComponent {
     private searchResults: TreeNode[] = [];
     private loadingNodes: Set<string> = new Set();
     private virtualOffset = 0;
-    private visibleNodes: TreeNode[] = [];
+    private visibleNodes: VisibleNode[] = [];
     private nodePaths: Map<string, TreeNode[]> = new Map();
 
     constructor(
@@ -90,9 +100,12 @@ export class Tree extends BaseComponent {
 
     expandNode(nodeId: string): void {
         const node = this.findNode(nodeId);
-        if (node && node.children && node.children.length > 0) {
+        if (!node) return;
+        const hasChildren = !!node.children && node.children.length > 0;
+        const canLoad = !hasChildren && (node.hasChildren || this.config.lazyLoad) && !!node.loadChildren;
+        if (hasChildren || canLoad) {
             this.expandedIds.add(nodeId);
-            if (this.config.lazyLoad && node.loadChildren && node.children.length === 0) {
+            if (canLoad) {
                 this.loadChildren(node);
             }
             this.updateVisibleNodes();
@@ -148,11 +161,11 @@ export class Tree extends BaseComponent {
     }
 
     search(term: string): void {
-        this.searchTerm = term.toLowerCase();
+        this.searchTerm = term;
         this.isSearching = this.searchTerm.length > 0;
 
         if (this.isSearching) {
-            this.searchResults = this.performSearch(this.searchTerm);
+            this.searchResults = this.performSearch(this.searchTerm.toLowerCase());
         } else {
             this.searchResults = [];
         }
@@ -240,34 +253,53 @@ export class Tree extends BaseComponent {
     }
 
     private updateVisibleNodes(): void {
-        if (this.isSearching) {
+        if (this.isSearching && this.searchTerm) {
             this.visibleNodes = this.searchResults;
         } else {
             this.visibleNodes = [];
             this.flattenNodes(this.nodes, 0);
         }
 
+        this.selectedIndex = Math.max(0, Math.min(this.selectedIndex, this.visibleNodes.length - 1));
+
         if (this.config.virtualScrolling) {
             const viewportHeight = this.getViewportRows();
             const maxOffset = Math.max(0, this.visibleNodes.length - viewportHeight);
             this.virtualOffset = Math.min(this.virtualOffset, maxOffset);
+            this.ensureSelectedVisible();
         }
     }
 
-    private flattenNodes(nodes: TreeNode[], depth: number): void {
-        for (const node of nodes) {
-            this.visibleNodes.push({ ...node, _depth: depth } as any);
+    private flattenNodes(nodes: TreeNode[], depth: number, guides: boolean[] = []): void {
+        nodes.forEach((node, index) => {
+            const last = index === nodes.length - 1;
+            this.visibleNodes.push({ ...node, _depth: depth, _last: last, _guides: guides });
 
             if (this.expandedIds.has(node.id) && node.children) {
-                this.flattenNodes(node.children, depth + 1);
+                // Root-level nodes draw no connector, so they add no guide
+                this.flattenNodes(node.children, depth + 1, depth === 0 ? [] : [...guides, !last]);
             }
-        }
+        });
     }
 
     handleInput(input: InputEvent): boolean {
         if (!this.config.keyboardNavigation) return false;
 
         if (input.type === 'key') {
+            // While the search line is open, printable keys go to the query
+            if (this.isSearching && !input.ctrl && !input.alt && input.key) {
+                if (input.key.length === 1 || input.key === 'space') {
+                    this.search(this.searchTerm + (input.key === 'space' ? ' ' : input.key));
+                    return true;
+                }
+                if (input.key === 'backspace') {
+                    // Keep the search line open when the query becomes empty
+                    this.search(this.searchTerm.slice(0, -1));
+                    this.isSearching = true;
+                    return true;
+                }
+            }
+
             switch (input.key) {
                 case 'up':
                 case 'ArrowUp':
@@ -291,8 +323,21 @@ export class Tree extends BaseComponent {
 
                 case 'enter':
                 case 'Return':
+                case 'space':
                 case ' ':
                     this.activateSelected();
+                    return true;
+
+                case 'home':
+                    this.selectedIndex = 0;
+                    this.ensureSelectedVisible();
+                    this.markDirty();
+                    return true;
+
+                case 'end':
+                    this.selectedIndex = Math.max(0, this.visibleNodes.length - 1);
+                    this.ensureSelectedVisible();
+                    this.markDirty();
                     return true;
 
                 case 'a':
@@ -312,26 +357,13 @@ export class Tree extends BaseComponent {
                     break;
 
                 case 'escape':
-                    if (this.isSearching) {
-                        this.isSearching = false;
-                        this.searchTerm = '';
-                        this.updateVisibleNodes();
-                        this.markDirty();
-                    } else {
-                        this.blur();
-                    }
+                    if (!this.isSearching) return false;
+                    this.isSearching = false;
+                    this.searchTerm = '';
+                    this.searchResults = [];
+                    this.updateVisibleNodes();
+                    this.markDirty();
                     return true;
-
-                default:
-                    if (this.isSearching && input.key && input.key.length === 1) {
-                        this.searchTerm += input.key;
-                        this.search(this.searchTerm);
-                        return true;
-                    } else if (this.isSearching && input.key === 'backspace') {
-                        this.searchTerm = this.searchTerm.slice(0, -1);
-                        this.search(this.searchTerm);
-                        return true;
-                    }
             }
         } else if (input.type === 'mouse') {
             return this.handleMouseInput(input);
@@ -344,25 +376,26 @@ export class Tree extends BaseComponent {
         if (!input.mouse) return false;
 
         const x = input.mouse.x - this.position.x;
-        const y = input.mouse.y - this.position.y;
+        const top = this.config.searchable ? 1 : 0;
+        const y = input.mouse.y - this.position.y - top;
 
-        if (this.isSearching && y === 0) {
-            return true;
+        if (y < 0) {
+            return top > 0 && input.mouse.action === 'press';
         }
 
         const itemIndex = y + this.virtualOffset;
         if (itemIndex >= 0 && itemIndex < this.visibleNodes.length) {
             const node = this.visibleNodes[itemIndex];
-            const depth = (node as any)._depth || 0;
-            const iconX = depth * this.config.indentSize;
+            const markerX = AnsiUtils.visibleLength(this.guidePrefix(node));
 
-            if (x >= iconX && x < iconX + 2) {
+            if (this.isExpandable(node) && x >= markerX && x < markerX + 2) {
                 if (input.mouse.action === 'press') {
                     this.toggleNode(node.id);
                     return true;
                 }
             } else {
                 if (input.mouse.action === 'press') {
+                    this.selectedIndex = itemIndex;
                     this.selectNode(node.id, input.ctrl);
                     return true;
                 }
@@ -388,18 +421,39 @@ export class Tree extends BaseComponent {
         }
     }
 
+    /** Collapse the node, or move to its parent when it is already closed. */
     private navigateLeft(): void {
         const selectedNode = this.getSelectedNode();
-        if (selectedNode && this.expandedIds.has(selectedNode.id)) {
+        if (!selectedNode) return;
+        if (this.expandedIds.has(selectedNode.id) && this.isExpandable(selectedNode)) {
             this.collapseNode(selectedNode.id);
+            return;
+        }
+        const path = this.nodePaths.get(selectedNode.id);
+        const parent = path && path.length > 1 ? path[path.length - 2] : null;
+        if (parent) {
+            const index = this.visibleNodes.findIndex(n => n.id === parent.id);
+            if (index !== -1) {
+                this.selectedIndex = index;
+                this.ensureSelectedVisible();
+                this.markDirty();
+            }
         }
     }
 
+    /** Expand the node, or move to its first child when it is already open. */
     private navigateRight(): void {
         const selectedNode = this.getSelectedNode();
-        if (selectedNode && !this.expandedIds.has(selectedNode.id)) {
+        if (!selectedNode || !this.isExpandable(selectedNode)) return;
+        if (!this.expandedIds.has(selectedNode.id)) {
             this.expandNode(selectedNode.id);
+        } else if (selectedNode.children && selectedNode.children.length > 0 && !this.isSearching) {
+            this.navigateDown();
         }
+    }
+
+    private isExpandable(node: TreeNode): boolean {
+        return (!!node.children && node.children.length > 0) || !!node.hasChildren;
     }
 
     private activateSelected(): void {
@@ -461,69 +515,123 @@ export class Tree extends BaseComponent {
         return Math.max(0, rows - (this.config.searchable ? 1 : 0));
     }
 
+    /**
+     * The guide lines drawn before a node's expand marker. With `showLines`,
+     * nested nodes get `├─`/`└─` connectors and `│` continuation lines, one
+     * unit (`indentSize`, at least 2) per level; without, plain indentation.
+     * Search results are listed flat.
+     */
+    private guidePrefix(node: VisibleNode): string {
+        const depth = node._depth ?? 0;
+        if (depth === 0) return '';
+        if (!this.config.showLines) return ' '.repeat(depth * Math.max(0, this.config.indentSize));
+        const unit = Math.max(2, this.config.indentSize);
+        const guides = node._guides ?? [];
+        let prefix = '';
+        for (const more of guides) {
+            prefix += (more ? '│' : ' ') + ' '.repeat(unit - 1);
+        }
+        prefix += (node._last ? '└' : '├') + '─'.repeat(unit - 1);
+        return prefix;
+    }
+
+    private nodeIcon(node: TreeNode, expanded: boolean): string {
+        if (node.icon) return node.icon;
+        if (this.isExpandable(node)) return expanded ? '📂' : '📁';
+        return '📄';
+    }
+
+    /** Paint a full-width row with the selection background. */
+    private highlightRow(row: string): string {
+        const colors = this.theme.getCurrentTheme().colors;
+        if (this.theme.getColorCapabilities() === 0) {
+            return AnsiUtils.reverse() + AnsiUtils.stripAnsi(row) + AnsiUtils.reset();
+        }
+        const on = AnsiUtils.setBackgroundColor(colors.selection);
+        const reset = AnsiUtils.reset();
+        return on + row.split(reset).join(reset + on) + reset;
+    }
+
     render(): string {
         const { width, height } = this.size;
         const lines: string[] = [];
+        const theme = this.theme;
 
         if (this.config.searchable) {
-            let searchLine = 'Search: ' + this.searchTerm;
             if (this.isSearching) {
-                searchLine += '_';
+                const cursor = theme.getColorCapabilities() === 0 ? '_' : AnsiUtils.reverse() + ' ' + AnsiUtils.reset();
+                const count = this.searchTerm ? `${this.visibleNodes.length} found` : '';
+                const left = theme.applyColor('Search: ', 'warning') + theme.applyColor(this.searchTerm, 'textPrimary') + cursor;
+                const room = width - AnsiUtils.visibleLength(left);
+                lines.push(count && room > count.length + 1
+                    ? left + ' '.repeat(room - count.length) + theme.applyColor(count, 'muted')
+                    : AnsiUtils.fit(left, width));
+            } else {
+                lines.push(AnsiUtils.fit(theme.applyColor('/ ', 'textSecondary') +
+                    theme.applyColor(this.config.searchPlaceholder, 'textDisabled'), width));
             }
-            lines.push(this.theme.applyColor(AnsiUtils.fit(searchLine, width), 'textSecondary'));
         }
 
         const startIdx = this.virtualOffset;
         const endIdx = Math.min(this.visibleNodes.length, this.virtualOffset + this.getViewportRows());
 
+        if (this.isSearching && this.searchTerm && this.visibleNodes.length === 0) {
+            lines.push(theme.applyColor(AnsiUtils.truncate('  No matches', width, '…'), 'textDisabled'));
+        }
+
         for (let i = startIdx; i < endIdx; i++) {
             const node = this.visibleNodes[i];
-            const depth = (node as any)._depth || 0;
             const isSelected = this.selectedIds.has(node.id);
-            const isFocused = this.state.focused && i === this.selectedIndex;
+            const isCursor = this.state.focused && i === this.selectedIndex;
             const isLoading = this.loadingNodes.has(node.id);
+            const expandable = this.isExpandable(node);
+            const expanded = expandable && this.expandedIds.has(node.id);
 
-            let line = ' '.repeat(depth * this.config.indentSize);
-
-            if (node.children && node.children.length > 0) {
-                const expanded = this.expandedIds.has(node.id);
-                line += expanded ? '▼ ' : '▶ ';
-            } else if (node.hasChildren) {
-                line += isLoading ? '⏳ ' : '▶ ';
+            const guide = this.guidePrefix(node);
+            let marker: string;
+            if (isLoading) {
+                marker = '⠋';
+            } else if (expandable) {
+                marker = expanded ? '▾' : '▸';
             } else {
-                line += '  ';
+                marker = this.config.showLines && guide ? '─' : ' ';
             }
 
-            if (this.config.showIcons && node.icon) {
-                line += node.icon + ' ';
+            let line = theme.applyColor(guide, 'border');
+            line += theme.applyColor(marker, expandable || isLoading ? 'textSecondary' : 'border') + ' ';
+
+            if (this.config.showIcons) {
+                line += this.nodeIcon(node, expanded) + ' ';
             }
 
-            line += node.label;
+            let labelColor: keyof ColorScheme = 'textPrimary';
+            if (node.disabled) labelColor = 'textDisabled';
+            else if (isCursor) labelColor = 'selectionText';
+            else if (isSelected) labelColor = 'primary';
+            const used = AnsiUtils.visibleLength(line);
+            const countText = this.config.showCounts && node.children && node.children.length > 0
+                ? ` (${node.children.length})` : '';
 
-            if (this.config.showCounts && node.children && node.children.length > 0) {
-                line += ` (${node.children.length})`;
+            const label = AnsiUtils.truncate(node.label, Math.max(1, width - used - countText.length), '…');
+            const styledLabel = theme.applyColor(label, labelColor);
+            line += (isSelected || (expandable && !node.disabled) ? AnsiUtils.bold() : '') + styledLabel;
+            if (countText && used + AnsiUtils.visibleLength(label) + countText.length <= width) {
+                line += theme.applyColor(countText, isCursor ? 'selectionText' : 'muted');
             }
 
-            // Fit to the width first so highlights span the whole row
+            if (this.isSearching && this.searchTerm) {
+                const path = (this.nodePaths.get(node.id) ?? []).slice(0, -1).map(n => n.label).join('/');
+                const room = width - AnsiUtils.visibleLength(line) - 2;
+                if (path && room >= 4) {
+                    line += '  ' + theme.applyColor(AnsiUtils.truncate(path, room, '…'), 'muted');
+                }
+            }
+
             line = AnsiUtils.fit(line, width);
-
-            if (isSelected) {
-                line = this.theme.applyColor(line, 'selection');
-            } else if (isFocused) {
-                line = this.theme.applyColor(line, 'focus');
-            } else if (node.disabled) {
-                line = this.theme.applyColor(line, 'textDisabled');
-            } else {
-                line = this.theme.applyColor(line, 'textPrimary');
-            }
-
-            lines.push(line);
+            lines.push(isCursor ? this.highlightRow(line) : line);
         }
 
-        while (lines.length < height) {
-            lines.push(' '.repeat(Math.max(0, width)));
-        }
-
-        return lines.slice(0, Math.max(0, height)).join('\n');
+        this.markClean();
+        return fitFrame(lines, width, height);
     }
 }

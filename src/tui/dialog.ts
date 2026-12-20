@@ -126,6 +126,8 @@ export class Dialog extends Modal {
     private inputValue: string;
     private cursorPosition: number;
     private inputError?: string;
+    /** Height computed from the content, when no size was given; grows to fit long errors. */
+    private autoHeight?: number;
     private resultCallback?: (result: DialogResult) => void;
     private pendingResolvers: Array<(result: DialogResult) => void>;
 
@@ -148,6 +150,7 @@ export class Dialog extends Modal {
         };
 
         super(id, modalOptions, size ?? Dialog.calculateDialogSize({ ...options, type }));
+        this.autoHeight = size ? undefined : this.size.height;
 
         this.dialogOptions = {
             buttons: 'ok',
@@ -309,7 +312,10 @@ export class Dialog extends Modal {
     setInputValue(value: string): void {
         this.inputValue = value;
         this.cursorPosition = value.length;
-        this.inputError = undefined;
+        if (this.inputError !== undefined) {
+            this.inputError = undefined;
+            this.fitHeightToError();
+        }
         this.markDirty();
     }
 
@@ -434,8 +440,26 @@ export class Dialog extends Modal {
                 this.cursorPosition += char.length;
             }
         }
-        this.inputError = undefined;
+        if (this.inputError !== undefined) {
+            this.inputError = undefined;
+            this.fitHeightToError();
+        }
         this.markDirty();
+    }
+
+    /**
+     * Grow an auto-sized prompt so a multi-line validation message fits, and
+     * shrink it back when the message goes away.
+     */
+    private fitHeightToError(): void {
+        if (this.autoHeight === undefined) return;
+        const wrapWidth = Math.max(1, this.size.width - 2 - 4);
+        const extra = this.inputError ? Math.max(0, wrapText(this.inputError, wrapWidth).length - 1) : 0;
+        const height = this.autoHeight + extra;
+        if (height !== this.size.height) {
+            this.setSize({ width: this.size.width, height });
+            this.center();
+        }
     }
 
     private selectNextButton(): void {
@@ -463,6 +487,7 @@ export class Dialog extends Modal {
             const outcome = this.dialogOptions.inputValidation(this.inputValue);
             if (outcome !== true) {
                 this.inputError = typeof outcome === 'string' ? outcome : 'Invalid input';
+                this.fitHeightToError();
                 this.markDirty();
                 return;
             }
@@ -560,7 +585,7 @@ export class Dialog extends Modal {
             }
             top.push(indent + '[' + AnsiUtils.fit(field, fieldWidth) + ']');
             if (this.inputError) {
-                for (const line of wrapText(this.inputError, Math.max(1, width - indent.length))) {
+                for (const line of wrapText(this.inputError, Math.max(1, width - indent.length * 2))) {
                     top.push(indent + AnsiUtils.setForegroundColor(1) + line + AnsiUtils.reset());
                 }
             } else {

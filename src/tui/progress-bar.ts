@@ -1,6 +1,7 @@
 import { BaseComponent } from './base-component';
 import type { Position, Size } from './types';
 import { AnsiUtils } from './ansi-utils';
+import { fitFrame } from './render-utils';
 
 /**
  * Progress bar display styles
@@ -93,7 +94,8 @@ export class ProgressBar extends BaseComponent {
     ) {
         const defaultSize = size || { 
             width: options.width || 40, 
-            height: options.label && options.showLabel !== false ? 2 : 1 
+            // A spinner shows its label inline, other styles on a line above the bar
+            height: options.label && options.showLabel !== false && options.style !== 'spinner' ? 2 : 1
         };
         super(id, position, defaultSize);
         
@@ -222,7 +224,7 @@ export class ProgressBar extends BaseComponent {
      * Whether the label line is rendered above the bar.
      */
     private hasLabelLine(): boolean {
-        return !!this.options.label && this.options.showLabel !== false;
+        return !!this.options.label && this.options.showLabel !== false && this.options.style !== 'spinner';
     }
 
     /**
@@ -287,59 +289,69 @@ export class ProgressBar extends BaseComponent {
      */
     render(): string {
         const lines: string[] = [];
+        let barWidth = this.size.width;
+        let prefix = '';
         
-        // Render label if present
+        // The label goes on its own line, or before the bar when there is only one row
         if (this.hasLabelLine()) {
-            lines.push(AnsiUtils.colorText(this.options.label!, 7));
+            const label = AnsiUtils.colorText(this.options.label!, 7);
+            if (this.size.height >= 2) {
+                lines.push(label);
+            } else {
+                prefix = label + ' ';
+                barWidth = Math.max(0, barWidth - AnsiUtils.visibleLength(prefix));
+            }
         }
         
         // Render progress bar
         if (this.options.indeterminate) {
-            lines.push(this.renderIndeterminate());
+            lines.push(prefix + this.renderIndeterminate(barWidth));
         } else {
-            lines.push(this.renderDeterminate());
+            lines.push(prefix + this.renderDeterminate(barWidth));
         }
         
         // Mark as clean
         this.markClean();
         
-        return lines.join('\n');
+        return fitFrame(lines, this.size.width, this.size.height);
     }
 
     /**
      * Render determinate progress bar
      */
-    private renderDeterminate(): string {
+    private renderDeterminate(barWidth: number = this.size.width): string {
         const percentage = this.getPercentage();
-        const barWidth = this.size.width;
         
         // Calculate space for percentage/value display
+        // Fixed-width suffix so the bar doesn't change length as the number grows
         let suffixText = '';
         if (this.options.showPercentage) {
-            suffixText = ` ${percentage}%`;
+            suffixText = ` ${String(percentage).padStart(3)}%`;
         } else if (this.options.showValue) {
-            suffixText = ` ${this.progress}/${this.total}`;
+            suffixText = ` ${String(this.progress).padStart(String(this.total).length)}/${this.total}`;
         }
         
-        // Adjust bar width for suffix
-        const availableWidth = barWidth - suffixText.length - 2; // -2 for start/end chars
-        
         if (this.options.style === 'spinner') {
-            // In determinate mode with spinner style, show spinner + percentage
+            // In determinate mode with spinner style, show spinner, label and percentage
             const frames = SPINNER_FRAMES[this.spinnerType];
             const frame = frames[this.animationFrame % frames.length];
-            return `${frame} ${suffixText.trim()}`;
+            const label = this.options.label && this.options.showLabel !== false ? ` ${this.options.label}` : '';
+            return `${AnsiUtils.colorText(frame, this.options.color ?? 2)}${label}${suffixText}`;
         }
         
         // Get characters for the selected style
         const chars = PROGRESS_CHARS[this.options.style as keyof typeof PROGRESS_CHARS] || PROGRESS_CHARS.bar;
         const fillChar = this.options.fillChar || chars.fill;
         const emptyChar = this.options.emptyChar || chars.empty;
-        const startChar = this.options.barStart || chars.start;
-        const endChar = this.options.barEnd || chars.end;
+        const startChar = this.options.barStart ?? chars.start;
+        const endChar = this.options.barEnd ?? chars.end;
+        
+        // Room for the bar itself, between the start/end characters and before the suffix
+        const availableWidth = Math.max(0, barWidth - AnsiUtils.visibleLength(suffixText) -
+            AnsiUtils.visibleLength(startChar) - AnsiUtils.visibleLength(endChar));
         
         // Calculate filled width
-        const filledWidth = Math.max(0, Math.round((this.progress / this.total) * availableWidth));
+        const filledWidth = Math.max(0, Math.min(availableWidth, Math.round((this.progress / this.total) * availableWidth)));
         const emptyWidth = Math.max(0, availableWidth - filledWidth);
         
         // Build progress bar
@@ -370,29 +382,28 @@ export class ProgressBar extends BaseComponent {
     /**
      * Render indeterminate progress bar
      */
-    private renderIndeterminate(): string {
-        const barWidth = this.size.width;
+    private renderIndeterminate(barWidth: number = this.size.width): string {
         
         if (this.options.style === 'spinner') {
             // Show animated spinner
             const frames = SPINNER_FRAMES[this.spinnerType];
             const frame = frames[this.animationFrame % frames.length];
             const label = this.options.label || 'Loading';
-            return `${frame} ${label}`;
+            return `${AnsiUtils.colorText(frame, this.options.color ?? 2)} ${label}`;
         }
         
         // Animated progress bar
         const chars = PROGRESS_CHARS[this.options.style as keyof typeof PROGRESS_CHARS] || PROGRESS_CHARS.bar;
         const fillChar = this.options.fillChar || chars.fill;
         const emptyChar = this.options.emptyChar || chars.empty;
-        const startChar = this.options.barStart || chars.start;
-        const endChar = this.options.barEnd || chars.end;
+        const startChar = this.options.barStart ?? chars.start;
+        const endChar = this.options.barEnd ?? chars.end;
         
-        const availableWidth = barWidth - 2; // -2 for start/end chars
+        const availableWidth = Math.max(1, barWidth - AnsiUtils.visibleLength(startChar) - AnsiUtils.visibleLength(endChar));
         const indicatorWidth = Math.max(3, Math.floor(availableWidth / 4));
         
         // Calculate position of the indicator
-        const totalPositions = availableWidth - indicatorWidth;
+        const totalPositions = Math.max(1, availableWidth - indicatorWidth);
         const currentPosition = this.animationFrame % (totalPositions * 2);
         const position = currentPosition < totalPositions ? 
             currentPosition : 

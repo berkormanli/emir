@@ -1,6 +1,8 @@
 import { BaseComponent } from '../../base-component';
 import { InputEvent, Position, Size } from '../../types';
 import { ThemeManager, type ColorScheme } from '../../theme';
+import { AnsiUtils } from '../../ansi-utils';
+import { fitFrame, wrapText } from '../../render-utils';
 
 export enum LogLevel {
     DEBUG = 0,
@@ -67,6 +69,10 @@ export class LogViewer extends BaseComponent {
             autoScroll: config.autoScroll ?? true
         };
         this.theme = ThemeManager.getInstance();
+        if (this.config.searchTerm) {
+            this.searchTerm = this.config.searchTerm;
+            this.isSearching = true;
+        }
     }
 
     addLog(entry: LogEntry): void {
@@ -120,14 +126,14 @@ export class LogViewer extends BaseComponent {
 
     exportLogs(): string {
         return this.filteredEntries
-            .map(entry => this.formatLogEntry(entry, false))
+            .map(entry => this.formatLogEntry(entry))
             .join('\n');
     }
 
     copySelected(): string {
         if (this.selectedIndex >= 0 && this.selectedIndex < this.filteredEntries.length) {
             const entry = this.filteredEntries[this.selectedIndex];
-            return this.formatLogEntry(entry, false);
+            return this.formatLogEntry(entry);
         }
         return '';
     }
@@ -151,71 +157,22 @@ export class LogViewer extends BaseComponent {
 
             return true;
         });
-    }
 
-    private scrollToBottom(): void {
-        const visibleHeight = this.size.height;
-        const totalHeight = this.getTotalHeight();
-
-        if (totalHeight > visibleHeight) {
-            this.scrollOffset = totalHeight - visibleHeight;
+        if (this.selectedIndex >= this.filteredEntries.length) {
+            this.selectedIndex = this.filteredEntries.length - 1;
         }
+        this.clampScroll();
     }
 
-    private getTotalHeight(): number {
-        let height = 0;
-
-        for (const entry of this.filteredEntries) {
-            if (this.config.wrapLines) {
-                const lineLength = this.size.width;
-                const formatted = this.formatLogEntry(entry, true);
-                height += Math.ceil(formatted.length / lineLength);
-            } else {
-                height += 1;
-                if (entry.stackTrace) {
-                    height += entry.stackTrace.split('\n').length;
-                }
-            }
-        }
-
-        return height;
-    }
-
-    private formatLogEntry(entry: LogEntry, includeFormatting: boolean = true): string {
-        const theme = this.theme.getCurrentTheme();
+    /** Plain-text form of an entry, used by export and copy. */
+    private formatLogEntry(entry: LogEntry): string {
         let formatted = '';
-
-        if (this.config.showTimestamp) {
-            const time = this.formatTimestamp(entry.timestamp);
-            formatted += includeFormatting ? this.theme.applyColor(`[${time}] `, 'textSecondary') : `[${time}] `;
-        }
-
-        if (this.config.showLevel) {
-            const levelName = LogLevel[entry.level].padEnd(5);
-            const levelColor = this.getLevelColor(entry.level);
-            formatted += includeFormatting ? this.theme.applyColor(levelName + ' ', levelColor) : levelName + ' ';
-        }
-
-        if (this.config.showSource && entry.source) {
-            const source = `(${entry.source}) `;
-            formatted += includeFormatting ? this.theme.applyColor(source, 'info') : source;
-        }
-
-        let message = entry.message;
-        if (this.isSearching && this.config.highlightMatches && this.searchTerm) {
-            message = this.highlightSearchTerm(message);
-        }
-
-        formatted += includeFormatting ? this.theme.applyColor(message, 'textPrimary') : message;
-
-        if (entry.data && includeFormatting) {
-            formatted += '\n' + this.theme.applyColor(JSON.stringify(entry.data, null, 2), 'textSecondary');
-        }
-
-        if (entry.stackTrace && includeFormatting) {
-            formatted += '\n' + this.theme.applyColor(entry.stackTrace, 'error');
-        }
-
+        if (this.config.showTimestamp) formatted += `[${this.formatTimestamp(entry.timestamp)}] `;
+        if (this.config.showLevel) formatted += LogLevel[entry.level].padEnd(5) + ' ';
+        if (this.config.showSource && entry.source) formatted += `(${entry.source}) `;
+        formatted += entry.message;
+        if (entry.data !== undefined) formatted += '\n' + JSON.stringify(entry.data, null, 2);
+        if (entry.stackTrace) formatted += '\n' + entry.stackTrace;
         return formatted;
     }
 
@@ -224,7 +181,8 @@ export class LogViewer extends BaseComponent {
             case 'HH:mm:ss':
                 return timestamp.toTimeString().substring(0, 8);
             case 'HH:mm:ss.SSS':
-                return timestamp.toTimeString().substring(0, 12);
+                return timestamp.toTimeString().substring(0, 8) + '.' +
+                    String(timestamp.getMilliseconds()).padStart(3, '0');
             case 'YYYY-MM-DD HH:mm:ss':
                 const year = timestamp.getFullYear();
                 const month = String(timestamp.getMonth() + 1).padStart(2, '0');
@@ -256,118 +214,90 @@ export class LogViewer extends BaseComponent {
         }
     }
 
-    private highlightSearchTerm(text: string): string {
-        if (!this.searchTerm || !this.config.highlightMatches) return text;
+    handleInput(input: InputEvent): boolean {
+        if (input.type !== 'key') return false;
+        const key = input.key;
 
-        const theme = this.theme.getCurrentTheme();
-        const searchText = this.config.caseSensitive ? this.searchTerm : this.searchTerm.toLowerCase();
-        const source = this.config.caseSensitive ? text : text.toLowerCase();
-
-        let result = '';
-        let lastEnd = 0;
-        let index = source.indexOf(searchText);
-
-        while (index !== -1) {
-            result += text.substring(lastEnd, index);
-            result += this.theme.applyColor(
-                text.substring(index, index + this.searchTerm.length),
-                'warning'
-            );
-            lastEnd = index + this.searchTerm.length;
-            index = source.indexOf(searchText, lastEnd);
+        // While the search line is open, printable keys go to the query
+        if (this.isSearching && !input.ctrl && !input.alt) {
+            if (key === 'space' || (key && key.length === 1)) {
+                this.searchTerm += key === 'space' ? ' ' : key;
+                this.applyFilters();
+                this.markDirty();
+                return true;
+            }
+            if (key === 'backspace') {
+                this.searchTerm = this.searchTerm.slice(0, -1);
+                this.applyFilters();
+                this.markDirty();
+                return true;
+            }
         }
 
-        result += text.substring(lastEnd);
-        return result;
-    }
+        switch (key) {
+            case 'up':
+            case 'ArrowUp':
+            case 'k':
+                if (input.ctrl || input.alt) return false;
+                this.navigateUp();
+                return true;
 
-    handleInput(input: InputEvent): boolean {
-        if (input.type === 'key') {
-            switch (input.key) {
-                case 'up':
-                case 'ArrowUp':
-                case 'k':
-                    this.navigateUp();
-                    return true;
+            case 'down':
+            case 'ArrowDown':
+            case 'j':
+                if (input.ctrl || input.alt) return false;
+                this.navigateDown();
+                return true;
 
-                case 'down':
-                case 'ArrowDown':
-                case 'j':
-                    this.navigateDown();
-                    return true;
+            case 'pageup':
+            case 'PageUp':
+                this.pageUp();
+                return true;
 
-                case 'pageup':
-                case 'PageUp':
-                    this.pageUp();
-                    return true;
+            case 'pagedown':
+            case 'PageDown':
+                this.pageDown();
+                return true;
 
-                case 'pagedown':
-                case 'PageDown':
-                    this.pageDown();
-                    return true;
+            case 'home':
+                this.scrollToTop();
+                return true;
 
-                case 'home':
-                    this.scrollToTop();
-                    return true;
+            case 'end':
+                this.scrollToBottom();
+                this.markDirty();
+                return true;
 
-                case 'end':
-                    this.scrollToBottom();
-                    return true;
+            case 'c':
+                if (!input.ctrl) return false;
+                this.writeToClipboard(this.copySelected());
+                return true;
 
-                case 'c':
-                    if (input.ctrl) {
-                        this.writeToClipboard(this.copySelected());
-                        return true;
-                    }
-                    break;
+            case 'e':
+                if (!input.ctrl) return false;
+                this.writeToClipboard(this.exportLogs());
+                return true;
 
-                case 'e':
-                    if (input.ctrl) {
-                        this.writeToClipboard(this.exportLogs());
-                        return true;
-                    }
-                    break;
+            case 'l':
+                if (!input.ctrl) return false;
+                this.clear();
+                return true;
 
-                case 'l':
-                    if (input.ctrl) {
-                        this.clear();
-                        return true;
-                    }
-                    break;
+            case 'f':
+                if (!input.ctrl) return false;
+                this.isSearching = true;
+                this.searchTerm = '';
+                this.applyFilters();
+                this.markDirty();
+                return true;
 
-                case 'f':
-                    if (input.ctrl) {
-                        this.isSearching = true;
-                        this.searchTerm = '';
-                        this.markDirty();
-                        return true;
-                    }
-                    break;
-
-                case 'escape':
-                    if (this.isSearching) {
-                        this.isSearching = false;
-                        this.searchTerm = '';
-                        this.applyFilters();
-                        this.markDirty();
-                    } else {
-                        this.blur();
-                    }
-                    return true;
-
-                default:
-                    if (this.isSearching && input.key && input.key.length === 1) {
-                        this.searchTerm += input.key;
-                        this.applyFilters();
-                        this.markDirty();
-                        return true;
-                    } else if (this.isSearching && input.key === 'backspace') {
-                        this.searchTerm = this.searchTerm.slice(0, -1);
-                        this.applyFilters();
-                        this.markDirty();
-                        return true;
-                    }
-            }
+            case 'escape':
+                if (!this.isSearching) return false;
+                this.isSearching = false;
+                this.searchTerm = '';
+                this.applyFilters();
+                this.markDirty();
+                return true;
         }
 
         return false;
@@ -390,21 +320,20 @@ export class LogViewer extends BaseComponent {
         if (this.selectedIndex < this.filteredEntries.length - 1) {
             this.selectedIndex++;
             this.ensureSelectedVisible();
-            this.markDirty();
         } else {
             this.selectedIndex = -1;
-            this.markDirty();
         }
+        this.markDirty();
     }
 
     private pageUp(): void {
-        this.scrollOffset = Math.max(0, this.scrollOffset - this.size.height);
+        this.scrollOffset = Math.max(0, this.scrollOffset - this.getViewportRows());
         this.markDirty();
     }
 
     private pageDown(): void {
-        const maxScroll = Math.max(0, this.getTotalHeight() - this.size.height);
-        this.scrollOffset = Math.min(maxScroll, this.scrollOffset + this.size.height);
+        this.scrollOffset += this.getViewportRows();
+        this.clampScroll();
         this.markDirty();
     }
 
@@ -413,132 +342,240 @@ export class LogViewer extends BaseComponent {
         this.markDirty();
     }
 
+    private scrollToBottom(): void {
+        this.scrollOffset = Math.max(0, this.getTotalHeight() - this.getViewportRows());
+    }
+
+    private clampScroll(): void {
+        const maxOffset = Math.max(0, this.getTotalHeight() - this.getViewportRows());
+        this.scrollOffset = Math.max(0, Math.min(this.scrollOffset, maxOffset));
+    }
+
+    /** Rows available for entries (the search line takes one while open). */
+    private getViewportRows(): number {
+        return Math.max(0, this.size.height - (this.isSearching ? 1 : 0));
+    }
+
     private ensureSelectedVisible(): void {
         const entryLineCount = this.getEntryLineCount(this.selectedIndex);
         const entryStart = this.getEntryLineStart(this.selectedIndex);
+        const viewport = this.getViewportRows();
 
         if (entryStart < this.scrollOffset) {
             this.scrollOffset = entryStart;
-        } else if (entryStart + entryLineCount > this.scrollOffset + this.size.height) {
-            this.scrollOffset = entryStart + entryLineCount - this.size.height;
+        } else if (entryStart + entryLineCount > this.scrollOffset + viewport) {
+            this.scrollOffset = Math.min(entryStart, entryStart + entryLineCount - viewport);
         }
+    }
+
+    private getTotalHeight(): number {
+        const columns = this.getColumns();
+        let height = 0;
+        for (const entry of this.filteredEntries) height += this.countRows(entry, columns);
+        return height;
     }
 
     private getEntryLineCount(entryIndex: number): number {
         if (entryIndex < 0 || entryIndex >= this.filteredEntries.length) return 0;
-
-        const entry = this.filteredEntries[entryIndex];
-        if (this.config.wrapLines) {
-            const lineLength = this.size.width;
-            const formatted = this.formatLogEntry(entry, true);
-            return Math.ceil(formatted.length / lineLength);
-        } else {
-            let count = 1;
-            if (entry.stackTrace) {
-                count += entry.stackTrace.split('\n').length;
-            }
-            if (entry.data) {
-                count += JSON.stringify(entry.data, null, 2).split('\n').length;
-            }
-            return count;
-        }
+        return this.countRows(this.filteredEntries[entryIndex], this.getColumns());
     }
 
     private getEntryLineStart(entryIndex: number): number {
+        const columns = this.getColumns();
         let lineCount = 0;
-
-        for (let i = 0; i < entryIndex; i++) {
-            lineCount += this.getEntryLineCount(i);
-        }
-
+        for (let i = 0; i < entryIndex; i++) lineCount += this.countRows(this.filteredEntries[i], columns);
         return lineCount;
     }
 
-    render(): string {
-        const theme = this.theme.getCurrentTheme();
-        const lines: string[] = [];
+    // ---- Layout -------------------------------------------------------------
 
-        if (this.isSearching) {
-            const searchLine = `Search: ${this.searchTerm}_`;
-            lines.push(this.theme.applyColor(searchLine, 'warning'));
-        }
+    /**
+     * Which columns fit in the width. The message keeps at least
+     * `MIN_MESSAGE` cells: the source column goes first, then the timestamp,
+     * then the level.
+     */
+    private getColumns(): Columns {
+        const width = this.size.width;
+        const sources = this.config.showSource
+            ? this.filteredEntries.map(e => AnsiUtils.visibleLength(e.source ?? '')).filter(n => n > 0)
+            : [];
+        const columns: Columns = {
+            timestamp: this.config.showTimestamp ? this.formatTimestamp(new Date(0)).length : 0,
+            level: this.config.showLevel ? 5 : 0,
+            source: sources.length > 0 ? Math.min(MAX_SOURCE_WIDTH, Math.max(...sources)) : 0,
+            messageX: 0,
+            messageWidth: width
+        };
+        const used = () => (columns.timestamp ? columns.timestamp + 1 : 0) +
+            (columns.level ? columns.level + 1 : 0) + (columns.source ? columns.source + 1 : 0);
 
-        let currentLine = 0;
-        let entryIndex = 0;
+        if (width - used() < MIN_MESSAGE) columns.source = 0;
+        if (width - used() < MIN_MESSAGE) columns.timestamp = 0;
+        if (width - used() < MIN_MESSAGE) columns.level = 0;
 
-        for (const entry of this.filteredEntries) {
-            const entryLineCount = this.getEntryLineCount(entryIndex);
-
-            if (currentLine + entryLineCount > this.scrollOffset) {
-                const isSelected = entryIndex === this.selectedIndex;
-                const formatted = this.formatLogEntry(entry, true);
-
-                if (this.config.wrapLines) {
-                    const lineLength = this.size.width;
-                    const wrappedLines = this.wrapText(formatted, lineLength);
-
-                    for (const line of wrappedLines) {
-                        if (currentLine >= this.scrollOffset && lines.length < this.size.height) {
-                            if (isSelected) {
-                                lines.push(this.theme.applyColor(line, 'selection'));
-                            } else {
-                                lines.push(line);
-                            }
-                        }
-                        currentLine++;
-                    }
-                } else {
-                    const entryLines = formatted.split('\n');
-
-                    for (const line of entryLines) {
-                        if (currentLine >= this.scrollOffset && lines.length < this.size.height) {
-                            if (isSelected) {
-                                lines.push(this.theme.applyColor(line, 'selection'));
-                            } else {
-                                lines.push(line);
-                            }
-                        }
-                        currentLine++;
-                    }
-                }
-            } else {
-                currentLine += entryLineCount;
-            }
-
-            entryIndex++;
-
-            if (lines.length >= this.size.height) break;
-        }
-
-        while (lines.length < this.size.height) {
-            lines.push('');
-        }
-
-        return lines.join('\n');
+        columns.messageX = used();
+        columns.messageWidth = Math.max(1, width - columns.messageX);
+        return columns;
     }
 
-    private wrapText(text: string, width: number): string[] {
+    private dataLines(entry: LogEntry): string[] {
         const lines: string[] = [];
-        const ansiRegex = /\x1b\[[0-9;]*m/g;
-
-        for (let i = 0; i < text.length; i += width) {
-            let line = text.substring(i, i + width);
-
-            const ansiMatch = line.match(ansiRegex);
-            if (ansiMatch && i + width < text.length) {
-                const lastAnsiIndex = line.lastIndexOf('\x1b');
-                if (lastAnsiIndex > width - 10) {
-                    const ansiEnd = text.indexOf('m', lastAnsiIndex);
-                    if (ansiEnd !== -1 && ansiEnd > i + width) {
-                        line = text.substring(i, lastAnsiIndex);
-                        i = lastAnsiIndex - 1;
-                    }
-                }
-            }
-
-            lines.push(line);
+        if (entry.data !== undefined) {
+            let json: string | undefined;
+            try { json = JSON.stringify(entry.data, null, 2); } catch { json = String(entry.data); }
+            lines.push(...(json ?? String(entry.data)).split('\n'));
         }
-
         return lines;
     }
+
+    private messageLines(entry: LogEntry, columns: Columns): string[] {
+        const message = entry.message.replace(/\t/g, '    ').replace(/\r/g, '');
+        if (this.config.wrapLines) return wrapText(message, Math.max(2, columns.messageWidth));
+        return message.split('\n').slice(0, 1).map(line => AnsiUtils.truncate(line, columns.messageWidth, '…'));
+    }
+
+    private countRows(entry: LogEntry, columns: Columns): number {
+        const message = this.config.wrapLines
+            ? wrapText(entry.message.replace(/\t/g, '    ').replace(/\r/g, ''), Math.max(2, columns.messageWidth)).length
+            : 1;
+        const stack = entry.stackTrace ? entry.stackTrace.split('\n').length : 0;
+        return message + this.dataLines(entry).length + stack;
+    }
+
+    /** The styled rows of one entry, each exactly `size.width` cells. */
+    private entryRows(entry: LogEntry, columns: Columns, selected: boolean): string[] {
+        const width = this.size.width;
+        const rows: string[] = [];
+        const indent = ' '.repeat(columns.messageX);
+
+        let prefix = '';
+        if (columns.timestamp) {
+            prefix += this.theme.applyColor(this.formatTimestamp(entry.timestamp).padEnd(columns.timestamp), 'muted') + ' ';
+        }
+        if (columns.level) prefix += this.levelBadge(entry.level) + ' ';
+        if (columns.source) {
+            const source = AnsiUtils.fit(AnsiUtils.truncate(entry.source ?? '', columns.source, '…'), columns.source);
+            prefix += this.theme.applyColor(source, 'textSecondary') + ' ';
+        }
+
+        const messageColor: keyof ColorScheme = entry.level === LogLevel.DEBUG ? 'textSecondary' : 'textPrimary';
+        this.messageLines(entry, columns).forEach((line, i) => {
+            rows.push((i === 0 ? prefix : indent) + this.styleMessage(line, messageColor));
+        });
+
+        for (const line of this.dataLines(entry)) {
+            rows.push(indent + this.theme.applyColor(AnsiUtils.truncate(line, columns.messageWidth, '…'), 'muted'));
+        }
+        if (entry.stackTrace) {
+            for (const line of entry.stackTrace.split('\n')) {
+                rows.push(indent + this.theme.applyColor(AnsiUtils.truncate(line.replace(/\t/g, '    '), columns.messageWidth, '…'), 'error'));
+            }
+        }
+
+        return rows.map(row => {
+            const fitted = AnsiUtils.fit(row, width);
+            return selected ? this.highlightRow(fitted) : fitted;
+        });
+    }
+
+    private levelBadge(level: LogLevel): string {
+        const name = (LogLevel[level] ?? '?').padEnd(5).slice(0, 5);
+        if (level === LogLevel.FATAL) {
+            const colors = this.theme.getCurrentTheme().colors;
+            if (this.theme.getColorCapabilities() === 0) {
+                return AnsiUtils.bold() + AnsiUtils.reverse() + name + AnsiUtils.reset();
+            }
+            return AnsiUtils.bold() + AnsiUtils.setBackgroundColor(colors.error) +
+                AnsiUtils.setForegroundColor(colors.selectionText) + name + AnsiUtils.reset();
+        }
+        const styled = this.theme.applyColor(name, this.getLevelColor(level));
+        return level === LogLevel.ERROR ? AnsiUtils.bold() + styled : styled;
+    }
+
+    /** Color a message line, with search matches highlighted. */
+    private styleMessage(text: string, color: keyof ColorScheme): string {
+        const term = this.searchTerm;
+        if (!this.isSearching || !term || !this.config.highlightMatches) {
+            return this.theme.applyColor(text, color);
+        }
+        const haystack = this.config.caseSensitive ? text : text.toLowerCase();
+        const needle = this.config.caseSensitive ? term : term.toLowerCase();
+        let result = '';
+        let last = 0;
+        let index = haystack.indexOf(needle);
+        while (index !== -1 && needle.length > 0) {
+            if (index > last) result += this.theme.applyColor(text.slice(last, index), color);
+            result += AnsiUtils.bold() + this.theme.applyColor(text.slice(index, index + needle.length), 'highlight');
+            last = index + needle.length;
+            index = haystack.indexOf(needle, last);
+        }
+        if (last < text.length) result += this.theme.applyColor(text.slice(last), color);
+        return result;
+    }
+
+    /** Paint a full-width row with the selection background. */
+    private highlightRow(row: string): string {
+        const colors = this.theme.getCurrentTheme().colors;
+        const on = this.theme.getColorCapabilities() === 0
+            ? AnsiUtils.reverse()
+            : AnsiUtils.setBackgroundColor(colors.selection);
+        const reset = AnsiUtils.reset();
+        return on + row.split(reset).join(reset + on) + reset;
+    }
+
+    render(): string {
+        const { width, height } = this.size;
+        const lines: string[] = [];
+
+        if (this.isSearching && height > 0) {
+            const count = this.filteredEntries.length;
+            const status = this.searchTerm ? `${count} match${count === 1 ? '' : 'es'}` : '';
+            const cursor = this.theme.getColorCapabilities() === 0 ? '_' : AnsiUtils.reverse() + ' ' + AnsiUtils.reset();
+            const left = this.theme.applyColor('Search: ', 'warning') +
+                this.theme.applyColor(this.searchTerm, 'textPrimary') + cursor;
+            const room = width - AnsiUtils.visibleLength(left);
+            lines.push(room > status.length + 1 && status
+                ? left + ' '.repeat(room - status.length) + this.theme.applyColor(status, 'muted')
+                : left);
+        }
+
+        const viewport = this.getViewportRows();
+        this.clampScroll();
+
+        if (this.filteredEntries.length === 0) {
+            const message = this.entries.length === 0 ? 'No log entries' : 'No matching entries';
+            lines.push(this.theme.applyColor(AnsiUtils.truncate(message, width, '…'), 'muted'));
+        } else {
+            const columns = this.getColumns();
+            let row = 0;
+            for (let i = 0; i < this.filteredEntries.length && row < this.scrollOffset + viewport; i++) {
+                const entry = this.filteredEntries[i];
+                const count = this.countRows(entry, columns);
+                if (row + count > this.scrollOffset) {
+                    const rows = this.entryRows(entry, columns, i === this.selectedIndex);
+                    rows.forEach((line, j) => {
+                        const r = row + j;
+                        if (r >= this.scrollOffset && r < this.scrollOffset + viewport) lines.push(line);
+                    });
+                }
+                row += count;
+            }
+        }
+
+        this.markClean();
+        return fitFrame(lines, width, height);
+    }
 }
+
+interface Columns {
+    /** Width of each optional column, 0 when hidden. */
+    timestamp: number;
+    level: number;
+    source: number;
+    /** Column where the message starts, and the cells it gets. */
+    messageX: number;
+    messageWidth: number;
+}
+
+const MIN_MESSAGE = 16;
+const MAX_SOURCE_WIDTH = 12;

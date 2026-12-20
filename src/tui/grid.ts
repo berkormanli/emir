@@ -122,8 +122,10 @@ export class Grid extends Box {
             // Single number means that many equal columns/rows
             const count = template;
             const size = Math.floor(availableSize / count);
+            const extra = availableSize - size * count;
             for (let i = 0; i < count; i++) {
-                sizes.push(size);
+                // Spread the rounding remainder over the first tracks
+                sizes.push(size + (i < extra ? 1 : 0));
             }
         } else if (typeof template === 'string') {
             // Parse string template (e.g., "1fr 2fr 100px")
@@ -160,9 +162,17 @@ export class Grid extends Box {
             // Second pass: fractional units
             if (frTotal > 0 && remainingSize > 0) {
                 const frUnit = remainingSize / frTotal;
+                let used = 0;
                 frSizes.forEach(({ index, fraction }) => {
                     sizes[index] = Math.floor(frUnit * fraction);
+                    used += sizes[index];
                 });
+                // Hand the cells lost to rounding to the fr tracks, one each
+                let leftover = Math.floor(remainingSize) - used;
+                for (let i = 0; leftover > 0 && frSizes.length > 0; i = (i + 1) % frSizes.length) {
+                    sizes[frSizes[i].index]++;
+                    leftover--;
+                }
             }
         } else if (Array.isArray(template)) {
             // Array of sizes

@@ -1,5 +1,6 @@
 import { BaseComponent } from './base-component';
 import { AnsiUtils } from './ansi-utils';
+import { fitFrame } from './render-utils';
 
 /**
  * Sparkline style
@@ -57,8 +58,8 @@ export class Sparkline extends BaseComponent {
             baseline: options.baseline ?? 0,
             prefix: options.prefix || '',
             suffix: options.suffix || '',
-            minLabel: options.minLabel || '',
-            maxLabel: options.maxLabel || '',
+            minLabel: options.minLabel ?? 'min ',
+            maxLabel: options.maxLabel ?? 'max ',
             formatValue: options.formatValue || ((v: number) => v.toFixed(1))
         };
         
@@ -154,8 +155,18 @@ export class Sparkline extends BaseComponent {
             result.push(this.options.prefix);
         }
         
+        // Min/max labels go at the end; reserve their room up front
+        let stats = '';
+        if (this.options.showMin) {
+            stats += ` ${this.options.minLabel}${this.options.formatValue(this.min)}`;
+        }
+        if (this.options.showMax) {
+            stats += ` ${this.options.maxLabel}${this.options.formatValue(this.max)}`;
+        }
+
         // Calculate available width for sparkline
-        let availableWidth = this.size.width - AnsiUtils.visibleLength(this.options.prefix) - AnsiUtils.visibleLength(this.options.suffix);
+        let availableWidth = this.size.width - AnsiUtils.visibleLength(this.options.prefix) -
+            AnsiUtils.visibleLength(this.options.suffix) - AnsiUtils.visibleLength(stats);
         
         // Reserve space for labels if needed
         if (this.options.showFirst || this.options.showLast) {
@@ -192,16 +203,8 @@ export class Sparkline extends BaseComponent {
         }
         
         // Add min/max indicators
-        if (this.options.showMin || this.options.showMax) {
-            const minIndex = this.data.indexOf(this.min);
-            const maxIndex = this.data.indexOf(this.max);
-            
-            if (this.options.showMin && this.options.minLabel) {
-                result.push(` ${this.options.minLabel}${this.options.formatValue(this.min)}`);
-            }
-            if (this.options.showMax && this.options.maxLabel) {
-                result.push(` ${this.options.maxLabel}${this.options.formatValue(this.max)}`);
-            }
+        if (stats) {
+            result.push(AnsiUtils.dim() + stats + AnsiUtils.reset());
         }
         
         return result.join('');
@@ -423,15 +426,21 @@ export class Sparkline extends BaseComponent {
      * Render the sparkline
      */
     render(): string {
+        let output: string;
         switch (this.options.style) {
             case 'bar':
-                return this.renderBar();
+                output = this.renderBar();
+                break;
             case 'dots':
-                return this.renderDots();
+                output = this.renderDots();
+                break;
             case 'area':
-                return this.renderArea();
+                output = this.renderArea();
+                break;
             default:
-                return this.renderLine();
+                output = this.renderLine();
         }
+        this.markClean();
+        return fitFrame(output.split('\n'), this.size.width, this.size.height);
     }
 }

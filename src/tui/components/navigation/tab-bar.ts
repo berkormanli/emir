@@ -1,12 +1,15 @@
 import { BaseComponent } from '../../base-component';
 import { InputEvent, Position, Size } from '../../types';
-import { ThemeManager } from '../../theme';
+import { ColorScheme, ThemeManager } from '../../theme';
 import { AnsiUtils } from '../../ansi-utils';
+import { getMouseEvent } from '../../input-manager';
+import { fitFrame } from '../../render-utils';
 
 export interface Tab {
     id: string;
     label: string;
     content?: string;
+    /** Show a close button (when `showCloseButtons` is on) and allow Delete/Backspace to close it. */
     closable?: boolean;
     icon?: string;
     disabled?: boolean;
@@ -25,6 +28,33 @@ export interface TabBarConfig {
     overflowBehavior?: 'scroll' | 'wrap' | 'dropdown';
 }
 
+interface Style {
+    fg?: keyof ColorScheme | number;
+    bg?: keyof ColorScheme | number;
+    bold?: boolean;
+    dim?: boolean;
+}
+
+/** One item of the strip: a tab, or the add button (index === tabs.length). */
+interface StripSpan {
+    index: number;
+    x0: number;
+    x1: number;
+    /** Columns [closeX0, closeX1) of the close button, if any. */
+    closeX0: number;
+    closeX1: number;
+}
+
+interface StripLayout {
+    spans: StripSpan[];
+    first: number;
+    last: number;
+    leftHint: boolean;
+    rightHint: boolean;
+}
+
+const ADD_LABEL = '+';
+
 export class TabBar extends BaseComponent {
     private tabs: Tab[] = [];
     private activeTabId: string | null = null;
@@ -33,9 +63,11 @@ export class TabBar extends BaseComponent {
     private theme: ThemeManager;
     private dragStartIndex = -1;
     private dragOverIndex = -1;
+    /** Horizontal: index of the first visible strip item. Vertical: first visible row. */
     private scrollOffset = 0;
     private isDropdownOpen = false;
     private dropdownSelectedIndex = 0;
+    private lastLayout: StripLayout | null = null;
 
     constructor(
         id: string,
@@ -60,34 +92,29 @@ export class TabBar extends BaseComponent {
     addTab(tab: Tab): void {
         if (!this.tabs.find(t => t.id === tab.id)) {
             this.tabs.push(tab);
-            if (!this.activeTabId) {
+            if (!this.activeTabId && !tab.disabled) {
                 this.activeTabId = tab.id;
             }
+            this.syncSelectedIndex();
             this.markDirty();
         }
     }
 
     removeTab(tabId: string): void {
         const index = this.tabs.findIndex(t => t.id === tabId);
-        if (index !== -1) {
-            this.tabs.splice(index, 1);
+        if (index === -1) return;
 
-            if (this.activeTabId === tabId) {
-                if (this.tabs.length > 0) {
-                    this.activeTabId = this.tabs[Math.max(0, index - 1)].id;
-                    this.selectedIndex = Math.max(0, index - 1);
-                } else {
-                    this.activeTabId = null;
-                    this.selectedIndex = 0;
-                }
-            }
+        this.tabs.splice(index, 1);
 
-            if (this.selectedIndex >= this.tabs.length) {
-                this.selectedIndex = Math.max(0, this.tabs.length - 1);
-            }
-
-            this.markDirty();
+        if (this.activeTabId === tabId) {
+            // Prefer the tab that slid into this slot, then the one before it
+            const candidates = [...this.tabs.slice(index), ...this.tabs.slice(0, index).reverse()];
+            const next = candidates.find(t => !t.disabled) ?? null;
+            this.activeTabId = next ? next.id : null;
         }
+
+        this.syncSelectedIndex();
+        this.markDirty();
     }
 
     selectTab(tabId: string): void {
@@ -108,175 +135,155 @@ export class TabBar extends BaseComponent {
     }
 
     handleInput(input: InputEvent): boolean {
-        if (input.type === 'key') {
-            if (this.isDropdownOpen) {
-                return this.handleDropdownInput(input);
-            }
-
-            switch (input.key) {
-                case 'left':
-                case 'ArrowLeft':
-                    if (this.config.orientation === 'horizontal') {
-                        this.navigateLeft();
-                        return true;
-                    }
-                    break;
-                case 'right':
-                case 'ArrowRight':
-                    if (this.config.orientation === 'horizontal') {
-                        this.navigateRight();
-                        return true;
-                    }
-                    break;
-                case 'up':
-                case 'ArrowUp':
-                    if (this.config.orientation === 'vertical') {
-                        this.navigateUp();
-                        return true;
-                    }
-                    break;
-                case 'down':
-                case 'ArrowDown':
-                    if (this.config.orientation === 'vertical') {
-                        this.navigateDown();
-                        return true;
-                    }
-                    break;
-                case 'enter':
-                case 'Return':
-                    this.activateTab();
-                    return true;
-                case 'Delete':
-                case 'Backspace':
-                    this.closeCurrentTab();
-                    return true;
-                case 'escape':
-                    this.blur();
-                    return true;
-            }
-        } else if (input.type === 'mouse') {
+        if (input.type === 'mouse') {
             return this.handleMouseInput(input);
+        }
+        if (input.type !== 'key') return false;
+
+        if (this.isDropdownOpen) {
+            return this.handleDropdownInput(input);
+        }
+
+        const horizontal = this.config.orientation === 'horizontal';
+        switch (input.key) {
+            case 'left':
+            case 'ArrowLeft':
+                if (!horizontal) return false;
+                this.move(-1);
+                return true;
+            case 'right':
+            case 'ArrowRight':
+                if (!horizontal) return false;
+                this.move(1);
+                return true;
+            case 'up':
+            case 'ArrowUp':
+                if (horizontal) return false;
+                this.move(-1);
+                return true;
+            case 'down':
+            case 'ArrowDown':
+                if (horizontal) return false;
+                this.move(1);
+                return true;
+            case 'home':
+                this.moveTo(this.tabs.findIndex(t => !t.disabled));
+                return true;
+            case 'end': {
+                let i = this.tabs.length - 1;
+                while (i >= 0 && this.tabs[i].disabled) i--;
+                this.moveTo(i);
+                return true;
+            }
+            case 'enter':
+            case 'Return':
+                this.activateTab();
+                return true;
+            case 'delete':
+            case 'backspace':
+            case 'Delete':
+            case 'Backspace':
+                return this.closeCurrentTab();
+            case 'escape':
+                this.blur();
+                return true;
         }
 
         return false;
     }
 
-    private navigateLeft(): void {
-        if (this.selectedIndex > 0) {
-            this.selectedIndex--;
-            this.activeTabId = this.tabs[this.selectedIndex].id;
-            this.scrollToTab(this.selectedIndex);
-            this.markDirty();
-        }
+    /** Move the active tab by `step`, skipping disabled tabs. */
+    private move(step: number): void {
+        let i = this.selectedIndex + step;
+        while (i >= 0 && i < this.tabs.length && this.tabs[i].disabled) i += step;
+        if (i >= 0 && i < this.tabs.length) this.moveTo(i);
     }
 
-    private navigateRight(): void {
-        if (this.selectedIndex < this.tabs.length - 1) {
-            this.selectedIndex++;
-            this.activeTabId = this.tabs[this.selectedIndex].id;
-            this.scrollToTab(this.selectedIndex);
-            this.markDirty();
-        }
-    }
-
-    private navigateUp(): void {
-        if (this.selectedIndex > 0) {
-            this.selectedIndex--;
-            this.activeTabId = this.tabs[this.selectedIndex].id;
-            this.scrollToTab(this.selectedIndex);
-            this.markDirty();
-        }
-    }
-
-    private navigateDown(): void {
-        if (this.selectedIndex < this.tabs.length - 1) {
-            this.selectedIndex++;
-            this.activeTabId = this.tabs[this.selectedIndex].id;
-            this.scrollToTab(this.selectedIndex);
-            this.markDirty();
-        }
+    private moveTo(index: number): void {
+        if (index < 0 || index >= this.tabs.length || this.tabs[index].disabled) return;
+        this.selectedIndex = index;
+        this.activeTabId = this.tabs[index].id;
+        this.markDirty();
     }
 
     private activateTab(): void {
-        if (this.selectedIndex >= 0 && this.selectedIndex < this.tabs.length) {
-            this.activeTabId = this.tabs[this.selectedIndex].id;
+        const tab = this.tabs[this.selectedIndex];
+        if (tab && !tab.disabled) {
+            this.activeTabId = tab.id;
             this.markDirty();
         }
     }
 
-    private closeCurrentTab(): void {
-        if (this.selectedIndex >= 0 && this.selectedIndex < this.tabs.length) {
-            const tab = this.tabs[this.selectedIndex];
-            if (tab.closable !== false) {
-                this.removeTab(tab.id);
-            }
-        }
-    }
-
-    private handleMouseInput(input: InputEvent): boolean {
-        if (!input.mouse) return false;
-
-        const x = input.mouse.x - this.position.x;
-        const y = input.mouse.y - this.position.y;
-
-        if (this.config.orientation === 'horizontal') {
-            if (y !== 0) return false;
-            return this.handleHorizontalClick(x, input.mouse.button);
-        } else {
-            if (x !== 0) return false;
-            return this.handleVerticalClick(y, input.mouse.button);
-        }
-    }
-
-    private handleHorizontalClick(x: number, button: string): boolean {
-        if (button !== 'left') return false;
-
-        let currentX = this.scrollOffset;
-
-        for (let i = 0; i < this.tabs.length; i++) {
-            const tabWidth = this.calculateTabWidth(this.tabs[i]);
-            if (x >= currentX && x < currentX + tabWidth) {
-                const tab = this.tabs[i];
-                const closeX = currentX + tabWidth - 2;
-
-                if (this.config.showCloseButtons && x >= closeX && x < closeX + 2) {
-                    if (tab.closable !== false) {
-                        this.removeTab(tab.id);
-                    }
-                } else {
-                    this.selectedIndex = i;
-                    this.activeTabId = tab.id;
-                }
-                return true;
-            }
-            currentX += tabWidth + 1;
-        }
-
-        if (this.config.showAddButton && x >= currentX && x < currentX + 3) {
-            this.onAddTab();
+    private closeCurrentTab(): boolean {
+        const tab = this.tabs[this.selectedIndex];
+        if (tab && this.isClosable(tab)) {
+            this.removeTab(tab.id);
             return true;
         }
-
         return false;
     }
 
-    private handleVerticalClick(y: number, button: string): boolean {
-        if (button !== 'left') return false;
+    /** Whether a tab shows a close button and can be closed by key or click (tabs are closable unless `closable: false`, like TabbedWindow). */
+    private isClosable(tab: Tab): boolean {
+        return this.config.showCloseButtons && tab.closable !== false && !tab.disabled;
+    }
 
-        let currentY = this.scrollOffset;
+    private syncSelectedIndex(): void {
+        const index = this.tabs.findIndex(t => t.id === this.activeTabId);
+        this.selectedIndex = index === -1 ? 0 : index;
+    }
 
-        for (let i = 0; i < this.tabs.length; i++) {
-            if (y >= currentY && y < currentY + 1) {
-                const tab = this.tabs[i];
-                this.selectedIndex = i;
-                this.activeTabId = tab.id;
+    private handleMouseInput(input: InputEvent): boolean {
+        const mouse = getMouseEvent(input);
+        if (!mouse || mouse.button !== 'left' || mouse.action !== 'press') return false;
+
+        const x = mouse.x - this.position.x;
+        const y = mouse.y - this.position.y;
+        if (x < 0 || y < 0 || x >= this.size.width || y >= this.size.height) return false;
+
+        if (this.config.orientation === 'vertical') {
+            const index = this.scrollOffset + y;
+            if (index < this.tabs.length) {
+                this.moveTo(index);
                 return true;
             }
-            currentY += 1;
+            if (index === this.tabs.length && this.config.showAddButton) {
+                this.onAddTab();
+                return true;
+            }
+            return false;
         }
 
-        if (this.config.showAddButton && y >= currentY && y < currentY + 1) {
-            this.onAddTab();
+        const layout = this.lastLayout ?? this.layoutStrip(this.size.width);
+        if (y > this.tabRow()) return false;
+
+        // The ‹ › hints select the nearest hidden tab on their side
+        if (layout.leftHint && x === 0) {
+            let i = Math.min(layout.first, this.tabs.length) - 1;
+            while (i >= 0 && this.tabs[i].disabled) i--;
+            this.moveTo(i);
+            return true;
+        }
+        if (layout.rightHint && x === this.size.width - 1) {
+            let i = layout.last + 1;
+            while (i < this.tabs.length && this.tabs[i].disabled) i++;
+            if (i < this.tabs.length) this.moveTo(i);
+            else this.onAddTab();
+            return true;
+        }
+
+        for (const span of layout.spans) {
+            if (x < span.x0 || x >= span.x1) continue;
+            if (span.index === this.tabs.length) {
+                this.onAddTab();
+                return true;
+            }
+            const tab = this.tabs[span.index];
+            if (x >= span.closeX0 && x < span.closeX1 && this.isClosable(tab)) {
+                this.removeTab(tab.id);
+            } else {
+                this.moveTo(span.index);
+            }
             return true;
         }
 
@@ -297,12 +304,9 @@ export class TabBar extends BaseComponent {
                 return true;
             case 'enter':
             case 'Return':
-                if (this.dropdownSelectedIndex >= 0 && this.dropdownSelectedIndex < this.tabs.length) {
-                    this.selectedIndex = this.dropdownSelectedIndex;
-                    this.activeTabId = this.tabs[this.selectedIndex].id;
-                    this.isDropdownOpen = false;
-                    this.markDirty();
-                }
+                this.moveTo(this.dropdownSelectedIndex);
+                this.isDropdownOpen = false;
+                this.markDirty();
                 return true;
             case 'escape':
                 this.isDropdownOpen = false;
@@ -310,36 +314,6 @@ export class TabBar extends BaseComponent {
                 return true;
         }
         return false;
-    }
-
-    private calculateTabWidth(tab: Tab): number {
-        let width = tab.label.length;
-        if (tab.icon) width += 2;
-        if (tab.badge !== undefined) width += String(tab.badge).length + 2;
-        if (this.config.showCloseButtons && tab.closable !== false) width += 2;
-
-        return Math.min(this.config.maxTabWidth, Math.max(this.config.minTabWidth, width + 2));
-    }
-
-    private scrollToTab(index: number): void {
-        if (!this.config.scrollable) return;
-
-        const isHorizontal = this.config.orientation === 'horizontal';
-        const maxSize = isHorizontal ? this.size.width : this.size.height;
-
-        let position = 0;
-        for (let i = 0; i < index; i++) {
-            const tabSize = isHorizontal ? this.calculateTabWidth(this.tabs[i]) : 1;
-            position += tabSize + 1;
-        }
-
-        const tabSize = isHorizontal ? this.calculateTabWidth(this.tabs[index]) : 1;
-
-        if (position < this.scrollOffset) {
-            this.scrollOffset = position;
-        } else if (position + tabSize > this.scrollOffset + maxSize) {
-            this.scrollOffset = position + tabSize - maxSize;
-        }
     }
 
     private onAddTab(): void {
@@ -352,133 +326,303 @@ export class TabBar extends BaseComponent {
         this.selectTab(newTab.id);
     }
 
-    render(): string {
-        const lines: string[] = [];
-        const theme = this.theme.getCurrentTheme();
-        const borderChars = this.theme.getBorderChars();
+    // ---------------------------------------------------------------- styling
 
-        if (this.config.orientation === 'horizontal') {
-            lines.push(this.renderHorizontalTabs());
+    private paint(text: string, style: Style): string {
+        if (!text) return '';
+        const colors = this.theme.getCurrentTheme().colors;
+        const caps = this.theme.getColorCapabilities();
+        const resolve = (c: keyof ColorScheme | number) => (typeof c === 'number' ? c : colors[c]);
+        let prefix = '';
+        if (style.bold) prefix += AnsiUtils.bold();
+        if (style.dim) prefix += AnsiUtils.dim();
+        if (caps === 0) {
+            if (style.bg !== undefined) prefix += AnsiUtils.reverse();
         } else {
-            lines.push(this.renderVerticalTabs());
+            if (style.fg !== undefined) prefix += colorCode(resolve(style.fg), false);
+            if (style.bg !== undefined) prefix += colorCode(resolve(style.bg), true);
         }
-
-        return lines.join('\n');
+        return prefix ? prefix + text + AnsiUtils.reset() : text;
     }
 
-    private renderHorizontalTabs(): string {
-        let line = '';
-        const theme = this.theme.getCurrentTheme();
-
-        for (let i = 0; i < this.tabs.length; i++) {
-            const tab = this.tabs[i];
-            const isActive = tab.id === this.activeTabId;
-            const isFocused = this.state.focused && i === this.selectedIndex;
-
-            let tabContent = '';
-
-            if (tab.icon) {
-                tabContent += tab.icon + ' ';
-            }
-
-            tabContent += this.truncateText(tab.label, this.config.maxTabWidth - 4);
-
-            if (tab.badge !== undefined) {
-                const badgeText = String(tab.badge);
-                const badgeColor = parseInt(badgeText) > 0 ? 'error' : 'muted';
-                tabContent += ' ' + this.theme.applyColor(`[${badgeText}]`, badgeColor);
-            }
-
-            if (this.config.showCloseButtons && tab.closable !== false) {
-                const closeChar = isActive && isFocused ? '×' : '×';
-                tabContent += ' ' + this.theme.applyColor(closeChar, 'textSecondary');
-            }
-
-            tabContent = this.padText(tabContent, this.calculateTabWidth(tab));
-
-            if (isActive) {
-                tabContent = this.theme.applyColor(tabContent, 'primary');
-                tabContent = this.theme.applyTypography(tabContent, 'button');
-            } else if (isFocused) {
-                tabContent = this.theme.applyColor(tabContent, 'focus');
-            } else if (tab.disabled) {
-                tabContent = this.theme.applyColor(tabContent, 'textDisabled');
-            } else {
-                tabContent = this.theme.applyColor(tabContent, 'textSecondary');
-            }
-
-            line += tabContent + ' ';
-        }
-
-        if (this.config.showAddButton) {
-            const addButton = this.theme.applyColor('+ New', 'info');
-            line += addButton;
-        }
-
-        return line;
+    private borderColor(): number | undefined {
+        return this.theme.getCurrentTheme().borders.color;
     }
 
-    private renderVerticalTabs(): string {
+    private border(text: string, active = false): string {
+        if (active) return this.paint(text, { fg: 'primary' });
+        const color = this.borderColor();
+        return color === undefined ? text : this.paint(text, { fg: color });
+    }
+
+    // ----------------------------------------------------------------- layout
+
+    private closeGlyph(): string {
+        return this.theme.isUnicodeSupported() ? '×' : 'x';
+    }
+
+    /** Which row holds the tab labels. */
+    private tabRow(): number {
+        return this.size.height >= 3 ? 1 : 0;
+    }
+
+    private badgeText(tab: Tab): string {
+        if (tab.badge === undefined || tab.badge === '') return '';
+        const text = String(tab.badge);
+        return this.theme.getColorCapabilities() === 0 ? `[${text}]` : ` ${text} `;
+    }
+
+    /** Width of everything in a tab except its label, including 1 cell of padding on each side. */
+    private chromeWidth(tab: Tab): number {
+        let width = 2;
+        if (tab.icon) width += AnsiUtils.visibleLength(tab.icon) + 1;
+        const badge = this.badgeText(tab);
+        if (badge) width += AnsiUtils.visibleLength(badge) + 1;
+        if (this.isClosable(tab)) width += 2;
+        return width;
+    }
+
+    private tabWidth(tab: Tab, maxWidth: number): number {
+        const natural = this.chromeWidth(tab) + AnsiUtils.visibleLength(tab.label);
+        const max = Math.max(1, Math.min(this.config.maxTabWidth, maxWidth));
+        const min = Math.min(this.config.minTabWidth, max);
+        return Math.max(min, Math.min(max, natural));
+    }
+
+    private itemWidths(maxWidth: number): number[] {
+        const widths = this.tabs.map(tab => this.tabWidth(tab, maxWidth));
+        if (this.config.showAddButton) widths.push(ADD_LABEL.length);
+        return widths;
+    }
+
+    /**
+     * Horizontal layout: column 0 and the last column are margins (and hold the
+     * ‹ › scroll hints). Every item is preceded by a 1-cell gap, and one gap
+     * follows the last one; the gaps hold the active tab's border.
+     */
+    private layoutStrip(width: number): StripLayout {
+        const widths = this.itemWidths(Math.max(1, width - 4));
+        const count = widths.length;
+        const empty: StripLayout = { spans: [], first: 0, last: -1, leftHint: false, rightHint: false };
+        if (count === 0 || width < 5) return empty;
+
+        // Columns used by items first..last, including their gaps and the trailing gap
+        const span = (first: number, last: number) => {
+            let used = 1;
+            for (let i = first; i <= last; i++) used += 1 + widths[i];
+            return used + 1;
+        };
+        const fits = (first: number, last: number) => span(first, last) <= width - 1;
+
+        const anchor = Math.min(Math.max(0, this.selectedIndex), count - 1);
+        let first = this.config.scrollable ? Math.min(Math.max(0, this.scrollOffset), count - 1) : 0;
+        if (anchor < first) first = anchor;
+        while (first < anchor && !fits(first, anchor)) first++;
+        let last = Math.max(first, anchor);
+        while (last + 1 < count && fits(first, last + 1)) last++;
+        while (first > 0 && fits(first - 1, last)) first--;
+        this.scrollOffset = first;
+
+        const spans: StripSpan[] = [];
+        let x = 1;
+        for (let i = first; i <= last; i++) {
+            const x0 = x + 1;
+            const x1 = Math.min(width - 2, x0 + widths[i]);
+            let closeX0 = -1;
+            let closeX1 = -1;
+            if (i < this.tabs.length && this.isClosable(this.tabs[i])) {
+                closeX0 = x1 - 2;
+                closeX1 = x1 - 1;
+            }
+            spans.push({ index: i, x0, x1, closeX0, closeX1 });
+            x = x1;
+        }
+
+        return { spans, first, last, leftHint: first > 0, rightHint: last < count - 1 };
+    }
+
+    // ----------------------------------------------------------------- render
+
+    render(): string {
+        const { width, height } = this.size;
+        let lines: string[];
+
+        if (width <= 0 || height <= 0) {
+            lines = [];
+        } else if (this.config.orientation === 'vertical') {
+            lines = this.renderVerticalTabs();
+        } else {
+            lines = this.renderHorizontalTabs();
+        }
+
+        this.markClean();
+        return fitFrame(lines, width, height);
+    }
+
+    /** Draw a tab's content, exactly `width` cells. */
+    private renderTabCell(index: number, width: number, highlight: 'focus' | 'blur' | null): string {
+        if (index === this.tabs.length) {
+            return this.paint(AnsiUtils.fit(ADD_LABEL, width), { fg: 'info', bold: true });
+        }
+
+        const tab = this.tabs[index];
+        const isActive = tab.id === this.activeTabId;
+        const focused = this.state.focused;
+        const bg = highlight === 'focus' ? 'selection' : highlight === 'blur' ? 'muted' : undefined;
+
+        let textStyle: Style;
+        if (bg) textStyle = { fg: 'selectionText', bg, bold: true };
+        else if (tab.disabled) textStyle = { fg: 'textDisabled', dim: true };
+        else if (isActive) textStyle = { fg: focused ? 'primary' : 'textPrimary', bold: true };
+        else textStyle = { fg: 'textSecondary' };
+
+        const badge = this.badgeText(tab);
+        const closable = this.isClosable(tab);
+        const labelMax = Math.max(0, width - this.chromeWidth(tab));
+        const label = AnsiUtils.truncate(tab.label, labelMax, labelMax > 1 ? '…' : '');
+
+        const contentWidth = this.chromeWidth(tab) - 2 + AnsiUtils.visibleLength(label);
+        const free = Math.max(0, width - 2 - contentWidth);
+        const leftPad = 1 + Math.floor(free / 2);
+        const rightPad = 1 + free - Math.floor(free / 2);
+
+        const pieces: string[] = [];
+        pieces.push(this.paint(' '.repeat(leftPad), { bg }));
+        if (tab.icon) pieces.push(this.paint(tab.icon + ' ', textStyle));
+        pieces.push(this.paint(label, textStyle));
+        if (badge) {
+            pieces.push(this.paint(' ', { bg }));
+            const numeric = Number(tab.badge);
+            const badgeBg: keyof ColorScheme = !isNaN(numeric) && numeric > 0 ? 'warning' : 'muted';
+            pieces.push(this.paint(badge, tab.disabled ? { fg: 'textDisabled' } : { fg: 0, bg: badgeBg, bold: true }));
+        }
+        if (closable) {
+            pieces.push(this.paint(' ', { bg }));
+            pieces.push(this.paint(this.closeGlyph(), bg ? { fg: 'selectionText', bg } : { fg: 'muted' }));
+        }
+        pieces.push(this.paint(' '.repeat(rightPad), { bg }));
+
+        return AnsiUtils.fit(pieces.join(''), width);
+    }
+
+    private renderHorizontalTabs(): string[] {
+        const { width, height } = this.size;
+        const layout = this.layoutStrip(width);
+        this.lastLayout = layout;
+
+        const focused = this.state.focused;
+        const unicode = this.theme.isUnicodeSupported();
+        const bc = this.theme.getBorderChars();
+        const style: 'line' | 'underline' | 'folder' = height >= 3 ? 'folder' : height === 2 ? 'underline' : 'line';
+        const hint = (text: string) => this.paint(text, { fg: 'muted', bold: true });
+        const activeSpan = layout.spans.find(s => s.index < this.tabs.length && this.tabs[s.index].id === this.activeTabId);
+
+        // Tab row
+        // Each span is preceded by a gap column; the column after a span is the
+        // next span's gap (or the trailing gap). In folder style the gaps next
+        // to the active tab hold its side borders.
+        const sideBorder = () => this.border(bc.vertical, focused);
+        let row = layout.leftHint ? hint(unicode ? '‹' : '<') : ' ';
+        let prevActive = false;
+        for (const span of layout.spans) {
+            const isActive = span === activeSpan;
+            row += style === 'folder' && (isActive || prevActive) ? sideBorder() : ' ';
+            const highlight = style === 'line' && isActive ? (focused ? 'focus' : 'blur') : null;
+            row += this.renderTabCell(span.index, span.x1 - span.x0, highlight);
+            prevActive = isActive;
+        }
+        if (layout.spans.length > 0) row += style === 'folder' && prevActive ? sideBorder() : ' ';
+        row = AnsiUtils.fit(row, width - 1) + (layout.rightHint ? hint(unicode ? '›' : '>') : ' ');
+
         const lines: string[] = [];
-        const theme = this.theme.getCurrentTheme();
-        const width = this.size.width;
-
-        for (let i = 0; i < Math.min(this.tabs.length, this.size.height); i++) {
-            const tab = this.tabs[i];
-            const isActive = tab.id === this.activeTabId;
-            const isFocused = this.state.focused && i === this.selectedIndex;
-
-            let tabContent = '';
-
-            if (tab.icon) {
-                tabContent += tab.icon + ' ';
-            }
-
-            tabContent += this.truncateText(tab.label, width - 4);
-
-            if (this.config.showCloseButtons && tab.closable !== false) {
-                const closeChar = isActive && isFocused ? '×' : '·';
-                tabContent += ' ' + this.theme.applyColor(closeChar, 'textSecondary');
-            }
-
-            tabContent = this.padText(tabContent, width);
-
-            if (isActive) {
-                tabContent = this.theme.applyColor(tabContent, 'primary');
-                tabContent = this.theme.applyTypography(tabContent, 'button');
-            } else if (isFocused) {
-                tabContent = this.theme.applyColor(tabContent, 'focus');
-            } else if (tab.disabled) {
-                tabContent = this.theme.applyColor(tabContent, 'textDisabled');
+        if (style === 'folder') {
+            let top = '';
+            let bottom = '';
+            if (activeSpan) {
+                const w = activeSpan.x1 - activeSpan.x0;
+                top = ' '.repeat(activeSpan.x0 - 1) +
+                    this.border(bc.topLeft + bc.horizontal.repeat(w) + bc.topRight, focused);
+                bottom = this.border(bc.horizontal.repeat(activeSpan.x0 - 1) + bc.bottomRight) + ' '.repeat(w) +
+                    this.border(bc.bottomLeft + bc.horizontal.repeat(Math.max(0, width - activeSpan.x1 - 1)));
             } else {
-                tabContent = this.theme.applyColor(tabContent, 'textSecondary');
+                bottom = this.border(bc.horizontal.repeat(width));
             }
-
-            lines.push(tabContent);
+            lines.push(top, row, bottom);
+        } else if (style === 'underline') {
+            let under = this.border(bc.horizontal.repeat(width));
+            if (activeSpan) {
+                const w = activeSpan.x1 - activeSpan.x0 + 2;
+                under = this.border(bc.horizontal.repeat(activeSpan.x0 - 1)) +
+                    this.paint((unicode ? '━' : '=').repeat(w), { fg: focused ? 'primary' : 'textPrimary' }) +
+                    this.border(bc.horizontal.repeat(Math.max(0, width - activeSpan.x1 - 1)));
+            }
+            lines.push(row, under);
+        } else {
+            lines.push(row);
         }
 
-        if (this.config.showAddButton && lines.length < this.size.height) {
-            const addButton = this.padText('+ New', width);
-            lines.push(this.theme.applyColor(addButton, 'info'));
+        return lines;
+    }
+
+    private renderVerticalTabs(): string[] {
+        const { width, height } = this.size;
+        const count = this.tabs.length + (this.config.showAddButton ? 1 : 0);
+
+        // Keep the active tab in view
+        if (this.selectedIndex < this.scrollOffset) this.scrollOffset = this.selectedIndex;
+        if (this.selectedIndex >= this.scrollOffset + height) this.scrollOffset = this.selectedIndex - height + 1;
+        this.scrollOffset = Math.max(0, Math.min(this.scrollOffset, Math.max(0, count - height)));
+
+        const lines: string[] = [];
+        for (let row = 0; row < height; row++) {
+            const index = this.scrollOffset + row;
+            if (index >= count) break;
+            if (index === this.tabs.length) {
+                lines.push(this.paint(AnsiUtils.fit(' + New tab', width), { fg: 'info' }));
+                continue;
+            }
+            const tab = this.tabs[index];
+            const isActive = tab.id === this.activeTabId;
+            const highlight = isActive ? (this.state.focused ? 'focus' : 'blur') : null;
+            const cell = this.renderTabCellLeft(index, width, highlight);
+            lines.push(cell);
         }
-
-        return lines.join('\n');
+        return lines;
     }
 
-    private truncateText(text: string, maxLength: number): string {
-        if (text.length <= maxLength) return text;
-        return text.substring(0, maxLength - 3) + '...';
-    }
+    /** Vertical tabs: label on the left, badge and close button on the right. */
+    private renderTabCellLeft(index: number, width: number, highlight: 'focus' | 'blur' | null): string {
+        const tab = this.tabs[index];
+        const isActive = tab.id === this.activeTabId;
+        const bg = highlight === 'focus' ? 'selection' : highlight === 'blur' ? 'muted' : undefined;
+        let textStyle: Style;
+        if (bg) textStyle = { fg: 'selectionText', bg, bold: true };
+        else if (tab.disabled) textStyle = { fg: 'textDisabled', dim: true };
+        else if (isActive) textStyle = { fg: 'primary', bold: true };
+        else textStyle = { fg: 'textSecondary' };
 
-    private padText(text: string, width: number): string {
-        const ansiRegex = /\x1b\[[0-9;]*m/g;
-        const plainText = text.replace(ansiRegex, '');
-        const padding = width - plainText.length;
+        const badge = this.badgeText(tab);
+        const closable = this.isClosable(tab);
+        const rightWidth = (badge ? AnsiUtils.visibleLength(badge) + 1 : 0) + (closable ? 2 : 0) + 1;
+        const leftText = ' ' + (tab.icon ? tab.icon + ' ' : '');
+        const labelMax = Math.max(0, width - rightWidth - AnsiUtils.visibleLength(leftText));
+        const label = AnsiUtils.truncate(tab.label, labelMax, labelMax > 1 ? '…' : '');
+        const used = AnsiUtils.visibleLength(leftText) + AnsiUtils.visibleLength(label) + rightWidth;
 
-        if (padding > 0) {
-            return text + ' '.repeat(padding);
+        let out = this.paint(leftText + label, textStyle) + this.paint(' '.repeat(Math.max(0, width - used)), { bg });
+        if (badge) {
+            out += this.paint(' ', { bg });
+            out += this.paint(badge, tab.disabled ? { fg: 'textDisabled' } : { fg: 0, bg: 'warning', bold: true });
         }
-
-        return text;
+        if (closable) out += this.paint(' ', { bg }) + this.paint(this.closeGlyph(), bg ? { fg: 'selectionText', bg } : { fg: 'muted' });
+        out += this.paint(' ', { bg });
+        return AnsiUtils.fit(out, width);
     }
+}
+
+function colorCode(color: number, background: boolean): string {
+    if (color < 16) {
+        return background ? AnsiUtils.setBackgroundColor(color) : AnsiUtils.setForegroundColor(color);
+    }
+    return background ? AnsiUtils.setBackgroundColor256(color) : AnsiUtils.setForegroundColor256(color);
 }
