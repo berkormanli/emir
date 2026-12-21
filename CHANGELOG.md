@@ -1,0 +1,44 @@
+# Changelog
+
+All notable changes to `emir` will be documented in this file.
+This project follows Semantic Versioning; while on `0.x`, breaking changes may occur in minor releases.
+
+## [Unreleased]
+
+### Breaking Changes
+- Moved disconnected v2 runtime and rendering subsystems (`RuntimeCore`, `Scheduler`, `EventBus`, `StateStore`, `RuntimeDiagnostics`, `EnhancedInputManager`, `RuntimeFocusManager`, `RenderEngine`, `RenderBuffer`, `FrameThrottler`, `AdvancedContainer`, `EnhancedWindowManager`, and their types/enums) from `emir` to `emir/experimental`. This reduces `dist/index.js` from ~416 KB to ~229 KB.
+- `CLI.parse()` and `CLI.showCommandHelp()` now write unknown command errors to `stderr` (`console.error`) and set `process.exitCode = 1`.
+- `parseInputSequence()` now emits `{ type: 'paste', text }` events for bracketed paste sequences (`\x1b[200~` … `\x1b[201~`) instead of individual key events.
+
+### Added
+- `CLI` global option parsing (`addGlobalOption()` values work both before and after command names), `getGlobalOptionValues()`, combined short flags (`-af`, `-wo dist`), `--no-<flag>` boolean negation, `multiple: true`, `required: true`, and opt-in `strictOptions: true`.
+- End-to-end bracketed paste support across `TerminalController`, `TUI` (`bracketedPaste` option, enabled by default), `InputManager`, `TextInput`, `NumberInput`, and `Dialog` prompt inputs.
+- Recursive focus traversal across nested layout containers (`Box`, `Flex`, `Grid`) in `FocusManager` (including Tab/Shift+Tab, `focusById()`, and click-to-focus).
+- TypeScript `"strict": true` enabled across `src/`, `examples/`, and `site/_src/playground/`.
+- Biome linting (`bun run lint`, `bun run format`) and `prepublishOnly` validation script.
+- Real E2E fixtures (`tests/fixtures/cli-fixture.mjs`, `tests/fixtures/tui-fixture.mjs`) and Unix PTY support in `PseudoTerminal` (`canAllocatePty()`).
+- Enforced CI checks covering typecheck, lint, `api:check`, all unit tests, E2E tests, site drift check, and Node.js 18/20/22 ESM compatibility.
+- Release workflow (`.github/workflows/release.yml`).
+
+### Fixed
+- Fixed all 33 failing tests and unhandled rejections in `RuntimeCore`, `RuntimeFocusManager`, `EventBus`, `EnhancedInputManager`, `ThemeManagerV2`, `AnimationSystem`, `I18nSystem`, and `TextUtils`.
+- Fixed `CLI` treating `-h`/`--help` after `--` as a help flag instead of a passthrough argument.
+- Fixed `TerminalController` installing global signal/crash handlers during construction instead of lazily when terminal modes are modified.
+- Replaced CommonJS `require()` calls in `AudioSystem` and `PseudoTerminal` with ESM imports, and replaced shell `exec()` calls in `AudioSystem` with `execFile()`.
+- Removed stdout/stderr logging inside `src/tui/` subsystems that could corrupt active TUI screens.
+- Fixed `RenderBuffer` to preserve ANSI styles and eliminated O(W·H) buffer serialization inside `RenderEngine.copyComponentFromFront()` and `applyRenderRegions()`.
+- Fixed `AnsiUtils.charWidth()` for emoji ranges `U+1F680..U+1F6FF` and `U+1FA70..U+1FAFF`.
+- Implemented `I18nSystem.loadTranslationsFromFile()` with `node:fs/promises` and `AccessibilityManager.renderVerticalHint()` with bounds guards.
+- Excluded `src/testing/**` from emitted declarations (`tsconfig.types.json`).
+
+### Removed
+- Deleted unreachable/orphaned files: `src/cli-tui/scaffolding.ts`, `src/tui/progress.ts`, `src/tui/components/text-input.ts`, `src/tui/components/number-input.ts`, and `src/tui/components/index.ts`.
+- Removed broken `docs:generate-examples` and `docs:serve` scripts from `package.json`.
+
+### Documentation
+- Replaced stale `harare`-branded `COMPONENT_LIBRARY.md` and outdated `docs/` files with concise pointers to `site/docs/*.md` and <https://emir.pulsarsoftwares.com>.
+- Updated `README.md`, `AGENTS.md`, and `site/_src/` docs to match current API boundaries, features, and CI status.
+
+## [0.0.1]
+
+- Initial CLI, TUI, and `HybridCLI` release with public and experimental entry points, `api.json`, `capabilities.json`, `AGENTS.md`, and static docs site with interactive playground.

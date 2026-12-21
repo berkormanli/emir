@@ -22,12 +22,84 @@ function contains(component: Component, x: number, y: number): boolean {
     return x >= cx && x < cx + width && y >= cy && y < cy + height;
 }
 
+function isLayoutContainer(component: Component): component is Component & { getChildren(): Component[] } {
+    return typeof (component as any).getChildren === 'function' &&
+        typeof (component as any).getWindowState !== 'function';
+}
+
+function collectAllComponents(list: Component[]): Component[] {
+    const out: Component[] = [];
+    for (const component of list) {
+        out.push(component);
+        if (isLayoutContainer(component)) {
+            out.push(...collectAllComponents(component.getChildren()));
+        }
+    }
+    return out;
+}
+
+function collectFocusableComponents(list: Component[]): Component[] {
+    const out: Component[] = [];
+    for (const component of list) {
+        if (!component.visible) continue;
+        if (isLayoutContainer(component)) {
+            const nested = collectFocusableComponents(component.getChildren());
+            if (nested.length > 0) {
+                out.push(...nested);
+                continue;
+            }
+        }
+        if (isFocusable(component)) {
+            out.push(component);
+        }
+    }
+    return out;
+}
+
+function containerMarginOffset(component: Component): { x: number; y: number } {
+    const margin = (component as any).options?.margin;
+    if (typeof margin === 'number') return { x: margin, y: margin };
+    if (Array.isArray(margin)) {
+        return { x: margin[3] ?? margin[1] ?? margin[0] ?? 0, y: margin[0] ?? 0 };
+    }
+    if (margin && typeof margin === 'object') {
+        return { x: margin.left ?? 0, y: margin.top ?? 0 };
+    }
+    return { x: 0, y: 0 };
+}
+
+function findComponentAt(list: Component[], x: number, y: number, offsetX = 0, offsetY = 0): Component | null {
+    for (let i = list.length - 1; i >= 0; i--) {
+        const component = list[i];
+        if (!component.visible) continue;
+        const absX = offsetX + component.position.x;
+        const absY = offsetY + component.position.y;
+        const { width, height } = component.size;
+        if (x >= absX && x < absX + width && y >= absY && y < absY + height) {
+            if (isLayoutContainer(component)) {
+                const margin = containerMarginOffset(component);
+                const child = findComponentAt(
+                    component.getChildren(),
+                    x,
+                    y,
+                    absX + margin.x,
+                    absY + margin.y
+                );
+                if (child) return child;
+            }
+            return component;
+        }
+    }
+    return null;
+}
+
 /**
  * Tracks which component has keyboard focus and routes input events.
  *
- * - Key events go to the focused component only, so components never
+ * - Key and paste events go to the focused component only, so components never
  *   compete for the same keystroke. If it does not handle Tab/Shift+Tab,
- *   focus moves to the next/previous focusable component.
+ *   focus moves to the next/previous focusable component (including inside
+ *   layout containers such as `Box`, `Flex` and `Grid`).
  * - Mouse events go to the topmost visible component under the pointer; a
  *   press there also moves focus to it.
  * - When nothing is focused, key events are offered to each visible
@@ -44,7 +116,7 @@ export class FocusManager implements InputTarget {
      */
     setComponents(components: Component[]): void {
         this.components = components;
-        if (this.focused && !components.includes(this.focused)) {
+        if (this.focused && !collectAllComponents(components).includes(this.focused)) {
             this.focused = null;
         }
     }
@@ -60,12 +132,13 @@ export class FocusManager implements InputTarget {
      * The component that currently has focus, if any.
      */
     getFocused(): Component | null {
+        const all = collectAllComponents(this.components);
         // Pick up focus changes made directly on components
         if (this.focused && !isFocused(this.focused) && this.focused.state) {
-            this.focused = this.components.find(c => isFocused(c)) ?? null;
+            this.focused = all.find(c => isFocused(c)) ?? null;
         }
         if (!this.focused) {
-            const actual = this.components.find(c => isFocused(c) && c.visible);
+            const actual = all.find(c => isFocused(c) && c.visible);
             if (actual) this.focused = actual;
         }
         return this.focused;
@@ -75,7 +148,7 @@ export class FocusManager implements InputTarget {
      * Components that can currently receive focus, in order.
      */
     getFocusableComponents(): Component[] {
-        return this.components.filter(c => c.visible && isFocusable(c));
+        return collectFocusableComponents(this.components);
     }
 
     /**
@@ -97,7 +170,7 @@ export class FocusManager implements InputTarget {
      * Focus a component by id. Returns false if no such component exists.
      */
     focusById(id: string): boolean {
-        const component = this.components.find(c => c.id === id);
+        const component = collectAllComponents(this.components).find(c => c.id === id);
         if (!component) return false;
         this.focus(component);
         return true;
@@ -145,13 +218,7 @@ export class FocusManager implements InputTarget {
      * The topmost visible component at a screen position.
      */
     componentAt(x: number, y: number): Component | null {
-        for (let i = this.components.length - 1; i >= 0; i--) {
-            const component = this.components[i];
-            if (component.visible && contains(component, x, y)) {
-                return component;
-            }
-        }
-        return null;
+        return findComponentAt(this.components, x, y);
     }
 
     /**
@@ -171,7 +238,7 @@ export class FocusManager implements InputTarget {
             }
         }
 
-        if (event.key === 'tab' && !event.ctrl && !event.alt && this.getFocusableComponents().length > 1) {
+        if (event.type === 'key' && event.key === 'tab' && !event.ctrl && !event.alt && this.getFocusableComponents().length > 1) {
             if (event.shift) this.focusPrevious();
             else this.focusNext();
             return true;

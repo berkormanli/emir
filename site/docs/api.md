@@ -45,6 +45,7 @@ Import any of these from `'emir'`. Types are exported alongside each class.
 | `Menu` | Menus with nested submenus |
 | `Form`, `TextInput`, `NumberInput`, `PasswordInput`, `SelectField`, `CheckboxField`, `BaseFormField` | Forms and fields |
 | `Table` | Sortable, selectable tables |
+| `VirtualizedRenderer`, `VirtualizedList`, `VirtualizedTable`, `VirtualizedLog` | Views that render only the visible rows |
 | `ProgressBar` | Progress bars and spinners |
 | `Box`, `Flex`, `Grid`, `LayoutUtils` | Layout |
 | `Window`, `Modal`, `Dialog`, `WindowManager`, `overlayLines` | Windows and dialogs |
@@ -59,30 +60,9 @@ Import any of these from `'emir'`. Types are exported alongside each class.
 | `MenuCommand`, `FormCommand`, `TableCommand`, `ProgressCommand`, `WizardCommand`, `ConfirmCommand`, `FileSelectorCommand` | Ready-made TUI commands |
 | `CLIMode`, `HybridCLIOptions`, `HybridContext`, `WizardStep` | Types |
 
-### Runtime
-
-| Export | Purpose |
-| --- | --- |
-| `RuntimeCore` | Orchestrates the subsystems below |
-| `Scheduler`, `TaskPriority`, `EasingFunction` | Tasks and animations |
-| `EventBus`, `EventType`, `EventPriority` | Events |
-| `StateStore`, `MutationType` | Reactive state |
-| `RuntimeDiagnostics`, `DiagnosticSeverity`, `DiagnosticCategory` | Diagnostics |
-| `EnhancedInputManager` | Keymaps, modes and macros |
-| `RuntimeFocusManager`, `FocusDirection`, `FocusEventType`, `FocusPolicy` | Container-based focus |
-
-### Rendering engine
-
-| Export | Purpose |
-| --- | --- |
-| `RenderEngine`, `RenderBuffer`, `FrameThrottler` | Custom render pipelines with dirty regions |
-| `AdvancedContainer` | Container with richer layout constraints |
-| `EnhancedWindowManager` | Window snapping and tiling |
-| `VirtualizedRenderer`, `VirtualizedList`, `VirtualizedTable`, `VirtualizedLog` | Views that render only the visible rows |
-
 ## Experimental API by purpose
 
-Import these from `'emir/experimental'`. See [Experimental components](https://emir.pulsarsoftwares.com/docs/extended.html).
+Import these from `'emir/experimental'`. See [Experimental components](https://emir.pulsarsoftwares.com/docs/extended.html) and [Runtime core](https://emir.pulsarsoftwares.com/docs/runtime.html).
 
 | Group | Exports |
 | --- | --- |
@@ -91,6 +71,8 @@ Import these from `'emir/experimental'`. See [Experimental components](https://e
 | Productivity | `Tree`, `CommandPalette`, `LogViewer`, `LogLevel`, `Toast`, `ToastManager`, `ToastType` |
 | Charts | `GaugeChart`, `Heatmap`, `ScatterChart`, `StackedAreaChart`, `StreamingChart` |
 | Composite | `SplitPane`, `TabbedWindow`, `DashboardGrid`, `DraggableList` |
+| Runtime core | `RuntimeCore`, `Scheduler`, `TaskPriority`, `EasingFunction`, `EventBus`, `EventType`, `EventPriority`, `StateStore`, `MutationType`, `RuntimeDiagnostics`, `DiagnosticSeverity`, `DiagnosticCategory`, `EnhancedInputManager`, `RuntimeFocusManager`, `FocusDirection`, `FocusEventType`, `FocusPolicy` |
+| Rendering & advanced layout | `RenderEngine`, `RenderBuffer`, `FrameThrottler`, `AdvancedContainer`, `EnhancedWindowManager` |
 | Theming and accessibility | `ThemeManagerV2`, `AccessibilityManager`, `I18nSystem`, `AnimationSystem`, `AudioSystem`, `ThemingUtils` |
 
 ## Export index
@@ -99,42 +81,31 @@ Generated from `api.json`. Hover a name to see its kind.
 
 ### `emir` public
 
-198 exports. Supported API. Before 1.0, breaking changes are possible in minor releases and are listed in the release notes.
+149 exports. Supported API. Before 1.0, breaking changes are possible in minor releases and are listed in the release notes.
 
 | Module | Classes, functions, enums and constants | Types |
 | --- | --- | --- |
 | [`cli-tui/hybrid-cli.ts`](https://github.com/berkormanli/emir/blob/main/src/cli-tui/hybrid-cli.ts) | `HybridCLI` `TUICommand` | `CLIMode` `HybridCLIOptions` `HybridContext` |
 | [`cli-tui/tui-commands.ts`](https://github.com/berkormanli/emir/blob/main/src/cli-tui/tui-commands.ts) | `ConfirmCommand` `FileSelectorCommand` `FormCommand` `MenuCommand` `ProgressCommand` `TableCommand` `WizardCommand` | `WizardStep` |
 | [`cli.ts`](https://github.com/berkormanli/emir/blob/main/src/cli.ts) | `CLI` `Command` | `CommandAction` `Option` |
-| [`tui/advanced-container.ts`](https://github.com/berkormanli/emir/blob/main/src/tui/advanced-container.ts) | `AdvancedContainer` | `ChildLayoutProps` `ContainerAlignItems` `ContainerJustifyContent` `ContainerLayoutConstraints` `LayoutDirection` `WrapMode` |
 | [`tui/ansi-utils.ts`](https://github.com/berkormanli/emir/blob/main/src/tui/ansi-utils.ts) | `AnsiUtils` | – |
 | [`tui/bar-chart.ts`](https://github.com/berkormanli/emir/blob/main/src/tui/bar-chart.ts) | `BarChart` | `BarChartOptions` `BarOrientation` `BarStyle` |
 | [`tui/base-component.ts`](https://github.com/berkormanli/emir/blob/main/src/tui/base-component.ts) | `BaseComponent` | – |
 | [`tui/box.ts`](https://github.com/berkormanli/emir/blob/main/src/tui/box.ts) | `Box` | `BoxOptions` |
 | [`tui/chart.ts`](https://github.com/berkormanli/emir/blob/main/src/tui/chart.ts) | `Chart` | `AxisConfig` `ChartOptions` `DataPoint` |
-| [`tui/diagnostics.ts`](https://github.com/berkormanli/emir/blob/main/src/tui/diagnostics.ts) | `DiagnosticCategory` `DiagnosticSeverity` `RuntimeDiagnostics` | `Diagnostic` `MemorySnapshot` `PerformanceMetrics` |
 | [`tui/dialog.ts`](https://github.com/berkormanli/emir/blob/main/src/tui/dialog.ts) | `Dialog` | `DialogButton` `DialogButtons` `DialogOptions` `DialogResult` `DialogType` |
-| [`tui/enhanced-input-manager.ts`](https://github.com/berkormanli/emir/blob/main/src/tui/enhanced-input-manager.ts) | `EnhancedInputManager` | – |
-| [`tui/enhanced-window-manager.ts`](https://github.com/berkormanli/emir/blob/main/src/tui/enhanced-window-manager.ts) | `EnhancedWindowManager` | `SnapRegion` `SnapZones` `TilingLayout` |
-| [`tui/event-bus.ts`](https://github.com/berkormanli/emir/blob/main/src/tui/event-bus.ts) | `EventBus` `EventPriority` `EventType` | `Event` `EventListener` |
 | [`tui/flex.ts`](https://github.com/berkormanli/emir/blob/main/src/tui/flex.ts) | `Flex` | `FlexItem` `FlexOptions` |
 | [`tui/focus-manager.ts`](https://github.com/berkormanli/emir/blob/main/src/tui/focus-manager.ts) | `FocusManager` `isFocusable` | – |
 | [`tui/form.ts`](https://github.com/berkormanli/emir/blob/main/src/tui/form.ts) | `BaseFormField` `CheckboxField` `Form` `NumberInput` `PasswordInput` `SelectField` `TextInput` | `CheckboxFieldOptions` `FieldType` `FormData` `FormField` `FormOptions` `SelectFieldOptions` `SelectOption` `ValidationRule` |
 | [`tui/grid.ts`](https://github.com/berkormanli/emir/blob/main/src/tui/grid.ts) | `Grid` | `GridCell` `GridItem` `GridOptions` `GridTemplate` |
 | [`tui/input-manager.ts`](https://github.com/berkormanli/emir/blob/main/src/tui/input-manager.ts) | `eventToKeyCombo` `getMouseEvent` `InputManager` `normalizeKeyCombo` `parseInputSequence` | `InputListener` `InputTarget` `ParseResult` |
-| [`tui/input-types.ts`](https://github.com/berkormanli/emir/blob/main/src/tui/input-types.ts) | – | `InputContext` `InputMode` `KeyBinding` `Keymap` `Macro` `NormalizedInputEvent` |
 | [`tui/layout-utils.ts`](https://github.com/berkormanli/emir/blob/main/src/tui/layout-utils.ts) | `LayoutUtils` | `AlignItems` `Alignment` `FlexDirection` `FlexWrap` `JustifyContent` `LayoutConstraints` `Spacing` |
 | [`tui/line-chart.ts`](https://github.com/berkormanli/emir/blob/main/src/tui/line-chart.ts) | `LineChart` | `LineChartOptions` `LineInterpolation` `LineStyle` `PointMarker` |
 | [`tui/menu.ts`](https://github.com/berkormanli/emir/blob/main/src/tui/menu.ts) | `Menu` | `MenuItem` `MenuOptions` |
 | [`tui/modal.ts`](https://github.com/berkormanli/emir/blob/main/src/tui/modal.ts) | `Modal` | `ModalContainer` `ModalOptions` |
 | [`tui/progress-bar.ts`](https://github.com/berkormanli/emir/blob/main/src/tui/progress-bar.ts) | `ProgressBar` | `ProgressBarOptions` `ProgressBarStyle` |
-| [`tui/render-engine.ts`](https://github.com/berkormanli/emir/blob/main/src/tui/render-engine.ts) | `FrameThrottler` `RenderBuffer` `RenderEngine` | `DirtyRegion` |
-| [`tui/runtime-core.ts`](https://github.com/berkormanli/emir/blob/main/src/tui/runtime-core.ts) | `RuntimeCore` | `RuntimeCoreConfig` |
-| [`tui/runtime-focus-manager.ts`](https://github.com/berkormanli/emir/blob/main/src/tui/runtime-focus-manager.ts) | `FocusDirection` `FocusEventType` `FocusPolicy` `RuntimeFocusManager` | `FocusContainer` `FocusEvent` |
-| [`tui/scheduler.ts`](https://github.com/berkormanli/emir/blob/main/src/tui/scheduler.ts) | `EasingFunction` `Scheduler` `TaskPriority` | `Animation` `Task` |
 | [`tui/screen-buffer.ts`](https://github.com/berkormanli/emir/blob/main/src/tui/screen-buffer.ts) | `ScreenBuffer` | `Cell` `DiffStats` |
 | [`tui/sparkline.ts`](https://github.com/berkormanli/emir/blob/main/src/tui/sparkline.ts) | `Sparkline` | `SparklineOptions` `SparklineStyle` |
-| [`tui/state-store.ts`](https://github.com/berkormanli/emir/blob/main/src/tui/state-store.ts) | `MutationType` `StateStore` | `StateSubscription` |
 | [`tui/table.ts`](https://github.com/berkormanli/emir/blob/main/src/tui/table.ts) | `Table` | `SortDirection` `TableBorderStyle` `TableColumn` `TableOptions` |
 | [`tui/terminal-controller.ts`](https://github.com/berkormanli/emir/blob/main/src/tui/terminal-controller.ts) | `TerminalController` | `PlatformInfo` `SupportLevel` `TerminalKind` |
 | [`tui/theme.ts`](https://github.com/berkormanli/emir/blob/main/src/tui/theme.ts) | `BORDER_CHARS` `DARK_THEME` `HIGH_CONTRAST_THEME` `LIGHT_THEME` `MINIMAL_THEME` `ThemeManager` | `BorderChars` `BorderStyle` `ColorScheme` `Theme` `ThemeOverrides` `ThemeSpacing` `Typography` |
@@ -146,11 +117,12 @@ Generated from `api.json`. Hover a name to see its kind.
 
 ### `emir/experimental` experimental
 
-115 exports. Works today, but the API may change in any release, including patch releases.
+164 exports. Works today, but the API may change in any release, including patch releases.
 
 | Module | Classes, functions, enums and constants | Types |
 | --- | --- | --- |
 | [`tui/accessibility.ts`](https://github.com/berkormanli/emir/blob/main/src/tui/accessibility.ts) | `AccessibilityManager` | `AccessibilityConfig` `AudioCue` `AudioCueType` `FocusOutlineStyle` `FocusState` `HintBarPosition` `HintContent` |
+| [`tui/advanced-container.ts`](https://github.com/berkormanli/emir/blob/main/src/tui/advanced-container.ts) | `AdvancedContainer` | `ChildLayoutProps` `ContainerAlignItems` `ContainerJustifyContent` `ContainerLayoutConstraints` `LayoutDirection` `WrapMode` |
 | [`tui/animation-system.ts`](https://github.com/berkormanli/emir/blob/main/src/tui/animation-system.ts) | `AnimationSystem` | `AnimationConfig` `AnimationEasing` `AnimationKeyframe` `AnimationState` `AnimationSystemConfig` `AnimationType` `TransformProperties` |
 | [`tui/audio-system.ts`](https://github.com/berkormanli/emir/blob/main/src/tui/audio-system.ts) | `AudioSystem` | `AudioChannel` `AudioSystemConfig` `SoundConfig` |
 | [`tui/components/charts/gauge-chart.ts`](https://github.com/berkormanli/emir/blob/main/src/tui/components/charts/gauge-chart.ts) | `GaugeChart` | `GaugeChartConfig` `GaugeZone` |
@@ -176,7 +148,17 @@ Generated from `api.json`. Hover a name to see its kind.
 | [`tui/components/productivity/log-viewer.ts`](https://github.com/berkormanli/emir/blob/main/src/tui/components/productivity/log-viewer.ts) | `LogLevel` `LogViewer` | `LogViewerConfig` `LogViewerEntry` |
 | [`tui/components/productivity/toast.ts`](https://github.com/berkormanli/emir/blob/main/src/tui/components/productivity/toast.ts) | `Toast` `ToastManager` `ToastType` | `ToastConfig` `ToastMessage` |
 | [`tui/components/productivity/tree.ts`](https://github.com/berkormanli/emir/blob/main/src/tui/components/productivity/tree.ts) | `Tree` | `TreeConfig` `TreeNode` |
+| [`tui/diagnostics.ts`](https://github.com/berkormanli/emir/blob/main/src/tui/diagnostics.ts) | `DiagnosticCategory` `DiagnosticSeverity` `RuntimeDiagnostics` | `Diagnostic` `MemorySnapshot` `PerformanceMetrics` |
+| [`tui/enhanced-input-manager.ts`](https://github.com/berkormanli/emir/blob/main/src/tui/enhanced-input-manager.ts) | `EnhancedInputManager` | – |
+| [`tui/enhanced-window-manager.ts`](https://github.com/berkormanli/emir/blob/main/src/tui/enhanced-window-manager.ts) | `EnhancedWindowManager` | `SnapRegion` `SnapZones` `TilingLayout` |
+| [`tui/event-bus.ts`](https://github.com/berkormanli/emir/blob/main/src/tui/event-bus.ts) | `EventBus` `EventPriority` `EventType` | `Event` `EventListener` |
 | [`tui/i18n.ts`](https://github.com/berkormanli/emir/blob/main/src/tui/i18n.ts) | `I18nSystem` | `Locale` `LocaleConfig` `PluralCategory` `TextDirection` `TranslationMap` |
+| [`tui/input-types.ts`](https://github.com/berkormanli/emir/blob/main/src/tui/input-types.ts) | – | `InputContext` `InputMode` `KeyBinding` `Keymap` `Macro` `NormalizedInputEvent` |
+| [`tui/render-engine.ts`](https://github.com/berkormanli/emir/blob/main/src/tui/render-engine.ts) | `FrameThrottler` `RenderBuffer` `RenderEngine` | `DirtyRegion` |
+| [`tui/runtime-core.ts`](https://github.com/berkormanli/emir/blob/main/src/tui/runtime-core.ts) | `RuntimeCore` | `RuntimeCoreConfig` |
+| [`tui/runtime-focus-manager.ts`](https://github.com/berkormanli/emir/blob/main/src/tui/runtime-focus-manager.ts) | `FocusDirection` `FocusEventType` `FocusPolicy` `RuntimeFocusManager` | `FocusContainer` `FocusEvent` |
+| [`tui/scheduler.ts`](https://github.com/berkormanli/emir/blob/main/src/tui/scheduler.ts) | `EasingFunction` `Scheduler` `TaskPriority` | `Animation` `Task` |
+| [`tui/state-store.ts`](https://github.com/berkormanli/emir/blob/main/src/tui/state-store.ts) | `MutationType` `StateStore` | `StateSubscription` |
 | [`tui/theme-v2.ts`](https://github.com/berkormanli/emir/blob/main/src/tui/theme-v2.ts) | `ThemeManagerV2` | `ComponentTokens` `EnhancedTheme` `PaletteDetection` `ResponsiveSpacing` `ResponsiveTypography` `ThemeAnimationConfig` `ThemeChangeEvent` `ThemeV2BorderChars` `ThemeV2BorderStyle` `ThemeV2ColorScheme` |
 | [`tui/theming-accessibility.ts`](https://github.com/berkormanli/emir/blob/main/src/tui/theming-accessibility.ts) | `ThemingUtils` | – |
 
@@ -184,14 +166,10 @@ Generated from `api.json`. Hover a name to see its kind.
 
 Source modules that no entry point exports from. Their code may be used internally, but nothing in them is part of the API.
 
-- `src/cli-tui/scaffolding.ts`
 - `src/testing/benchmark.ts`
 - `src/testing/pseudoterminal.ts`
 - `src/tui/components/charts/chart-utils.ts`
 - `src/tui/components/forms/paint.ts`
-- `src/tui/components/number-input.ts`
-- `src/tui/components/text-input.ts`
-- `src/tui/progress.ts`
 - `src/tui/render-utils.ts`
 - `src/tui/text-utils.ts`
 

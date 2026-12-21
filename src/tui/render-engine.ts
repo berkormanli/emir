@@ -1,3 +1,4 @@
+import { AnsiUtils } from './ansi-utils.js';
 import { TerminalController } from './terminal-controller.js';
 import type { Component } from './types.js';
 
@@ -11,37 +12,87 @@ export interface DirtyRegion {
     height: number;
 }
 
+interface StyledCell {
+    char: string;
+    style: string;
+}
+
+const SGR_REGEX = /^\x1b\[([0-9;]*)m/;
+const OTHER_ANSI_REGEX = new RegExp(`^(?:${AnsiUtils.ANSI_PATTERN.source})`);
+
 /**
- * Render buffer containing the current screen state
+ * Render buffer containing the current ANSI-aware screen state.
  */
 export class RenderBuffer {
-    private buffer: string[][];
+    private buffer: StyledCell[][];
     private width: number;
     private height: number;
 
     constructor(width: number, height: number) {
-        this.width = width;
-        this.height = height;
-        this.buffer = Array(height).fill(null).map(() => Array(width).fill(' '));
+        this.width = Number.isFinite(width) ? Math.max(0, Math.floor(width)) : 0;
+        this.height = Number.isFinite(height) ? Math.max(0, Math.floor(height)) : 0;
+        this.buffer = RenderBuffer.allocate(this.width, this.height);
+    }
+
+    private static allocate(width: number, height: number): StyledCell[][] {
+        const grid: StyledCell[][] = new Array(height);
+        for (let y = 0; y < height; y++) {
+            const row: StyledCell[] = new Array(width);
+            for (let x = 0; x < width; x++) {
+                row[x] = { char: ' ', style: '' };
+            }
+            grid[y] = row;
+        }
+        return grid;
     }
 
     /**
-     * Write text to the buffer at a specific position
+     * Write text (preserving ANSI SGR styles) to the buffer at a specific position.
      */
     write(x: number, y: number, text: string): void {
-        if (y < 0 || y >= this.height || x < 0 || x >= this.width) return;
+        let col = Math.floor(x);
+        let row = Math.floor(y);
+        if (row >= this.height || col >= this.width) return;
 
-        const lines = text.split('\n');
-        for (let i = 0; i < lines.length; i++) {
-            const lineY = y + i;
-            if (lineY >= this.height) break;
-
-            const line = lines[i];
-            const lineLength = Math.min(line.length, this.width - x);
-
-            for (let j = 0; j < lineLength; j++) {
-                this.buffer[lineY][x + j] = line[j];
+        let style = '';
+        let i = 0;
+        while (i < text.length) {
+            const ch = text[i];
+            if (ch === '\n') {
+                row++;
+                if (row >= this.height) break;
+                col = Math.floor(x);
+                i++;
+                continue;
             }
+            if (ch === '\r') {
+                i++;
+                continue;
+            }
+            if (ch === '\x1b') {
+                const slice = text.slice(i, i + 64);
+                const sgr = SGR_REGEX.exec(slice);
+                if (sgr) {
+                    const code = sgr[1];
+                    style = code === '' || code === '0' ? '' : style + sgr[0];
+                    i += sgr[0].length;
+                    continue;
+                }
+                const other = OTHER_ANSI_REGEX.exec(slice);
+                if (other) {
+                    i += other[0].length;
+                    continue;
+                }
+            }
+            const cp = text.codePointAt(i)!;
+            const char = String.fromCodePoint(cp);
+            if (row >= 0 && row < this.height && col >= 0 && col < this.width) {
+                const cell = this.buffer[row][col];
+                cell.char = char;
+                cell.style = style;
+            }
+            col++;
+            i += char.length;
         }
     }
 
@@ -57,7 +108,9 @@ export class RenderBuffer {
                 const lineX = x + j;
                 if (lineX < 0 || lineX >= this.width) continue;
 
-                this.buffer[lineY][lineX] = char;
+                const cell = this.buffer[lineY][lineX];
+                cell.char = char;
+                cell.style = '';
             }
         }
     }
@@ -70,116 +123,130 @@ export class RenderBuffer {
     }
 
     /**
+     * Read a styled cell directly without serializing the buffer.
+     */
+    getCellData(x: number, y: number): StyledCell | undefined {
+        if (y < 0 || y >= this.height || x < 0 || x >= this.width) {
+            return undefined;
+        }
+        return this.buffer[y][x];
+    }
+
+    /**
+     * Copy a cell directly from another buffer in O(1).
+     */
+    copyCellFrom(other: RenderBuffer, x: number, y: number): void {
+        const src = other.getCellData(x, y);
+        const dst = this.getCellData(x, y);
+        if (src && dst) {
+            dst.char = src.char;
+            dst.style = src.style;
+        }
+    }
+
+    /**
+     * Extract a horizontal slice of a row as an ANSI-styled string in O(width).
+     */
+    readSlice(x: number, y: number, width: number): string {
+        if (y < 0 || y >= this.height || width <= 0) return '';
+        const startX = Math.max(0, x);
+        const endX = Math.min(this.width, x + width);
+        const row = this.buffer[y];
+        let out = '';
+        let activeStyle = '';
+        for (let col = startX; col < endX; col++) {
+            const cell = row[col];
+            if (cell.style !== activeStyle) {
+                if (activeStyle) out += AnsiUtils.reset();
+                if (cell.style) out += cell.style;
+                activeStyle = cell.style;
+            }
+            out += cell.char;
+        }
+        if (activeStyle) out += AnsiUtils.reset();
+        return out;
+    }
+
+    /**
      * Compare with another buffer and return dirty regions
      */
     diff(other: RenderBuffer): DirtyRegion[] {
         const regions: DirtyRegion[] = [];
         let currentRegion: DirtyRegion | null = null;
+        const maxH = Math.max(this.height, other.height);
+        const maxW = Math.max(this.width, other.width);
 
-        for (let y = 0; y < Math.max(this.height, other.height); y++) {
+        for (let y = 0; y < maxH; y++) {
             let hasChanges = false;
-            const lineHasChanges = new Array(Math.max(this.width, other.width)).fill(false);
+            const lineHasChanges = new Array<boolean>(maxW).fill(false);
 
-            for (let x = 0; x < Math.max(this.width, other.width); x++) {
-                const current = this.getCell(x, y);
-                const otherCell = other.getCell(x, y);
+            for (let x = 0; x < maxW; x++) {
+                const a = this.getCellData(x, y);
+                const b = other.getCellData(x, y);
+                const charA = a?.char ?? ' ';
+                const styleA = a?.style ?? '';
+                const charB = b?.char ?? ' ';
+                const styleB = b?.style ?? '';
 
-                if (current !== otherCell) {
+                if (charA !== charB || styleA !== styleB) {
                     lineHasChanges[x] = true;
                     hasChanges = true;
                 }
             }
 
             if (hasChanges) {
-                // Find contiguous changed segments
                 let startX = -1;
                 let endX = -1;
 
                 for (let x = 0; x < lineHasChanges.length; x++) {
                     if (lineHasChanges[x]) {
-                        if (startX === -1) {
-                            startX = x;
-                        }
+                        if (startX === -1) startX = x;
                         endX = x;
                     } else if (startX !== -1) {
-                        // Add or merge region
-                        const region: DirtyRegion = {
-                            x: startX,
-                            y: y,
-                            width: endX - startX + 1,
-                            height: 1
-                        };
-
+                        const region: DirtyRegion = { x: startX, y, width: endX - startX + 1, height: 1 };
                         if (currentRegion && currentRegion.x === startX &&
                             currentRegion.width === region.width &&
                             currentRegion.y + currentRegion.height === y) {
-                            // Extend current region
                             currentRegion.height++;
                         } else {
-                            // Start new region
-                            if (currentRegion) {
-                                regions.push(currentRegion);
-                            }
+                            if (currentRegion) regions.push(currentRegion);
                             currentRegion = region;
                         }
-
                         startX = -1;
                     }
                 }
 
-                // Handle segment at end of line
                 if (startX !== -1) {
-                    const region: DirtyRegion = {
-                        x: startX,
-                        y: y,
-                        width: endX - startX + 1,
-                        height: 1
-                    };
-
+                    const region: DirtyRegion = { x: startX, y, width: endX - startX + 1, height: 1 };
                     if (currentRegion && currentRegion.x === startX &&
                         currentRegion.width === region.width &&
                         currentRegion.y + currentRegion.height === y) {
                         currentRegion.height++;
                     } else {
-                        if (currentRegion) {
-                            regions.push(currentRegion);
-                        }
+                        if (currentRegion) regions.push(currentRegion);
                         currentRegion = region;
                     }
                 }
             } else if (currentRegion) {
-                // No changes on this line, finish current region
                 regions.push(currentRegion);
                 currentRegion = null;
             }
         }
 
-        if (currentRegion) {
-            regions.push(currentRegion);
-        }
-
+        if (currentRegion) regions.push(currentRegion);
         return regions;
-    }
-
-    /**
-     * Get the character at a specific position
-     */
-    private getCell(x: number, y: number): string {
-        if (y >= this.height || y < 0 || x >= this.width || x < 0) {
-            return ' ';
-        }
-        return this.buffer[y][x];
     }
 
     /**
      * Resize the buffer
      */
     resize(width: number, height: number): void {
-        const newBuffer = Array(height).fill(null).map(() => Array(width).fill(' '));
+        const nextW = Number.isFinite(width) ? Math.max(0, Math.floor(width)) : 0;
+        const nextH = Number.isFinite(height) ? Math.max(0, Math.floor(height)) : 0;
+        const newBuffer = RenderBuffer.allocate(nextW, nextH);
 
-        // Copy old content
-        const copyHeight = Math.min(height, this.height);
-        const copyWidth = Math.min(width, this.width);
+        const copyHeight = Math.min(nextH, this.height);
+        const copyWidth = Math.min(nextW, this.width);
 
         for (let y = 0; y < copyHeight; y++) {
             for (let x = 0; x < copyWidth; x++) {
@@ -188,15 +255,19 @@ export class RenderBuffer {
         }
 
         this.buffer = newBuffer;
-        this.width = width;
-        this.height = height;
+        this.width = nextW;
+        this.height = nextH;
     }
 
     /**
-     * Get the full buffer as a string
+     * Get the full buffer as a string (preserving ANSI styles).
      */
     toString(): string {
-        return this.buffer.map(row => row.join('')).join('\n');
+        const lines: string[] = new Array(this.height);
+        for (let y = 0; y < this.height; y++) {
+            lines[y] = this.readSlice(0, y, this.width);
+        }
+        return lines.join('\n');
     }
 
     /**
@@ -380,20 +451,16 @@ export class RenderEngine {
     private copyComponentFromFront(component: Component): void {
         const { x, y } = component.position;
         const { width, height } = component.size;
+        const dims = this.frontBuffer.getDimensions();
 
-        for (let dy = 0; dy < height; dy++) {
-            for (let dx = 0; dx < width; dx++) {
-                const sourceX = x + dx;
-                const sourceY = y + dy;
+        const startX = Math.max(0, x);
+        const startY = Math.max(0, y);
+        const endX = Math.min(dims.width, x + width);
+        const endY = Math.min(dims.height, y + height);
 
-                if (sourceX >= 0 && sourceX < this.frontBuffer.getDimensions().width &&
-                    sourceY >= 0 && sourceY < this.frontBuffer.getDimensions().height) {
-
-                    const cell = this.frontBuffer.toString().split('\n')[sourceY]?.[sourceX];
-                    if (cell) {
-                        this.backBuffer.write(sourceX, sourceY, cell);
-                    }
-                }
+        for (let sourceY = startY; sourceY < endY; sourceY++) {
+            for (let sourceX = startX; sourceX < endX; sourceX++) {
+                this.backBuffer.copyCellFrom(this.frontBuffer, sourceX, sourceY);
             }
         }
     }
@@ -408,25 +475,16 @@ export class RenderEngine {
             return a.x - b.x;
         });
 
-        // Apply each region
+        const dims = this.backBuffer.getDimensions();
+
+        // Apply each region directly from backBuffer cells
         for (const region of regions) {
-            this.terminal.moveCursor(region.x + 1, region.y + 1);
-
-            // Extract region content from back buffer
-            const lines = this.backBuffer.toString().split('\n');
             for (let y = region.y; y < region.y + region.height; y++) {
-                if (y >= 0 && y < lines.length) {
-                    const line = lines[y];
-                    const content = line?.substring(region.x, region.x + region.width);
-
-                    if (content && y === region.y) {
-                        this.terminal.write(content);
-                    } else if (content) {
-                        // Move to next line
-                        this.terminal.moveCursor(region.x + 1, y + 1);
-                        this.terminal.write(content);
-                    }
-                }
+                if (y < 0 || y >= dims.height) continue;
+                const content = this.backBuffer.readSlice(region.x, y, region.width);
+                if (!content) continue;
+                this.terminal.moveCursor(Math.max(0, region.x) + 1, y + 1);
+                this.terminal.write(content);
             }
         }
     }

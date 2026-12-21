@@ -37,6 +37,8 @@ interface Option {
     description: string;   // shown in help
     hasValue?: boolean;    // takes a value instead of being a flag
     defaultValue?: any;    // used when the option is omitted
+    required?: boolean;    // fail with exitCode 1 when omitted
+    multiple?: boolean;    // collect repeated occurrences into an array
 }
 </pre>
 <p>Add options to one command with <code>command.addOption()</code>, or to every command with <code>cli.addGlobalOption()</code>.</p>
@@ -49,8 +51,10 @@ interface Option {
         <tr><td><code>--output dist</code></td><td>Value in the next argument</td></tr>
         <tr><td><code>--output=dist</code></td><td>Value after <code>=</code></td></tr>
         <tr><td><code>-o dist</code></td><td>Short option with a value</td></tr>
-        <tr><td>Option omitted</td><td><code>defaultValue</code>, if set</td></tr>
-        <tr><td><code>-- anything --here</code></td><td>Everything after <code>--</code> is passed through as positional arguments</td></tr>
+        <tr><td><code>-abc</code>, <code>-wo dist</code></td><td>Combined short boolean flags (last may take a value)</td></tr>
+        <tr><td><code>--no-watch</code></td><td>Negate a boolean flag to <code>false</code></td></tr>
+        <tr><td>Option omitted</td><td><code>defaultValue</code>, if set (errors with exit code 1 if <code>required: true</code>)</td></tr>
+        <tr><td><code>-- anything --here</code></td><td>Everything after <code>--</code> is passed through as positional arguments (including <code>-h</code>/<code>--help</code>)</td></tr>
     </tbody>
 </table></div>
 <p>Positional arguments arrive in the action's <code>args</code> array in order. Option values arrive in <code>options</code>, keyed by the long name.</p>

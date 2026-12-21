@@ -41,10 +41,10 @@
     <main class="article" id="main">
         <h1>Runtime core</h1>
         <p class="lede">A lower-level runtime for larger apps: task scheduling and animation, an event bus, a reactive state store, advanced input handling and diagnostics.</p>
-<div class="callout"><p>The <code>TUI</code> class is enough for most apps. Reach for <code>RuntimeCore</code> when you need scheduled work, cross-component events or centralized state. The runtime uses its own <code>RuntimeFocusManager</code>, separate from the <code>FocusManager</code> that <code>TUI</code> uses.</p></div>
+<div class="callout"><p>The <code>TUI</code> class is enough for most apps. Reach for <code>RuntimeCore</code> (exported from <code>emir/experimental</code>) when you need scheduled work, cross-component events or centralized state. The runtime uses its own <code>RuntimeFocusManager</code>, separate from the <code>FocusManager</code> that <code>TUI</code> uses.</p></div>
 
 <h2 id="starting-the-runtime">Starting the runtime<a class="anchor" href="#starting-the-runtime" aria-label="Link to this section">#</a></h2>
-<div class="codeblock"><pre><code class="language-ts"><span class="tok-k">import</span> { <span class="tok-t">RuntimeCore</span> } <span class="tok-k">from</span> <span class="tok-s">'emir'</span>;
+<div class="codeblock"><pre><code class="language-ts"><span class="tok-k">import</span> { <span class="tok-t">RuntimeCore</span> } <span class="tok-k">from</span> <span class="tok-s">'emir/experimental'</span>;
 
 <span class="tok-k">const</span> runtime = <span class="tok-k">new</span> <span class="tok-f">RuntimeCore</span>({
     enableDiagnostics: <span class="tok-k">true</span>,
@@ -71,7 +71,7 @@ runtime.<span class="tok-f">registerComponent</span>(myComponent);
 
 <h2 id="scheduler">Scheduler<a class="anchor" href="#scheduler" aria-label="Link to this section">#</a></h2>
 <p>Five priority levels, one-off and repeating tasks, property animations with easing, and throttling.</p>
-<div class="codeblock"><pre><code class="language-ts"><span class="tok-k">import</span> { <span class="tok-t">TaskPriority</span>, <span class="tok-t">EasingFunction</span> } <span class="tok-k">from</span> <span class="tok-s">'emir'</span>;
+<div class="codeblock"><pre><code class="language-ts"><span class="tok-k">import</span> { <span class="tok-t">TaskPriority</span>, <span class="tok-t">EasingFunction</span> } <span class="tok-k">from</span> <span class="tok-s">'emir/experimental'</span>;
 
 runtime.scheduler.<span class="tok-f">scheduleTask</span>(() =&gt; <span class="tok-f">refresh</span>(), <span class="tok-t">TaskPriority</span>.<span class="tok-t">High</span>, <span class="tok-n">1000</span>);        <span class="tok-c">// once, after 1 s</span>
 runtime.scheduler.<span class="tok-f">scheduleRepeatingTask</span>(() =&gt; <span class="tok-f">poll</span>(), <span class="tok-n">5000</span>, <span class="tok-n">10</span>, <span class="tok-t">TaskPriority</span>.<span class="tok-t">Normal</span>); <span class="tok-c">// every 5 s, 10 times</span>
@@ -87,7 +87,7 @@ runtime.scheduler.<span class="tok-f">animate</span>(
 
 <h2 id="event-bus">Event bus<a class="anchor" href="#event-bus" aria-label="Link to this section">#</a></h2>
 <p>Typed events with priorities, filters, middleware and a history for debugging.</p>
-<div class="codeblock"><pre><code class="language-ts"><span class="tok-k">import</span> { <span class="tok-t">EventType</span>, <span class="tok-t">EventPriority</span> } <span class="tok-k">from</span> <span class="tok-s">'emir'</span>;
+<div class="codeblock"><pre><code class="language-ts"><span class="tok-k">import</span> { <span class="tok-t">EventType</span>, <span class="tok-t">EventPriority</span> } <span class="tok-k">from</span> <span class="tok-s">'emir/experimental'</span>;
 
 runtime.eventBus.<span class="tok-f">subscribe</span>(<span class="tok-t">EventType</span>.<span class="tok-t">ComponentStateChanged</span>, (event) =&gt; {
     console.<span class="tok-f">error</span>(<span class="tok-s">'changed'</span>, event.data);
@@ -137,7 +137,7 @@ runtime.inputManager.<span class="tok-f">stopRecordingMacro</span>();
 runtime.inputManager.<span class="tok-f">playMacro</span>(<span class="tok-s">'demo'</span>);</code></pre><button class="copy" type="button" data-copy>Copy</button></div>
 
 <h2 id="focus-containers">Focus containers<a class="anchor" href="#focus-containers" aria-label="Link to this section">#</a></h2>
-<div class="codeblock"><pre><code class="language-ts"><span class="tok-k">import</span> { <span class="tok-t">FocusDirection</span> } <span class="tok-k">from</span> <span class="tok-s">'emir'</span>;
+<div class="codeblock"><pre><code class="language-ts"><span class="tok-k">import</span> { <span class="tok-t">FocusDirection</span> } <span class="tok-k">from</span> <span class="tok-s">'emir/experimental'</span>;
 
 runtime.focusManager.<span class="tok-f">createContainer</span>(<span class="tok-s">'main-form'</span>, <span class="tok-k">true</span>, <span class="tok-k">true</span>);
 runtime.focusManager.<span class="tok-f">addComponent</span>(nameInput, <span class="tok-s">'main-form'</span>, <span class="tok-n">1</span>);
@@ -145,7 +145,7 @@ runtime.focusManager.<span class="tok-f">focusComponent</span>(nameInput);
 runtime.focusManager.<span class="tok-f">moveFocus</span>(<span class="tok-t">FocusDirection</span>.<span class="tok-t">Up</span>); <span class="tok-c">// directional navigation in grids</span></code></pre><button class="copy" type="button" data-copy>Copy</button></div>
 
 <h2 id="diagnostics">Diagnostics<a class="anchor" href="#diagnostics" aria-label="Link to this section">#</a></h2>
-<div class="codeblock"><pre><code class="language-ts"><span class="tok-k">import</span> { <span class="tok-t">DiagnosticCategory</span> } <span class="tok-k">from</span> <span class="tok-s">'emir'</span>;
+<div class="codeblock"><pre><code class="language-ts"><span class="tok-k">import</span> { <span class="tok-t">DiagnosticCategory</span> } <span class="tok-k">from</span> <span class="tok-s">'emir/experimental'</span>;
 
 runtime.diagnostics.<span class="tok-f">error</span>(<span class="tok-t">DiagnosticCategory</span>.<span class="tok-t">Network</span>, <span class="tok-s">'Failed to fetch data'</span>, apiComponent, err);
 runtime.diagnostics.<span class="tok-f">warning</span>(<span class="tok-t">DiagnosticCategory</span>.<span class="tok-t">Performance</span>, <span class="tok-s">'Slow render'</span>, <span class="tok-s">'renderer'</span>, { frameTime: <span class="tok-n">45</span> });

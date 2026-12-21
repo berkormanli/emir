@@ -161,6 +161,23 @@ export class EnhancedInputManager {
      * Register a new keymap
      */
     registerKeymap(name: string, keymap: Keymap): void {
+        if (keymap.parent) {
+            const merged = new Map<string, KeyBinding>();
+            const chain: Keymap[] = [];
+            let current: Keymap | undefined = keymap;
+            const visited = new Set<Keymap>();
+            while (current && !visited.has(current)) {
+                visited.add(current);
+                chain.unshift(current);
+                current = current.parent;
+            }
+            for (const km of chain) {
+                for (const [k, v] of km.bindings) {
+                    merged.set(k, v);
+                }
+            }
+            keymap = { ...keymap, bindings: merged };
+        }
         this.keymaps.set(name, keymap);
     }
 
@@ -509,7 +526,7 @@ export class EnhancedInputManager {
      * Find key binding for sequence
      */
     private findKeyBinding(sequence: string[]): KeyBinding | null {
-        let keymap = this.activeKeymap;
+        let keymap: Keymap | undefined = this.activeKeymap;
 
         // Traverse keymap hierarchy
         while (keymap) {
@@ -550,19 +567,18 @@ export class EnhancedInputManager {
             // Dispatch to command listeners
             const commandMap = this.listeners.get(binding.command);
             if (commandMap) {
-                // Try component-specific listeners first
+                // Try component-specific listeners first; if this component has
+                // dedicated listeners for the command, do not leak to others.
                 if (this.context.component) {
                     const componentListeners = commandMap.get(this.context.component);
                     if (componentListeners) {
                         for (const listener of componentListeners) {
-                            const result = await listener(event);
-                            if (result === true) {
-                                this.logEvent(event, true, `${binding.command}:${this.context.component}`);
-                                this.metrics.commandCount.set(binding.command,
-                                    (this.metrics.commandCount.get(binding.command) || 0) + 1);
-                                return;
-                            }
+                            await listener(event);
                         }
+                        this.logEvent(event, true, `${binding.command}:${this.context.component}`);
+                        this.metrics.commandCount.set(binding.command,
+                            (this.metrics.commandCount.get(binding.command) || 0) + 1);
+                        return;
                     }
                 }
 

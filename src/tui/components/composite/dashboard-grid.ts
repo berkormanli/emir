@@ -159,7 +159,7 @@ export class DashboardGrid extends BaseComponent {
         const widget = this.widgets.get(widgetId);
         if (!widget) return false;
 
-        widget.component.destroy();
+        widget.component.destroy?.();
         this.widgets.delete(widgetId);
         if (this.selectedWidget === widgetId) {
             this.selectedWidget = null;
@@ -729,7 +729,7 @@ export class DashboardGrid extends BaseComponent {
 
     destroy(): void {
         for (const widget of this.widgets.values()) {
-            widget.component.destroy();
+            widget.component.destroy?.();
         }
         super.destroy();
     }

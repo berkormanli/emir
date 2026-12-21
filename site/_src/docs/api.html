@@ -47,6 +47,7 @@
         <tr><td><code>Menu</code></td><td>Menus with nested submenus</td></tr>
         <tr><td><code>Form</code>, <code>TextInput</code>, <code>NumberInput</code>, <code>PasswordInput</code>, <code>SelectField</code>, <code>CheckboxField</code>, <code>BaseFormField</code></td><td>Forms and fields</td></tr>
         <tr><td><code>Table</code></td><td>Sortable, selectable tables</td></tr>
+        <tr><td><code>VirtualizedRenderer</code>, <code>VirtualizedList</code>, <code>VirtualizedTable</code>, <code>VirtualizedLog</code></td><td>Views that render only the visible rows</td></tr>
         <tr><td><code>ProgressBar</code></td><td>Progress bars and spinners</td></tr>
         <tr><td><code>Box</code>, <code>Flex</code>, <code>Grid</code>, <code>LayoutUtils</code></td><td>Layout</td></tr>
         <tr><td><code>Window</code>, <code>Modal</code>, <code>Dialog</code>, <code>WindowManager</code>, <code>overlayLines</code></td><td>Windows and dialogs</td></tr>
@@ -65,33 +66,8 @@
     </tbody>
 </table></div>
 
-<h3>Runtime</h3>
-<div class="table-wrap"><table>
-    <thead><tr><th>Export</th><th>Purpose</th></tr></thead>
-    <tbody>
-        <tr><td><code>RuntimeCore</code></td><td>Orchestrates the subsystems below</td></tr>
-        <tr><td><code>Scheduler</code>, <code>TaskPriority</code>, <code>EasingFunction</code></td><td>Tasks and animations</td></tr>
-        <tr><td><code>EventBus</code>, <code>EventType</code>, <code>EventPriority</code></td><td>Events</td></tr>
-        <tr><td><code>StateStore</code>, <code>MutationType</code></td><td>Reactive state</td></tr>
-        <tr><td><code>RuntimeDiagnostics</code>, <code>DiagnosticSeverity</code>, <code>DiagnosticCategory</code></td><td>Diagnostics</td></tr>
-        <tr><td><code>EnhancedInputManager</code></td><td>Keymaps, modes and macros</td></tr>
-        <tr><td><code>RuntimeFocusManager</code>, <code>FocusDirection</code>, <code>FocusEventType</code>, <code>FocusPolicy</code></td><td>Container-based focus</td></tr>
-    </tbody>
-</table></div>
-
-<h3>Rendering engine</h3>
-<div class="table-wrap"><table>
-    <thead><tr><th>Export</th><th>Purpose</th></tr></thead>
-    <tbody>
-        <tr><td><code>RenderEngine</code>, <code>RenderBuffer</code>, <code>FrameThrottler</code></td><td>Custom render pipelines with dirty regions</td></tr>
-        <tr><td><code>AdvancedContainer</code></td><td>Container with richer layout constraints</td></tr>
-        <tr><td><code>EnhancedWindowManager</code></td><td>Window snapping and tiling</td></tr>
-        <tr><td><code>VirtualizedRenderer</code>, <code>VirtualizedList</code>, <code>VirtualizedTable</code>, <code>VirtualizedLog</code></td><td>Views that render only the visible rows</td></tr>
-    </tbody>
-</table></div>
-
 <h2>Experimental API by purpose</h2>
-<p>Import these from <code>'emir/experimental'</code>. See <a href="extended.html">Experimental components</a>.</p>
+<p>Import these from <code>'emir/experimental'</code>. See <a href="extended.html">Experimental components</a> and <a href="runtime.html">Runtime core</a>.</p>
 <div class="table-wrap"><table>
     <thead><tr><th>Group</th><th>Exports</th></tr></thead>
     <tbody>
@@ -100,6 +76,8 @@
         <tr><td>Productivity</td><td><code>Tree</code>, <code>CommandPalette</code>, <code>LogViewer</code>, <code>LogLevel</code>, <code>Toast</code>, <code>ToastManager</code>, <code>ToastType</code></td></tr>
         <tr><td>Charts</td><td><code>GaugeChart</code>, <code>Heatmap</code>, <code>ScatterChart</code>, <code>StackedAreaChart</code>, <code>StreamingChart</code></td></tr>
         <tr><td>Composite</td><td><code>SplitPane</code>, <code>TabbedWindow</code>, <code>DashboardGrid</code>, <code>DraggableList</code></td></tr>
+        <tr><td>Runtime core</td><td><code>RuntimeCore</code>, <code>Scheduler</code>, <code>TaskPriority</code>, <code>EasingFunction</code>, <code>EventBus</code>, <code>EventType</code>, <code>EventPriority</code>, <code>StateStore</code>, <code>MutationType</code>, <code>RuntimeDiagnostics</code>, <code>DiagnosticSeverity</code>, <code>DiagnosticCategory</code>, <code>EnhancedInputManager</code>, <code>RuntimeFocusManager</code>, <code>FocusDirection</code>, <code>FocusEventType</code>, <code>FocusPolicy</code></td></tr>
+        <tr><td>Rendering &amp; advanced layout</td><td><code>RenderEngine</code>, <code>RenderBuffer</code>, <code>FrameThrottler</code>, <code>AdvancedContainer</code>, <code>EnhancedWindowManager</code></td></tr>
         <tr><td>Theming and accessibility</td><td><code>ThemeManagerV2</code>, <code>AccessibilityManager</code>, <code>I18nSystem</code>, <code>AnimationSystem</code>, <code>AudioSystem</code>, <code>ThemingUtils</code></td></tr>
     </tbody>
 </table></div>

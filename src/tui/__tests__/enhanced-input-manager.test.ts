@@ -87,7 +87,8 @@ describe('EnhancedInputManager', () => {
                 name: 'mode1',
                 keymap: inputManager['activeKeymap'],
                 hooks: {
-                    onEnter: () => { enterCalled = true; }
+                    onEnter: () => { enterCalled = true; },
+                    onExit: () => { exitCalled = true; }
                 }
             };
 
@@ -95,8 +96,7 @@ describe('EnhancedInputManager', () => {
                 name: 'mode2',
                 keymap: inputManager['activeKeymap'],
                 hooks: {
-                    onEnter: () => {},
-                    onExit: () => { exitCalled = true; }
+                    onEnter: () => {}
                 }
             };
 

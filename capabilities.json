@@ -77,13 +77,13 @@
     },
     "layout": {
       "summary": "Box, flexbox-style rows and columns, and grid tracks in fr, % and cells.",
-      "public": ["Box", "Flex", "Grid", "LayoutUtils", "AdvancedContainer"],
-      "experimental": ["SplitPane", "DashboardGrid"]
+      "public": ["Box", "Flex", "Grid", "LayoutUtils"],
+      "experimental": ["AdvancedContainer", "SplitPane", "DashboardGrid"]
     },
     "windowManagement": {
       "summary": "Movable, resizable windows with stacking, Alt+Tab and modals; snapping and tiling.",
-      "public": ["Window", "WindowManager", "EnhancedWindowManager"],
-      "experimental": ["TabbedWindow"]
+      "public": ["Window", "WindowManager"],
+      "experimental": ["EnhancedWindowManager", "TabbedWindow"]
     },
     "navigation": {
       "summary": "Tab bars, accordions, breadcrumbs, status bars, sidebars and trees.",
@@ -95,16 +95,19 @@
       "experimental": ["LogViewer"]
     },
     "input": {
-      "summary": "Keys with modifiers, pastes, split escape sequences, SGR mouse, global shortcuts, keymaps and macros.",
-      "public": ["InputManager", "parseInputSequence", "getMouseEvent", "normalizeKeyCombo", "eventToKeyCombo", "EnhancedInputManager"]
+      "summary": "Keys with modifiers, bracketed paste, split escape sequences, SGR mouse, global shortcuts, keymaps and macros.",
+      "public": ["InputManager", "parseInputSequence", "getMouseEvent", "normalizeKeyCombo", "eventToKeyCombo"],
+      "experimental": ["EnhancedInputManager"]
     },
     "focus": {
-      "summary": "Tab and Shift+Tab between top-level components, click to focus, programmatic focus.",
-      "public": ["FocusManager", "isFocusable", "RuntimeFocusManager"]
+      "summary": "Tab and Shift+Tab across top-level components and nested layout containers, click to focus, programmatic focus.",
+      "public": ["FocusManager", "isFocusable"],
+      "experimental": ["RuntimeFocusManager"]
     },
     "differentialRendering": {
       "summary": "renderMode 'diff' writes only changed cells; unchanged frames write nothing.",
-      "public": ["ScreenBuffer", "RenderEngine", "RenderBuffer", "FrameThrottler"]
+      "public": ["ScreenBuffer"],
+      "experimental": ["RenderEngine", "RenderBuffer", "FrameThrottler"]
     },
     "themes": {
       "summary": "Light, Dark, High Contrast and Minimal themes, and custom themes on top of them.",
@@ -117,7 +120,7 @@
     },
     "runtimeCore": {
       "summary": "Scheduler with priorities and animations, event bus, reactive state store and diagnostics.",
-      "public": ["RuntimeCore", "Scheduler", "EventBus", "StateStore", "RuntimeDiagnostics"]
+      "experimental": ["RuntimeCore", "Scheduler", "EventBus", "StateStore", "RuntimeDiagnostics"]
     },
     "accessibility": {
       "summary": "Focus outlines, hint bars and audio cues; translation and plural rules; animations.",
@@ -129,7 +132,6 @@
     "The TUI needs a TTY on both stdin and stdout and a TERM other than dumb or unknown. tui.start() rejects otherwise; HybridCLI falls back to CLI output.",
     "Not a browser library. Component render() methods are pure string functions, but TUI and TerminalController need Node or Bun.",
     "Mouse input is off by default (new TUI(..., { mouse: true })) and needs a terminal that reports SGR mouse events.",
-    "TUI focus moves between top-level components. Inside a Box, Flex or Grid, input goes to the child whose isFocused() is true; the container does not move focus between its children for you.",
     "Ctrl+Z suspend is not available on Windows.",
     "Deep imports such as 'emir/dist/tui/tree.js' are blocked by the package exports map."
   ]

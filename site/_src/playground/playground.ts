@@ -211,7 +211,7 @@ function keyToSequence(e: KeyboardEvent): string | null {
 }
 
 const describeKey = (event: InputEvent) => {
-    if (event.type !== 'key') return 'mouse';
+    if (event.type !== 'key' || !event.key) return event.type === 'paste' ? 'paste' : 'mouse';
     const names: Record<string, string> = { up: '↑', down: '↓', left: '←', right: '→', space: 'Space', enter: 'Enter', escape: 'Esc', tab: 'Tab', backspace: 'Backspace' };
     const parts = [event.ctrl && 'Ctrl', event.alt && 'Alt', event.shift && event.key.length > 1 && 'Shift', names[event.key] ?? event.key].filter(Boolean);
     return parts.join('+');
@@ -316,7 +316,8 @@ function start() {
             log('Ctrl+C: a TUI would stop and restore the terminal here', 'key');
             return 'handled';
         }
-        const shortcut = event.type === 'key' ? shortcuts.get(eventToKeyCombo(event)) : undefined;
+        const combo = event.type === 'key' ? eventToKeyCombo(event) : null;
+        const shortcut = combo ? shortcuts.get(combo) : undefined;
         if (shortcut) {
             shortcut();
             log(`${describeKey(event)}: handled by an app shortcut`, 'key');

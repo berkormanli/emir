@@ -23,6 +23,8 @@ export interface TUIOptions {
     renderMode?: RenderMode;
     /** Enable mouse reporting when the terminal supports it (default false). */
     mouse?: boolean;
+    /** Enable bracketed paste mode (default true). */
+    bracketedPaste?: boolean;
     /** Stop when Ctrl+C is pressed (default true). */
     exitOnCtrlC?: boolean;
     /** Stop when Escape is pressed and no component handled it (default true). */
@@ -110,6 +112,7 @@ export class TUI {
         this.options = {
             renderMode: options.renderMode ?? 'full',
             mouse: options.mouse ?? false,
+            bracketedPaste: options.bracketedPaste ?? true,
             exitOnCtrlC: options.exitOnCtrlC ?? true,
             exitOnEscape: options.exitOnEscape ?? true,
             exitProcess: options.exitProcess ?? true,
@@ -403,6 +406,9 @@ export class TUI {
             if (this.options.mouse && typeof this.terminal.enableMouse === 'function') {
                 this.terminal.enableMouse();
             }
+            if (this.options.bracketedPaste && typeof this.terminal.enableBracketedPaste === 'function') {
+                this.terminal.enableBracketedPaste();
+            }
 
             this.setupInputHandling();
 
@@ -538,6 +544,7 @@ export class TUI {
             if (this.options.alternateScreen) this.terminal.enterAlternateScreen();
             this.terminal.hideCursor();
             if (this.options.mouse) this.terminal.enableMouse?.();
+            if (this.options.bracketedPaste) this.terminal.enableBracketedPaste?.();
             this.screenBuffer?.invalidate();
             this.terminal.clearScreen();
             this.render();

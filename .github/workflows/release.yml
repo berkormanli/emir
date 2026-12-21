@@ -1,0 +1,50 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  publish:
+    name: Validate and publish
+    runs-on: ubuntu-latest
+
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v4
+
+    - name: Setup Node.js
+      uses: actions/setup-node@v4
+      with:
+        node-version: '20'
+        registry-url: 'https://registry.npmjs.org'
+
+    - name: Setup Bun
+      uses: oven-sh/setup-bun@v2
+
+    - name: Install dependencies
+      run: bun install
+
+    - name: Validate package
+      run: |
+        bun run typecheck
+        bun run lint
+        bun run api:check
+        bun run build
+        bun run test:unit
+        bun run test:e2e
+
+    - name: Smoke test Node ESM imports
+      run: |
+        node -e "Promise.all([import('./dist/index.js'), import('./dist/experimental.js')]).then(([r, e]) => { if (!r.CLI || !r.TUI || !r.HybridCLI || !e.RuntimeCore || !e.TabBar) process.exit(1); console.log('ESM OK:', Object.keys(r).length, Object.keys(e).length); })"
+
+    - name: Publish to npm
+      if: env.NODE_AUTH_TOKEN != ''
+      env:
+        NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+      run: npm publish --provenance --access public

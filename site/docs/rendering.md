@@ -29,7 +29,7 @@ Components mark themselves dirty when they change (`markDirty()`) and clean when
 
 ## Lower-level engine
 
-For custom pipelines the package also exports `RenderEngine`, `RenderBuffer` (with dirty regions), `FrameThrottler`, `AdvancedContainer`, `EnhancedWindowManager` (snapping and tiling), and virtualized views (`VirtualizedList`, `VirtualizedTable` and `VirtualizedLog`) that render only the visible rows of very large data sets. `examples/rendering-layout-demo.ts` shows them working together.
+The public root also exports virtualized views (`VirtualizedList`, `VirtualizedTable` and `VirtualizedLog`) that render only the visible rows of very large data sets. For custom pipelines, `emir/experimental` exports `RenderEngine`, `RenderBuffer` (with ANSI-aware dirty regions), `FrameThrottler`, `AdvancedContainer` and `EnhancedWindowManager` (snapping and tiling). `examples/rendering-layout-demo.ts` shows them working together.
 
 ---
 Source: https://emir.pulsarsoftwares.com/docs/rendering.html

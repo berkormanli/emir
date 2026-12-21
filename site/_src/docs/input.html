@@ -4,13 +4,14 @@
 <pre data-lang="ts">
 { type: 'key', key: 'up', ctrl: false, alt: false, shift: false }
 { type: 'mouse', mouse: { x: 10, y: 4, button: 'left', action: 'press' } } // 0-based cells
+{ type: 'paste', text: 'hello world' }                                      // bracketed paste
 </pre>
 
 <h2>Keys</h2>
 <ul>
     <li>Printable characters, plus <code>enter</code>, <code>escape</code>, <code>tab</code>, <code>backspace</code>, <code>delete</code>, <code>space</code>, the arrows, <code>home</code>/<code>end</code>, <code>pageup</code>/<code>pagedown</code>, <code>insert</code> and <code>f1</code>–<code>f12</code>.</li>
     <li>Ctrl, Alt and Shift modifiers, for example Ctrl+↑ and Shift+Tab.</li>
-    <li>Several keys arriving in one read, such as a paste, become separate events.</li>
+    <li>Several keys arriving in one read become separate key events; bracketed pastes arrive as a single <code>paste</code> event (enabled by default, disable with <code>bracketedPaste: false</code>).</li>
     <li>Escape sequences split across reads are reassembled.</li>
 </ul>
 
@@ -39,7 +40,7 @@ tui.onMouse((event) => {
 <h2>Focus</h2>
 <ul>
     <li>Key events go only to the focused component, so components never compete for a key.</li>
-    <li><kbd>Tab</kbd>/<kbd>Shift</kbd>+<kbd>Tab</kbd> cycle focus when the focused component doesn't use Tab itself.</li>
+    <li><kbd>Tab</kbd>/<kbd>Shift</kbd>+<kbd>Tab</kbd> cycle focus across top-level components and focusable children inside layout containers (<code>Box</code>, <code>Flex</code>, <code>Grid</code>) when the focused component doesn't use Tab itself.</li>
     <li>A mouse press focuses the topmost component under the pointer. Drags and releases stay with the component that received the press.</li>
     <li>Move focus from code with <code>tui.focus(id)</code>, <code>focusNext()</code> and <code>focusPrevious()</code>, and read it with <code>getFocusedComponent()</code>.</li>
 </ul>

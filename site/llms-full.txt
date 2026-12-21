@@ -5,8 +5,8 @@
 Key facts:
 
 - Install with `bun add emir` or `npm install emir`. ES modules only: `require('emir')` fails.
-- Public API: `import { ... } from 'emir'` (198 exports). Pre-1.0, so minor releases may break it.
-- Experimental API: `import { ... } from 'emir/experimental'` (115 exports: TabBar, Tree, CommandPalette, DatePicker, LogViewer, Toast, SplitPane, extra charts, ThemeManagerV2, AccessibilityManager, I18nSystem). May change in any release.
+- Public API: `import { ... } from 'emir'` (149 exports). Pre-1.0, so minor releases may break it.
+- Experimental API: `import { ... } from 'emir/experimental'` (164 exports: TabBar, Tree, CommandPalette, DatePicker, LogViewer, Toast, SplitPane, extra charts, ThemeManagerV2, AccessibilityManager, I18nSystem, RuntimeCore, RenderEngine, AdvancedContainer, EnhancedWindowManager). May change in any release.
 - Internal: everything else. Deep imports such as `emir/dist/...` are blocked by the package exports map. A class that exists in the GitHub source but is missing from api.json is internal; do not import it.
 - Check whether a name is exported in api.json (https://emir.pulsarsoftwares.com/api.json, also `node_modules/emir/api.json`).
 - The TUI needs a TTY on stdin and stdout. `tui.start()` rejects in CI, pipes and most sandboxes; `HybridCLI` falls back to CLI output there.
@@ -19,7 +19,6 @@ Limitations:
 - The TUI needs a TTY on both stdin and stdout and a TERM other than dumb or unknown. tui.start() rejects otherwise; HybridCLI falls back to CLI output.
 - Not a browser library. Component render() methods are pure string functions, but TUI and TerminalController need Node or Bun.
 - Mouse input is off by default (new TUI(..., { mouse: true })) and needs a terminal that reports SGR mouse events.
-- TUI focus moves between top-level components. Inside a Box, Flex or Grid, input goes to the child whose isFocused() is true; the container does not move focus between its children for you.
 - Ctrl+Z suspend is not available on Windows.
 - Deep imports such as 'emir/dist/tui/tree.js' are blocked by the package exports map.
 
@@ -61,7 +60,7 @@ emir suits internal tools, developer utilities and anything that starts life as 
 | CLI | `CLI`, `Command` | Parsing arguments and dispatching commands |
 | TUI | `TUI`, `BaseComponent`, components | Full-screen apps, one root component or many |
 | Hybrid | `HybridCLI`, `TUICommand` and the ready-made commands | Commands with an optional interactive version |
-| Runtime | `RuntimeCore`, `Scheduler`, `EventBus`, `StateStore` | Larger apps that need scheduling, events, reactive state and diagnostics |
+| Runtime (experimental) | `RuntimeCore`, `Scheduler`, `EventBus`, `StateStore` | Larger apps that need scheduling, events, reactive state and diagnostics (`emir/experimental`) |
 
 ### Where to go next
 
@@ -216,7 +215,7 @@ emir is in early development. This page says what that means before you depend o
 | Module format | ES modules only. There is no CommonJS build. |
 | Runtime dependencies | None |
 | Browser | No. The TUI and terminal control need Node or Bun. |
-| Continuous integration | Builds on Linux, macOS and Windows. Runs the test suite on Bun 1.0, 1.1 and the latest release. |
+| Continuous integration | Builds on Linux, macOS and Windows. Runs strict typecheck, lint, `api:check`, unit tests, E2E tests and site drift checks on Bun (1.1 and latest) and Node.js (18, 20, 22). |
 | License | MIT |
 
 ### Three levels of API
@@ -267,7 +266,6 @@ Detection is covered by unit tests that simulate each environment, and the end-t
 - The TUI needs a TTY on both stdin and stdout and a TERM other than dumb or unknown. tui.start() rejects otherwise; HybridCLI falls back to CLI output.
 - Not a browser library. Component render() methods are pure string functions, but TUI and TerminalController need Node or Bun.
 - Mouse input is off by default (new TUI(..., { mouse: true })) and needs a terminal that reports SGR mouse events.
-- TUI focus moves between top-level components. Inside a Box, Flex or Grid, input goes to the child whose isFocused() is true; the container does not move focus between its children for you.
 - Ctrl+Z suspend is not available on Windows.
 - Deep imports such as 'emir/dist/tui/tree.js' are blocked by the package exports map.
 
@@ -320,6 +318,8 @@ interface Option {
     description: string;   // shown in help
     hasValue?: boolean;    // takes a value instead of being a flag
     defaultValue?: any;    // used when the option is omitted
+    required?: boolean;    // fail with exitCode 1 when omitted
+    multiple?: boolean;    // collect repeated occurrences into an array
 }
 ```
 
@@ -333,8 +333,10 @@ Add options to one command with `command.addOption()`, or to every command with 
 | `--output dist` | Value in the next argument |
 | `--output=dist` | Value after `=` |
 | `-o dist` | Short option with a value |
-| Option omitted | `defaultValue`, if set |
-| `-- anything --here` | Everything after `--` is passed through as positional arguments |
+| `-abc`, `-wo dist` | Combined short boolean flags (last may take a value) |
+| `--no-watch` | Negate a boolean flag to `false` |
+| Option omitted | `defaultValue`, if set (errors with exit code 1 if `required: true`) |
+| `-- anything --here` | Everything after `--` is passed through as positional arguments (including `-h`/`--help`) |
 
 Positional arguments arrive in the action's `args` array in order. Option values arrive in `options`, keyed by the long name.
 
@@ -914,13 +916,14 @@ Raw terminal input becomes structured InputEvents. Keys go to the focused compon
 ```ts
 { type: 'key', key: 'up', ctrl: false, alt: false, shift: false }
 { type: 'mouse', mouse: { x: 10, y: 4, button: 'left', action: 'press' } } // 0-based cells
+{ type: 'paste', text: 'hello world' }                                      // bracketed paste
 ```
 
 ### Keys
 
 - Printable characters, plus `enter`, `escape`, `tab`, `backspace`, `delete`, `space`, the arrows, `home`/`end`, `pageup`/`pagedown`, `insert` and `f1`–`f12`.
 - Ctrl, Alt and Shift modifiers, for example Ctrl+↑ and Shift+Tab.
-- Several keys arriving in one read, such as a paste, become separate events.
+- Several keys arriving in one read become separate key events; bracketed pastes arrive as a single `paste` event (enabled by default, disable with `bracketedPaste: false`).
 - Escape sequences split across reads are reassembled.
 
 ### Shortcuts
@@ -954,7 +957,7 @@ tui.onMouse((event) => {
 ### Focus
 
 - Key events go only to the focused component, so components never compete for a key.
-- Tab/Shift+Tab cycle focus when the focused component doesn't use Tab itself.
+- Tab/Shift+Tab cycle focus across top-level components and focusable children inside layout containers (`Box`, `Flex`, `Grid`) when the focused component doesn't use Tab itself.
 - A mouse press focuses the topmost component under the pointer. Drags and releases stay with the component that received the press.
 - Move focus from code with `tui.focus(id)`, `focusNext()` and `focusPrevious()`, and read it with `getFocusedComponent()`.
 
@@ -1005,7 +1008,7 @@ Components mark themselves dirty when they change (`markDirty()`) and clean when
 
 ### Lower-level engine
 
-For custom pipelines the package also exports `RenderEngine`, `RenderBuffer` (with dirty regions), `FrameThrottler`, `AdvancedContainer`, `EnhancedWindowManager` (snapping and tiling), and virtualized views (`VirtualizedList`, `VirtualizedTable` and `VirtualizedLog`) that render only the visible rows of very large data sets. `examples/rendering-layout-demo.ts` shows them working together.
+The public root also exports virtualized views (`VirtualizedList`, `VirtualizedTable` and `VirtualizedLog`) that render only the visible rows of very large data sets. For custom pipelines, `emir/experimental` exports `RenderEngine`, `RenderBuffer` (with ANSI-aware dirty regions), `FrameThrottler`, `AdvancedContainer` and `EnhancedWindowManager` (snapping and tiling). `examples/rendering-layout-demo.ts` shows them working together.
 
 ---
 Source: https://emir.pulsarsoftwares.com/docs/rendering.html
@@ -1210,12 +1213,12 @@ Source: https://emir.pulsarsoftwares.com/docs/hybrid.html
 
 A lower-level runtime for larger apps: task scheduling and animation, an event bus, a reactive state store, advanced input handling and diagnostics.
 
-> **Note:** The `TUI` class is enough for most apps. Reach for `RuntimeCore` when you need scheduled work, cross-component events or centralized state. The runtime uses its own `RuntimeFocusManager`, separate from the `FocusManager` that `TUI` uses.
+> **Note:** The `TUI` class is enough for most apps. Reach for `RuntimeCore` (exported from `emir/experimental`) when you need scheduled work, cross-component events or centralized state. The runtime uses its own `RuntimeFocusManager`, separate from the `FocusManager` that `TUI` uses.
 
 ### Starting the runtime
 
 ```ts
-import { RuntimeCore } from 'emir';
+import { RuntimeCore } from 'emir/experimental';
 
 const runtime = new RuntimeCore({
     enableDiagnostics: true,
@@ -1244,7 +1247,7 @@ await runtime.handleInput(inputEvent);
 Five priority levels, one-off and repeating tasks, property animations with easing, and throttling.
 
 ```ts
-import { TaskPriority, EasingFunction } from 'emir';
+import { TaskPriority, EasingFunction } from 'emir/experimental';
 
 runtime.scheduler.scheduleTask(() => refresh(), TaskPriority.High, 1000);        // once, after 1 s
 runtime.scheduler.scheduleRepeatingTask(() => poll(), 5000, 10, TaskPriority.Normal); // every 5 s, 10 times
@@ -1265,7 +1268,7 @@ Easing functions: `Linear`, `EaseIn`, `EaseOut`, `EaseInOut`, `EaseInQuad`, `Eas
 Typed events with priorities, filters, middleware and a history for debugging.
 
 ```ts
-import { EventType, EventPriority } from 'emir';
+import { EventType, EventPriority } from 'emir/experimental';
 
 runtime.eventBus.subscribe(EventType.ComponentStateChanged, (event) => {
     console.error('changed', event.data);
@@ -1327,7 +1330,7 @@ runtime.inputManager.playMacro('demo');
 ### Focus containers
 
 ```ts
-import { FocusDirection } from 'emir';
+import { FocusDirection } from 'emir/experimental';
 
 runtime.focusManager.createContainer('main-form', true, true);
 runtime.focusManager.addComponent(nameInput, 'main-form', 1);
@@ -1338,7 +1341,7 @@ runtime.focusManager.moveFocus(FocusDirection.Up); // directional navigation in 
 ### Diagnostics
 
 ```ts
-import { DiagnosticCategory } from 'emir';
+import { DiagnosticCategory } from 'emir/experimental';
 
 runtime.diagnostics.error(DiagnosticCategory.Network, 'Failed to fetch data', apiComponent, err);
 runtime.diagnostics.warning(DiagnosticCategory.Performance, 'Slow render', 'renderer', { frameTime: 45 });
@@ -1732,6 +1735,7 @@ Import any of these from `'emir'`. Types are exported alongside each class.
 | `Menu` | Menus with nested submenus |
 | `Form`, `TextInput`, `NumberInput`, `PasswordInput`, `SelectField`, `CheckboxField`, `BaseFormField` | Forms and fields |
 | `Table` | Sortable, selectable tables |
+| `VirtualizedRenderer`, `VirtualizedList`, `VirtualizedTable`, `VirtualizedLog` | Views that render only the visible rows |
 | `ProgressBar` | Progress bars and spinners |
 | `Box`, `Flex`, `Grid`, `LayoutUtils` | Layout |
 | `Window`, `Modal`, `Dialog`, `WindowManager`, `overlayLines` | Windows and dialogs |
@@ -1746,30 +1750,9 @@ Import any of these from `'emir'`. Types are exported alongside each class.
 | `MenuCommand`, `FormCommand`, `TableCommand`, `ProgressCommand`, `WizardCommand`, `ConfirmCommand`, `FileSelectorCommand` | Ready-made TUI commands |
 | `CLIMode`, `HybridCLIOptions`, `HybridContext`, `WizardStep` | Types |
 
-#### Runtime
-
-| Export | Purpose |
-| --- | --- |
-| `RuntimeCore` | Orchestrates the subsystems below |
-| `Scheduler`, `TaskPriority`, `EasingFunction` | Tasks and animations |
-| `EventBus`, `EventType`, `EventPriority` | Events |
-| `StateStore`, `MutationType` | Reactive state |
-| `RuntimeDiagnostics`, `DiagnosticSeverity`, `DiagnosticCategory` | Diagnostics |
-| `EnhancedInputManager` | Keymaps, modes and macros |
-| `RuntimeFocusManager`, `FocusDirection`, `FocusEventType`, `FocusPolicy` | Container-based focus |
-
-#### Rendering engine
-
-| Export | Purpose |
-| --- | --- |
-| `RenderEngine`, `RenderBuffer`, `FrameThrottler` | Custom render pipelines with dirty regions |
-| `AdvancedContainer` | Container with richer layout constraints |
-| `EnhancedWindowManager` | Window snapping and tiling |
-| `VirtualizedRenderer`, `VirtualizedList`, `VirtualizedTable`, `VirtualizedLog` | Views that render only the visible rows |
-
 ### Experimental API by purpose
 
-Import these from `'emir/experimental'`. See [Experimental components](https://emir.pulsarsoftwares.com/docs/extended.html).
+Import these from `'emir/experimental'`. See [Experimental components](https://emir.pulsarsoftwares.com/docs/extended.html) and [Runtime core](https://emir.pulsarsoftwares.com/docs/runtime.html).
 
 | Group | Exports |
 | --- | --- |
@@ -1778,6 +1761,8 @@ Import these from `'emir/experimental'`. See [Experimental components](https://e
 | Productivity | `Tree`, `CommandPalette`, `LogViewer`, `LogLevel`, `Toast`, `ToastManager`, `ToastType` |
 | Charts | `GaugeChart`, `Heatmap`, `ScatterChart`, `StackedAreaChart`, `StreamingChart` |
 | Composite | `SplitPane`, `TabbedWindow`, `DashboardGrid`, `DraggableList` |
+| Runtime core | `RuntimeCore`, `Scheduler`, `TaskPriority`, `EasingFunction`, `EventBus`, `EventType`, `EventPriority`, `StateStore`, `MutationType`, `RuntimeDiagnostics`, `DiagnosticSeverity`, `DiagnosticCategory`, `EnhancedInputManager`, `RuntimeFocusManager`, `FocusDirection`, `FocusEventType`, `FocusPolicy` |
+| Rendering & advanced layout | `RenderEngine`, `RenderBuffer`, `FrameThrottler`, `AdvancedContainer`, `EnhancedWindowManager` |
 | Theming and accessibility | `ThemeManagerV2`, `AccessibilityManager`, `I18nSystem`, `AnimationSystem`, `AudioSystem`, `ThemingUtils` |
 
 ### Export index
@@ -1786,42 +1771,31 @@ Generated from `api.json`. Hover a name to see its kind.
 
 #### `emir` public
 
-198 exports. Supported API. Before 1.0, breaking changes are possible in minor releases and are listed in the release notes.
+149 exports. Supported API. Before 1.0, breaking changes are possible in minor releases and are listed in the release notes.
 
 | Module | Classes, functions, enums and constants | Types |
 | --- | --- | --- |
 | [`cli-tui/hybrid-cli.ts`](https://github.com/berkormanli/emir/blob/main/src/cli-tui/hybrid-cli.ts) | `HybridCLI` `TUICommand` | `CLIMode` `HybridCLIOptions` `HybridContext` |
 | [`cli-tui/tui-commands.ts`](https://github.com/berkormanli/emir/blob/main/src/cli-tui/tui-commands.ts) | `ConfirmCommand` `FileSelectorCommand` `FormCommand` `MenuCommand` `ProgressCommand` `TableCommand` `WizardCommand` | `WizardStep` |
 | [`cli.ts`](https://github.com/berkormanli/emir/blob/main/src/cli.ts) | `CLI` `Command` | `CommandAction` `Option` |
-| [`tui/advanced-container.ts`](https://github.com/berkormanli/emir/blob/main/src/tui/advanced-container.ts) | `AdvancedContainer` | `ChildLayoutProps` `ContainerAlignItems` `ContainerJustifyContent` `ContainerLayoutConstraints` `LayoutDirection` `WrapMode` |
 | [`tui/ansi-utils.ts`](https://github.com/berkormanli/emir/blob/main/src/tui/ansi-utils.ts) | `AnsiUtils` | – |
 | [`tui/bar-chart.ts`](https://github.com/berkormanli/emir/blob/main/src/tui/bar-chart.ts) | `BarChart` | `BarChartOptions` `BarOrientation` `BarStyle` |
 | [`tui/base-component.ts`](https://github.com/berkormanli/emir/blob/main/src/tui/base-component.ts) | `BaseComponent` | – |
 | [`tui/box.ts`](https://github.com/berkormanli/emir/blob/main/src/tui/box.ts) | `Box` | `BoxOptions` |
 | [`tui/chart.ts`](https://github.com/berkormanli/emir/blob/main/src/tui/chart.ts) | `Chart` | `AxisConfig` `ChartOptions` `DataPoint` |
-| [`tui/diagnostics.ts`](https://github.com/berkormanli/emir/blob/main/src/tui/diagnostics.ts) | `DiagnosticCategory` `DiagnosticSeverity` `RuntimeDiagnostics` | `Diagnostic` `MemorySnapshot` `PerformanceMetrics` |
 | [`tui/dialog.ts`](https://github.com/berkormanli/emir/blob/main/src/tui/dialog.ts) | `Dialog` | `DialogButton` `DialogButtons` `DialogOptions` `DialogResult` `DialogType` |
-| [`tui/enhanced-input-manager.ts`](https://github.com/berkormanli/emir/blob/main/src/tui/enhanced-input-manager.ts) | `EnhancedInputManager` | – |
-| [`tui/enhanced-window-manager.ts`](https://github.com/berkormanli/emir/blob/main/src/tui/enhanced-window-manager.ts) | `EnhancedWindowManager` | `SnapRegion` `SnapZones` `TilingLayout` |
-| [`tui/event-bus.ts`](https://github.com/berkormanli/emir/blob/main/src/tui/event-bus.ts) | `EventBus` `EventPriority` `EventType` | `Event` `EventListener` |
 | [`tui/flex.ts`](https://github.com/berkormanli/emir/blob/main/src/tui/flex.ts) | `Flex` | `FlexItem` `FlexOptions` |
 | [`tui/focus-manager.ts`](https://github.com/berkormanli/emir/blob/main/src/tui/focus-manager.ts) | `FocusManager` `isFocusable` | – |
 | [`tui/form.ts`](https://github.com/berkormanli/emir/blob/main/src/tui/form.ts) | `BaseFormField` `CheckboxField` `Form` `NumberInput` `PasswordInput` `SelectField` `TextInput` | `CheckboxFieldOptions` `FieldType` `FormData` `FormField` `FormOptions` `SelectFieldOptions` `SelectOption` `ValidationRule` |
 | [`tui/grid.ts`](https://github.com/berkormanli/emir/blob/main/src/tui/grid.ts) | `Grid` | `GridCell` `GridItem` `GridOptions` `GridTemplate` |
 | [`tui/input-manager.ts`](https://github.com/berkormanli/emir/blob/main/src/tui/input-manager.ts) | `eventToKeyCombo` `getMouseEvent` `InputManager` `normalizeKeyCombo` `parseInputSequence` | `InputListener` `InputTarget` `ParseResult` |
-| [`tui/input-types.ts`](https://github.com/berkormanli/emir/blob/main/src/tui/input-types.ts) | – | `InputContext` `InputMode` `KeyBinding` `Keymap` `Macro` `NormalizedInputEvent` |
 | [`tui/layout-utils.ts`](https://github.com/berkormanli/emir/blob/main/src/tui/layout-utils.ts) | `LayoutUtils` | `AlignItems` `Alignment` `FlexDirection` `FlexWrap` `JustifyContent` `LayoutConstraints` `Spacing` |
 | [`tui/line-chart.ts`](https://github.com/berkormanli/emir/blob/main/src/tui/line-chart.ts) | `LineChart` | `LineChartOptions` `LineInterpolation` `LineStyle` `PointMarker` |
 | [`tui/menu.ts`](https://github.com/berkormanli/emir/blob/main/src/tui/menu.ts) | `Menu` | `MenuItem` `MenuOptions` |
 | [`tui/modal.ts`](https://github.com/berkormanli/emir/blob/main/src/tui/modal.ts) | `Modal` | `ModalContainer` `ModalOptions` |
 | [`tui/progress-bar.ts`](https://github.com/berkormanli/emir/blob/main/src/tui/progress-bar.ts) | `ProgressBar` | `ProgressBarOptions` `ProgressBarStyle` |
-| [`tui/render-engine.ts`](https://github.com/berkormanli/emir/blob/main/src/tui/render-engine.ts) | `FrameThrottler` `RenderBuffer` `RenderEngine` | `DirtyRegion` |
-| [`tui/runtime-core.ts`](https://github.com/berkormanli/emir/blob/main/src/tui/runtime-core.ts) | `RuntimeCore` | `RuntimeCoreConfig` |
-| [`tui/runtime-focus-manager.ts`](https://github.com/berkormanli/emir/blob/main/src/tui/runtime-focus-manager.ts) | `FocusDirection` `FocusEventType` `FocusPolicy` `RuntimeFocusManager` | `FocusContainer` `FocusEvent` |
-| [`tui/scheduler.ts`](https://github.com/berkormanli/emir/blob/main/src/tui/scheduler.ts) | `EasingFunction` `Scheduler` `TaskPriority` | `Animation` `Task` |
 | [`tui/screen-buffer.ts`](https://github.com/berkormanli/emir/blob/main/src/tui/screen-buffer.ts) | `ScreenBuffer` | `Cell` `DiffStats` |
 | [`tui/sparkline.ts`](https://github.com/berkormanli/emir/blob/main/src/tui/sparkline.ts) | `Sparkline` | `SparklineOptions` `SparklineStyle` |
-| [`tui/state-store.ts`](https://github.com/berkormanli/emir/blob/main/src/tui/state-store.ts) | `MutationType` `StateStore` | `StateSubscription` |
 | [`tui/table.ts`](https://github.com/berkormanli/emir/blob/main/src/tui/table.ts) | `Table` | `SortDirection` `TableBorderStyle` `TableColumn` `TableOptions` |
 | [`tui/terminal-controller.ts`](https://github.com/berkormanli/emir/blob/main/src/tui/terminal-controller.ts) | `TerminalController` | `PlatformInfo` `SupportLevel` `TerminalKind` |
 | [`tui/theme.ts`](https://github.com/berkormanli/emir/blob/main/src/tui/theme.ts) | `BORDER_CHARS` `DARK_THEME` `HIGH_CONTRAST_THEME` `LIGHT_THEME` `MINIMAL_THEME` `ThemeManager` | `BorderChars` `BorderStyle` `ColorScheme` `Theme` `ThemeOverrides` `ThemeSpacing` `Typography` |
@@ -1833,11 +1807,12 @@ Generated from `api.json`. Hover a name to see its kind.
 
 #### `emir/experimental` experimental
 
-115 exports. Works today, but the API may change in any release, including patch releases.
+164 exports. Works today, but the API may change in any release, including patch releases.
 
 | Module | Classes, functions, enums and constants | Types |
 | --- | --- | --- |
 | [`tui/accessibility.ts`](https://github.com/berkormanli/emir/blob/main/src/tui/accessibility.ts) | `AccessibilityManager` | `AccessibilityConfig` `AudioCue` `AudioCueType` `FocusOutlineStyle` `FocusState` `HintBarPosition` `HintContent` |
+| [`tui/advanced-container.ts`](https://github.com/berkormanli/emir/blob/main/src/tui/advanced-container.ts) | `AdvancedContainer` | `ChildLayoutProps` `ContainerAlignItems` `ContainerJustifyContent` `ContainerLayoutConstraints` `LayoutDirection` `WrapMode` |
 | [`tui/animation-system.ts`](https://github.com/berkormanli/emir/blob/main/src/tui/animation-system.ts) | `AnimationSystem` | `AnimationConfig` `AnimationEasing` `AnimationKeyframe` `AnimationState` `AnimationSystemConfig` `AnimationType` `TransformProperties` |
 | [`tui/audio-system.ts`](https://github.com/berkormanli/emir/blob/main/src/tui/audio-system.ts) | `AudioSystem` | `AudioChannel` `AudioSystemConfig` `SoundConfig` |
 | [`tui/components/charts/gauge-chart.ts`](https://github.com/berkormanli/emir/blob/main/src/tui/components/charts/gauge-chart.ts) | `GaugeChart` | `GaugeChartConfig` `GaugeZone` |
@@ -1863,7 +1838,17 @@ Generated from `api.json`. Hover a name to see its kind.
 | [`tui/components/productivity/log-viewer.ts`](https://github.com/berkormanli/emir/blob/main/src/tui/components/productivity/log-viewer.ts) | `LogLevel` `LogViewer` | `LogViewerConfig` `LogViewerEntry` |
 | [`tui/components/productivity/toast.ts`](https://github.com/berkormanli/emir/blob/main/src/tui/components/productivity/toast.ts) | `Toast` `ToastManager` `ToastType` | `ToastConfig` `ToastMessage` |
 | [`tui/components/productivity/tree.ts`](https://github.com/berkormanli/emir/blob/main/src/tui/components/productivity/tree.ts) | `Tree` | `TreeConfig` `TreeNode` |
+| [`tui/diagnostics.ts`](https://github.com/berkormanli/emir/blob/main/src/tui/diagnostics.ts) | `DiagnosticCategory` `DiagnosticSeverity` `RuntimeDiagnostics` | `Diagnostic` `MemorySnapshot` `PerformanceMetrics` |
+| [`tui/enhanced-input-manager.ts`](https://github.com/berkormanli/emir/blob/main/src/tui/enhanced-input-manager.ts) | `EnhancedInputManager` | – |
+| [`tui/enhanced-window-manager.ts`](https://github.com/berkormanli/emir/blob/main/src/tui/enhanced-window-manager.ts) | `EnhancedWindowManager` | `SnapRegion` `SnapZones` `TilingLayout` |
+| [`tui/event-bus.ts`](https://github.com/berkormanli/emir/blob/main/src/tui/event-bus.ts) | `EventBus` `EventPriority` `EventType` | `Event` `EventListener` |
 | [`tui/i18n.ts`](https://github.com/berkormanli/emir/blob/main/src/tui/i18n.ts) | `I18nSystem` | `Locale` `LocaleConfig` `PluralCategory` `TextDirection` `TranslationMap` |
+| [`tui/input-types.ts`](https://github.com/berkormanli/emir/blob/main/src/tui/input-types.ts) | – | `InputContext` `InputMode` `KeyBinding` `Keymap` `Macro` `NormalizedInputEvent` |
+| [`tui/render-engine.ts`](https://github.com/berkormanli/emir/blob/main/src/tui/render-engine.ts) | `FrameThrottler` `RenderBuffer` `RenderEngine` | `DirtyRegion` |
+| [`tui/runtime-core.ts`](https://github.com/berkormanli/emir/blob/main/src/tui/runtime-core.ts) | `RuntimeCore` | `RuntimeCoreConfig` |
+| [`tui/runtime-focus-manager.ts`](https://github.com/berkormanli/emir/blob/main/src/tui/runtime-focus-manager.ts) | `FocusDirection` `FocusEventType` `FocusPolicy` `RuntimeFocusManager` | `FocusContainer` `FocusEvent` |
+| [`tui/scheduler.ts`](https://github.com/berkormanli/emir/blob/main/src/tui/scheduler.ts) | `EasingFunction` `Scheduler` `TaskPriority` | `Animation` `Task` |
+| [`tui/state-store.ts`](https://github.com/berkormanli/emir/blob/main/src/tui/state-store.ts) | `MutationType` `StateStore` | `StateSubscription` |
 | [`tui/theme-v2.ts`](https://github.com/berkormanli/emir/blob/main/src/tui/theme-v2.ts) | `ThemeManagerV2` | `ComponentTokens` `EnhancedTheme` `PaletteDetection` `ResponsiveSpacing` `ResponsiveTypography` `ThemeAnimationConfig` `ThemeChangeEvent` `ThemeV2BorderChars` `ThemeV2BorderStyle` `ThemeV2ColorScheme` |
 | [`tui/theming-accessibility.ts`](https://github.com/berkormanli/emir/blob/main/src/tui/theming-accessibility.ts) | `ThemingUtils` | – |
 
@@ -1871,14 +1856,10 @@ Generated from `api.json`. Hover a name to see its kind.
 
 Source modules that no entry point exports from. Their code may be used internally, but nothing in them is part of the API.
 
-- `src/cli-tui/scaffolding.ts`
 - `src/testing/benchmark.ts`
 - `src/testing/pseudoterminal.ts`
 - `src/tui/components/charts/chart-utils.ts`
 - `src/tui/components/forms/paint.ts`
-- `src/tui/components/number-input.ts`
-- `src/tui/components/text-input.ts`
-- `src/tui/progress.ts`
 - `src/tui/render-utils.ts`
 - `src/tui/text-utils.ts`
 
@@ -1979,11 +1960,13 @@ bun install
 | Command | What it does |
 | --- | --- |
 | `bun run test` | Vitest: unit, integration and performance tests |
+| `bun run test:unit` | All unit and integration test suites (including `src/**/__tests__/`) |
 | `bun run test:watch` | Vitest in watch mode |
-| `bun run test:e2e` | End-to-end tests that drive the CLI and TUI in a pseudo-terminal |
+| `bun run test:e2e` | Build and run end-to-end CLI and PTY-backed TUI tests |
 | `bun run test:ci` | Unit and end-to-end tests together |
 | `bun run bench` | Rendering performance tests in `tests/perf` |
-| `bun run typecheck` | Type-check the library and the examples |
+| `bun run typecheck` | Strict TypeScript check across the library, examples and playground |
+| `bun run lint` | Lint with Biome |
 | `bun run build` | Build `dist/index.js`, `dist/experimental.js`, their shared chunk and the type declarations |
 | `bun run api:surface` | Regenerate `api.json` from the entry points. Run it after changing any export. |
 | `bun run api:check` | Fail if `api.json` is out of date. The test suite checks this too. |
@@ -1998,7 +1981,7 @@ bun install
 | `src/cli.ts` | `CLI` and `Command` |
 | `src/tui/` | The TUI, its components, input, rendering and runtime core |
 | `src/tui/components/` | The experimental component library |
-| `src/cli-tui/` | `HybridCLI`, TUI commands and scaffolding |
+| `src/cli-tui/` | `HybridCLI` and ready-made TUI commands |
 | `src/testing/` | Pseudo-terminal and benchmark helpers for tests |
 | `tests/` | CLI, TUI, hybrid, end-to-end, performance and benchmark tests |
 | `examples/` | Runnable demos |

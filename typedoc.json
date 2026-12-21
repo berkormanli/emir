@@ -1,13 +1,13 @@
 {
-  "entryPoints": ["src/index.ts"],
-  "out": "docs",
+  "entryPoints": ["src/index.ts", "src/experimental.ts"],
+  "out": "docs/api",
   "theme": "default",
-  "name": "Emir CLI Framework",
+  "name": "emir",
   "includeVersion": true,
   "excludePrivate": true,
   "excludeProtected": false,
   "disableSources": false,
-  "sourceLinkTemplate": "https://github.com/your-org/emir/blob/{gitRevision}/{path}#L{line}",
+  "sourceLinkTemplate": "https://github.com/berkormanli/emir/blob/{gitRevision}/{path}#L{line}",
   "gitRevision": "main",
   "readme": "README.md",
   "sort": ["source-order", "alphabetical"],
@@ -19,12 +19,7 @@
     "TUI",
     "Components",
     "Runtime",
-    "Scaffolding",
     "*"
-  ],
-  "plugin": [
-    "typedoc-plugin-markdown",
-    "typedoc-plugin-mermaid"
   ],
   "watch": false,
   "commentStyle": "jsdoc",
@@ -34,7 +29,7 @@
   "excludeNotDocumentedKinds": [
     "Class",
     "Interface",
-    "Type alias"
+    "TypeAlias"
   ],
   "searchInComments": true,
   "cleanOutputDir": true

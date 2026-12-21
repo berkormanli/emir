@@ -515,7 +515,7 @@ export class Sidebar extends BaseComponent {
                 ? (this.config.position === 'left' ? borders.rightT : borders.leftT)
                 : borders.vertical;
             const body = AnsiUtils.fit(lines[i] ?? '', inner);
-            out.push(this.config.position === 'left' ? body + this.border(edge) : this.border(edge) + body);
+            out.push(this.config.position === 'left' ? body + this.border(edge ?? '') : this.border(edge ?? '') + body);
         }
         return out;
     }

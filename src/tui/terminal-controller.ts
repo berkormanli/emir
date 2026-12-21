@@ -63,19 +63,25 @@ function installCleanupHandlers(): void {
 
     process.on('exit', restoreAll);
     process.on('SIGINT', () => {
+        if (activeControllers.size === 0) return;
         restoreAll();
         process.exit(130);
     });
     process.on('SIGTERM', () => {
+        if (activeControllers.size === 0) return;
         restoreAll();
         process.exit(143);
     });
     process.on('uncaughtException', (error: unknown) => {
+        if (activeControllers.size === 0) {
+            throw error;
+        }
         restoreAll();
         console.error('Uncaught Exception:', error);
         process.exit(1);
     });
     process.on('unhandledRejection', (reason: unknown) => {
+        if (activeControllers.size === 0) return;
         restoreAll();
         console.error('Unhandled Rejection:', reason);
         process.exit(1);
@@ -99,17 +105,17 @@ export class TerminalController {
             rawMode: false,
             cursorVisible: true,
             alternateScreen: false,
-            mouseEnabled: false
+            mouseEnabled: false,
+            bracketedPaste: false
         };
         this.currentState = { ...this.originalState };
 
         this.capabilitySignature = '';
         this.capabilities = this.detectCapabilities();
-
-        installCleanupHandlers();
     }
 
     private track(): void {
+        installCleanupHandlers();
         activeControllers.add(this);
     }
 
@@ -242,6 +248,28 @@ export class TerminalController {
     }
 
     /**
+     * Turn on bracketed paste mode so pasted text arrives wrapped in
+     * ESC[200~ ... ESC[201~ instead of individual keystrokes.
+     */
+    enableBracketedPaste(): void {
+        if (!this.currentState.bracketedPaste) {
+            process.stdout.write(AnsiUtils.enableBracketedPaste());
+            this.currentState.bracketedPaste = true;
+            this.track();
+        }
+    }
+
+    /**
+     * Turn off bracketed paste mode.
+     */
+    disableBracketedPaste(): void {
+        if (this.currentState.bracketedPaste) {
+            process.stdout.write(AnsiUtils.disableBracketedPaste());
+            this.currentState.bracketedPaste = false;
+        }
+    }
+
+    /**
      * Set the terminal window title.
      */
     setTitle(title: string): void {
@@ -352,6 +380,10 @@ export class TerminalController {
      * Restore terminal to original state
      */
     restore(): void {
+        if (this.currentState.bracketedPaste) {
+            this.disableBracketedPaste();
+        }
+
         if (this.currentState.mouseEnabled) {
             this.disableMouse();
         }

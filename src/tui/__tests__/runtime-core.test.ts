@@ -102,6 +102,7 @@ describe('RuntimeCore', () => {
 
             runtime.registerComponent(mockComponent);
             runtime.unregisterComponent('test-component');
+            await new Promise(resolve => setImmediate(resolve));
 
             expect(events).toHaveLength(2);
             expect(events[0].data.component).toBe(mockComponent);
@@ -306,6 +307,8 @@ describe('RuntimeCore', () => {
         });
 
         it('should log diagnostic messages', () => {
+            runtime.diagnostics.clearDiagnostics();
+
             runtime.diagnostics.info(
                 'performance',
                 'Test info message'

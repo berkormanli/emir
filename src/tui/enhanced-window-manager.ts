@@ -834,9 +834,9 @@ export class EnhancedWindowManager extends Box {
                 }
 
                 // Alt + number keys for tiling layouts
-                if (input.key >= '1' && input.key <= '5') {
+                if (input.key && input.key >= '1' && input.key <= '5') {
                     const layouts = ['grid-2x2', 'grid-3x3', 'master-pane', 'vertical', 'horizontal'];
-                    const layoutIndex = parseInt(input.key) - 1;
+                    const layoutIndex = parseInt(input.key, 10) - 1;
                     if (layoutIndex < layouts.length) {
                         this.applyTilingLayout(layouts[layoutIndex]);
                         return true;

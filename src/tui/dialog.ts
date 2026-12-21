@@ -340,6 +340,25 @@ export class Dialog extends Modal {
             return super.handleInput(input);
         }
 
+        if (input.type === 'paste') {
+            if (this.isPrompt()) {
+                const pasted = (input.text ?? '').replace(/[\r\n]+/g, ' ');
+                if (pasted) {
+                    this.inputValue =
+                        this.inputValue.slice(0, this.cursorPosition) +
+                        pasted +
+                        this.inputValue.slice(this.cursorPosition);
+                    this.cursorPosition += pasted.length;
+                    if (this.inputError !== undefined) {
+                        this.inputError = undefined;
+                        this.fitHeightToError();
+                    }
+                    this.markDirty();
+                }
+            }
+            return true;
+        }
+
         if (input.type !== 'key' || !input.key) return true;
 
         const key = input.key;

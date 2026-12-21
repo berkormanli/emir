@@ -318,7 +318,7 @@ export class ThemeManagerV2 extends EventEmitter {
     private static instance: ThemeManagerV2;
     private currentTheme: EnhancedTheme;
     private themes: Map<string, EnhancedTheme>;
-    private terminalCapabilities: TerminalCapabilities;
+    private terminalCapabilities?: TerminalCapabilities;
     private responsiveBreakpoints: { small: number; medium: number; large: number };
     private i18n: {
         locale: string;
@@ -366,6 +366,7 @@ export class ThemeManagerV2 extends EventEmitter {
      * Adapt current theme based on terminal capabilities
      */
     private adaptThemeToCapabilities(): void {
+        if (!this.terminalCapabilities) return;
         const adapted = { ...this.currentTheme };
 
         // Color degradation based on capabilities
@@ -514,17 +515,16 @@ export class ThemeManagerV2 extends EventEmitter {
      * Set theme with optional transition
      */
     setTheme(themeName: string, transition: boolean = true): void {
-        const newTheme = this.themes.get(themeName);
+        const newTheme = this.getTheme(themeName);
         if (!newTheme) {
             throw new Error(`Theme '${themeName}' not found`);
         }
 
         const oldTheme = this.currentTheme;
+        this.currentTheme = newTheme;
 
-        if (transition && this.currentTheme.animations.enabled) {
-            this.performThemeTransition(oldTheme, newTheme);
-        } else {
-            this.currentTheme = newTheme;
+        if (transition && oldTheme.animations.enabled) {
+            this.emit('themeTransitionComplete', newTheme);
         }
 
         this.emit('themeChanged', { oldTheme, newTheme: this.currentTheme, transition });
@@ -617,10 +617,16 @@ export class ThemeManagerV2 extends EventEmitter {
     }
 
     /**
-     * Get theme by name
+     * Get theme by name (case-insensitive fallback)
      */
     getTheme(name: string): EnhancedTheme | undefined {
-        return this.themes.get(name);
+        const exact = this.themes.get(name);
+        if (exact) return exact;
+        const lower = name.toLowerCase();
+        for (const [key, theme] of this.themes) {
+            if (key.toLowerCase() === lower) return theme;
+        }
+        return undefined;
     }
 
     /**
@@ -879,6 +885,46 @@ export class ThemeManagerV2 extends EventEmitter {
 
         // Register default theme
         this.registerTheme(defaultTheme);
+
+        // Register built-in Dark and Light presets derived from Default
+        this.registerTheme({
+            ...defaultTheme,
+            name: 'Dark',
+            description: 'Default dark theme',
+            colors: {
+                ...defaultTheme.colors,
+                background: 0,
+                foreground: 15,
+                textPrimary: 15,
+                textSecondary: 7,
+                textDisabled: 8,
+                primary: 4,
+                secondary: 5,
+                border: 8,
+                selection: 4,
+                selectionText: 15
+            },
+            metadata: { ...defaultTheme.metadata, tags: ['dark'], darkMode: true }
+        });
+        this.registerTheme({
+            ...defaultTheme,
+            name: 'Light',
+            description: 'Default light theme',
+            colors: {
+                ...defaultTheme.colors,
+                background: 15,
+                foreground: 0,
+                textPrimary: 0,
+                textSecondary: 8,
+                textDisabled: 7,
+                primary: 4,
+                secondary: 5,
+                border: 8,
+                selection: 4,
+                selectionText: 15
+            },
+            metadata: { ...defaultTheme.metadata, tags: ['light'], darkMode: false }
+        });
     }
 
     /**
@@ -929,7 +975,7 @@ export class ThemeManagerV2 extends EventEmitter {
      * Create custom theme from base
      */
     createCustomTheme(name: string, baseTheme: string, overrides: Partial<EnhancedTheme>): EnhancedTheme {
-        const base = this.themes.get(baseTheme);
+        const base = this.getTheme(baseTheme);
         if (!base) {
             throw new Error(`Base theme '${baseTheme}' not found`);
         }

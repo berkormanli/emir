@@ -127,9 +127,19 @@ describe('parseInputSequence', () => {
         expect(events.map(e => e.key)).toEqual(['😀', 'a']);
     });
 
-    it('ignores bracketed paste markers but keeps pasted text', () => {
-        const { events } = parseInputSequence('\x1b[200~hi\x1b[201~');
-        expect(events.map(e => e.key)).toEqual(['h', 'i']);
+    it('emits paste events for bracketed paste sequences (including split chunks)', () => {
+        const { events } = parseInputSequence('\x1b[200~hello\nworld\x1b[201~x');
+        expect(events).toEqual([
+            { type: 'paste', text: 'hello\nworld' },
+            { type: 'key', key: 'x', ctrl: false, alt: false, shift: false }
+        ]);
+
+        const part1 = parseInputSequence('\x1b[200~split ');
+        expect(part1.events).toEqual([]);
+        expect(part1.rest).toBe('\x1b[200~split ');
+        const part2 = parseInputSequence(part1.rest + 'paste\x1b[201~');
+        expect(part2.events).toEqual([{ type: 'paste', text: 'split paste' }]);
+        expect(part2.rest).toBe('');
     });
 
     it('treats a double escape as escape followed by the next key', () => {

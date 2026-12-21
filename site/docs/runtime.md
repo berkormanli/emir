@@ -2,12 +2,12 @@
 
 A lower-level runtime for larger apps: task scheduling and animation, an event bus, a reactive state store, advanced input handling and diagnostics.
 
-> **Note:** The `TUI` class is enough for most apps. Reach for `RuntimeCore` when you need scheduled work, cross-component events or centralized state. The runtime uses its own `RuntimeFocusManager`, separate from the `FocusManager` that `TUI` uses.
+> **Note:** The `TUI` class is enough for most apps. Reach for `RuntimeCore` (exported from `emir/experimental`) when you need scheduled work, cross-component events or centralized state. The runtime uses its own `RuntimeFocusManager`, separate from the `FocusManager` that `TUI` uses.
 
 ## Starting the runtime
 
 ```ts
-import { RuntimeCore } from 'emir';
+import { RuntimeCore } from 'emir/experimental';
 
 const runtime = new RuntimeCore({
     enableDiagnostics: true,
@@ -36,7 +36,7 @@ await runtime.handleInput(inputEvent);
 Five priority levels, one-off and repeating tasks, property animations with easing, and throttling.
 
 ```ts
-import { TaskPriority, EasingFunction } from 'emir';
+import { TaskPriority, EasingFunction } from 'emir/experimental';
 
 runtime.scheduler.scheduleTask(() => refresh(), TaskPriority.High, 1000);        // once, after 1 s
 runtime.scheduler.scheduleRepeatingTask(() => poll(), 5000, 10, TaskPriority.Normal); // every 5 s, 10 times
@@ -57,7 +57,7 @@ Easing functions: `Linear`, `EaseIn`, `EaseOut`, `EaseInOut`, `EaseInQuad`, `Eas
 Typed events with priorities, filters, middleware and a history for debugging.
 
 ```ts
-import { EventType, EventPriority } from 'emir';
+import { EventType, EventPriority } from 'emir/experimental';
 
 runtime.eventBus.subscribe(EventType.ComponentStateChanged, (event) => {
     console.error('changed', event.data);
@@ -119,7 +119,7 @@ runtime.inputManager.playMacro('demo');
 ## Focus containers
 
 ```ts
-import { FocusDirection } from 'emir';
+import { FocusDirection } from 'emir/experimental';
 
 runtime.focusManager.createContainer('main-form', true, true);
 runtime.focusManager.addComponent(nameInput, 'main-form', 1);
@@ -130,7 +130,7 @@ runtime.focusManager.moveFocus(FocusDirection.Up); // directional navigation in 
 ## Diagnostics
 
 ```ts
-import { DiagnosticCategory } from 'emir';
+import { DiagnosticCategory } from 'emir/experimental';
 
 runtime.diagnostics.error(DiagnosticCategory.Network, 'Failed to fetch data', apiComponent, err);
 runtime.diagnostics.warning(DiagnosticCategory.Performance, 'Slow render', 'renderer', { frameTime: 45 });

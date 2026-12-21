@@ -26,6 +26,8 @@ export interface CommandPaletteConfig {
     historySize?: number;
     caseSensitive?: boolean;
     showRecent?: boolean;
+    /** Optional error handler for rejected async command actions (avoids writing to stderr during rendering). */
+    onCommandError?: (command: Command, error: unknown) => void;
 }
 
 interface CommandWithScore extends Command {
@@ -93,7 +95,8 @@ export class CommandPalette extends BaseComponent {
             fuzzySearch: config.fuzzySearch ?? true,
             historySize: config.historySize ?? 20,
             caseSensitive: config.caseSensitive ?? false,
-            showRecent: config.showRecent ?? true
+            showRecent: config.showRecent ?? true,
+            onCommandError: config.onCommandError ?? (() => {})
         };
         this.theme = ThemeManager.getInstance();
     }
@@ -157,7 +160,7 @@ export class CommandPalette extends BaseComponent {
         if (command && command.action) {
             const result = command.action();
             if (result instanceof Promise) {
-                result.catch(console.error);
+                result.catch((error) => this.config.onCommandError(command, error));
             }
 
             this.addToHistory(command);

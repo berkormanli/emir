@@ -600,19 +600,16 @@ export class RuntimeDiagnostics {
      * Update error overlay
      */
     private updateErrorOverlay(): void {
-        // This would integrate with the TUI rendering system
-        // to show an error overlay on screen
-        console.log('Error overlay updated');
+        // Overlay state is kept in memory for callers to render via the TUI
+        // instead of writing directly to stdout.
     }
 
     /**
      * Update performance counter
      */
     private updatePerformanceCounter(): void {
-        // This would integrate with the TUI rendering system
-        // to show a performance counter on screen
-        const metrics = this.performanceMetrics;
-        console.log(`FPS: ${metrics.fps.toFixed(1)} | Memory: ${(metrics.memoryUsage / 1024 / 1024).toFixed(1)}MB`);
+        // Metrics are exposed via getPerformanceMetrics() / generateReport()
+        // instead of writing directly to stdout.
     }
 
     /**

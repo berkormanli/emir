@@ -159,8 +159,8 @@ export class FocusManager {
 
         // Update focused component if necessary
         if (this.focusedComponent === component) {
+            if (component.state) component.state.focused = false;
             this.focusedComponent = null;
-            this.focusNext();
         }
     }
 
@@ -189,6 +189,11 @@ export class FocusManager {
             return false;
         }
 
+        // Already focused
+        if (this.focusedComponent === component) {
+            return true;
+        }
+
         const previousFocus = this.focusedComponent;
         const previousContainer = this.activeContainer;
 
@@ -197,12 +202,16 @@ export class FocusManager {
             this.blurComponent(previousFocus);
         }
 
-        // Find and set active container
-        for (const container of this.containers.values()) {
-            if (container.components.includes(component)) {
-                this.activeContainer = container;
-                container.focusIndex = container.components.indexOf(component);
-                break;
+        // Prefer the active container if it holds the component; otherwise scan
+        if (this.activeContainer?.components.includes(component)) {
+            this.activeContainer.focusIndex = this.activeContainer.components.indexOf(component);
+        } else {
+            for (const container of this.containers.values()) {
+                if (container.components.includes(component)) {
+                    this.activeContainer = container;
+                    container.focusIndex = container.components.indexOf(component);
+                    break;
+                }
             }
         }
 
@@ -216,12 +225,15 @@ export class FocusManager {
         }
 
         // Update component state
-        component.state.focused = true;
+        if (component.state) component.state.focused = true;
 
         // Emit focus events
-        this.emitFocusEvent(FocusEventType.Focus, component, previousFocus);
+        this.emitFocusEvent(FocusEventType.Focus, component, previousFocus ?? undefined);
         if (previousFocus !== component) {
-            this.emitFocusEvent(FocusEventType.FocusChange, component, previousFocus);
+            this.emitFocusEvent(FocusEventType.FocusChange, component, previousFocus ?? undefined);
+            if (previousContainer && previousContainer !== this.activeContainer) {
+                this.emitFocusEvent(FocusEventType.FocusLeave, previousFocus ?? component);
+            }
             if (previousContainer !== this.activeContainer) {
                 this.emitFocusEvent(FocusEventType.FocusEnter, component);
             }
@@ -238,20 +250,10 @@ export class FocusManager {
             this.focusedComponent = null;
 
             // Update component state
-            component.state.focused = false;
+            if (component.state) component.state.focused = false;
 
             // Emit blur event
             this.emitFocusEvent(FocusEventType.Blur, component);
-
-            // Check if leaving container
-            if (this.activeContainer?.components.includes(component)) {
-                const stillInContainer = this.focusHistory
-                    .slice(-2)
-                    .some(c => this.activeContainer?.components.includes(c));
-                if (!stillInContainer) {
-                    this.emitFocusEvent(FocusEventType.FocusLeave, component);
-                }
-            }
         }
     }
 
@@ -351,6 +353,8 @@ export class FocusManager {
         }
     }
 
+    private modalReturnStack: Array<{ container: FocusContainer | null; focused: Component | null }> = [];
+
     /**
      * Push modal container to stack
      */
@@ -360,8 +364,17 @@ export class FocusManager {
             throw new Error(`Container '${containerId}' not found`);
         }
 
+        this.modalReturnStack.push({
+            container: this.activeContainer,
+            focused: this.focusedComponent
+        });
         this.modalStack.push(container);
         this.setActiveContainer(containerId);
+
+        const firstFocusable = container.components.find(c => this.isFocusable(c));
+        if (firstFocusable) {
+            this.focusComponent(firstFocusable, FocusPolicy.Programmatic);
+        }
     }
 
     /**
@@ -370,15 +383,21 @@ export class FocusManager {
     popModal(): void {
         if (this.modalStack.length > 0) {
             this.modalStack.pop();
+            const previous = this.modalReturnStack.pop();
 
             if (this.modalStack.length > 0) {
                 const topModal = this.modalStack[this.modalStack.length - 1];
                 this.setActiveContainer(topModal.id);
-            } else if (this.focusHistory.length > 0) {
-                // Restore focus to previously focused component
-                const previous = this.focusHistory[this.focusHistory.length - 2];
-                if (previous) {
-                    this.focusComponent(previous);
+                const firstFocusable = topModal.components.find(c => this.isFocusable(c));
+                if (firstFocusable) {
+                    this.focusComponent(firstFocusable, FocusPolicy.Programmatic);
+                }
+            } else if (previous) {
+                if (previous.container) {
+                    this.activeContainer = previous.container;
+                }
+                if (previous.focused && this.isFocusable(previous.focused)) {
+                    this.focusComponent(previous.focused, FocusPolicy.Programmatic);
                 }
             }
         }

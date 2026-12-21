@@ -185,3 +185,74 @@ export {
 } from './tui/audio-system.js';
 
 export { ThemingUtils } from './tui/theming-accessibility.js';
+
+// ---------------------------------------------------------------------------
+// Runtime core, custom render pipeline, advanced containers and windowing
+// (moved from `emir` so the root entry point stays focused on `TUI`)
+// ---------------------------------------------------------------------------
+export { RuntimeCore, type RuntimeCoreConfig } from './tui/runtime-core.js';
+export { EnhancedInputManager } from './tui/enhanced-input-manager.js';
+export {
+    FocusManager as RuntimeFocusManager,
+    FocusDirection,
+    FocusEventType,
+    FocusPolicy,
+    type FocusContainer,
+    type FocusEvent
+} from './tui/runtime-focus-manager.js';
+export {
+    Scheduler,
+    TaskPriority,
+    EasingFunction,
+    type Task,
+    type Animation
+} from './tui/scheduler.js';
+export {
+    EventBus,
+    EventType,
+    EventPriority,
+    type Event,
+    type EventListener
+} from './tui/event-bus.js';
+export {
+    StateStore,
+    MutationType,
+    type StateSubscription
+} from './tui/state-store.js';
+export {
+    RuntimeDiagnostics,
+    DiagnosticSeverity,
+    DiagnosticCategory,
+    type Diagnostic,
+    type PerformanceMetrics,
+    type MemorySnapshot
+} from './tui/diagnostics.js';
+export type {
+    InputContext,
+    Keymap,
+    KeyBinding,
+    Macro,
+    InputMode,
+    NormalizedInputEvent
+} from './tui/input-types.js';
+export {
+    RenderEngine,
+    RenderBuffer,
+    FrameThrottler,
+    type DirtyRegion
+} from './tui/render-engine.js';
+export {
+    AdvancedContainer,
+    type LayoutConstraints as ContainerLayoutConstraints,
+    type ChildLayoutProps,
+    type LayoutDirection,
+    type AlignItems as ContainerAlignItems,
+    type JustifyContent as ContainerJustifyContent,
+    type WrapMode
+} from './tui/advanced-container.js';
+export {
+    EnhancedWindowManager,
+    type SnapZones,
+    type TilingLayout,
+    type SnapRegion
+} from './tui/enhanced-window-manager.js';

@@ -33,6 +33,8 @@ export interface TerminalState {
     alternateScreen: boolean;
     /** Whether mouse reporting has been enabled. Optional for backwards compatibility. */
     mouseEnabled?: boolean;
+    /** Whether bracketed paste mode has been enabled. Optional for backwards compatibility. */
+    bracketedPaste?: boolean;
 }
 
 /**
@@ -103,8 +105,10 @@ export interface MouseEvent {
  * Use `getMouseEvent()` from the input manager module to read either form.
  */
 export interface InputEvent {
-    type: 'key' | 'mouse';
+    type: 'key' | 'mouse' | 'paste';
     key?: string;
+    /** Pasted text when `type === 'paste'`. */
+    text?: string;
     ctrl?: boolean;
     alt?: boolean;
     shift?: boolean;

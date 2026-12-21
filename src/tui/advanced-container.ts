@@ -66,6 +66,13 @@ export type JustifyContent = 'start' | 'center' | 'end' | 'space-between' | 'spa
  */
 export type WrapMode = 'nowrap' | 'wrap' | 'wrap-reverse';
 
+const resolveMargin = (margin?: ChildLayoutProps['margin']) => ({
+    top: margin?.top ?? 0,
+    right: margin?.right ?? 0,
+    bottom: margin?.bottom ?? 0,
+    left: margin?.left ?? 0
+});
+
 /**
  * Advanced container with multi-child support, wrapping, and constraints
  */
@@ -242,7 +249,7 @@ export class AdvancedContainer extends BaseComponent {
 
         // First pass: calculate fixed sizes
         for (const child of children) {
-            const margin = child.margin || { top: 0, right: 0, bottom: 0, left: 0 };
+            const margin = resolveMargin(child.margin);
             const constraints = child.constraints || {};
 
             let childSize: Size;
@@ -292,7 +299,7 @@ export class AdvancedContainer extends BaseComponent {
 
         for (let i = 0; i < children.length; i++) {
             const child = children[i];
-            const margin = child.margin || { top: 0, right: 0, bottom: 0, left: 0 };
+            const margin = resolveMargin(child.margin);
             const constraints = child.constraints || {};
             let childSize = childSizes[i];
 
@@ -397,7 +404,7 @@ export class AdvancedContainer extends BaseComponent {
 
         // Group children into lines
         for (const child of children) {
-            const margin = child.margin || { top: 0, right: 0, bottom: 0, left: 0 };
+            const margin = resolveMargin(child.margin);
             const naturalSize = child.component.size;
             const constraints = child.constraints || {};
 
@@ -448,7 +455,7 @@ export class AdvancedContainer extends BaseComponent {
             // Calculate main axis distribution for this line
             let lineMainPos = 0;
             const totalLineSize = line.reduce((sum, child) => {
-                const margin = child.margin || { top: 0, right: 0, bottom: 0, left: 0 };
+                const margin = resolveMargin(child.margin);
                 const childSize = child.component.size;
                 return sum + (isRow ? childSize.width + margin.left + margin.right : childSize.height + margin.top + margin.bottom);
             }, 0) + (line.length - 1) * this.gap;
@@ -457,7 +464,7 @@ export class AdvancedContainer extends BaseComponent {
 
             // Position children in line
             for (const child of line) {
-                const margin = child.margin || { top: 0, right: 0, bottom: 0, left: 0 };
+                const margin = resolveMargin(child.margin);
                 const childSize = child.component.size;
 
                 let x, y;
@@ -653,7 +660,7 @@ export class AdvancedContainer extends BaseComponent {
      */
     destroy(): void {
         for (const child of this.children) {
-            child.component.destroy();
+            child.component.destroy?.();
         }
 
         this.children = [];

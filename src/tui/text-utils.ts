@@ -1,3 +1,5 @@
+import { AnsiUtils } from './ansi-utils.js';
+
 /**
  * Unicode width detection and text layout utilities
  */
@@ -125,48 +127,7 @@ export class TextUtils {
      * Get the display width of a Unicode string
      */
     static getStringWidth(str: string): number {
-        let width = 0;
-        let i = 0;
-
-        while (i < str.length) {
-            const char = str[i];
-            const code = str.codePointAt(i) || 0;
-
-            // Handle surrogate pairs for emoji and other high-plane characters
-            if (code > 0xFFFF) {
-                i += 2; // Skip surrogate pair
-            } else {
-                i += 1;
-            }
-
-            // Check if it's a control character
-            if (CONTROL_CHARS.has(char)) {
-                continue;
-            }
-
-            // Check if it's a combining character
-            if (COMBINING_CHARS.has(char)) {
-                continue;
-            }
-
-            // Check for explicit width mapping
-            if (UNICODE_WIDTHS.has(char)) {
-                width += UNICODE_WIDTHS.get(char)!;
-                continue;
-            }
-
-            // Default width calculation
-            // CJK Unified Ideographs and other wide characters
-            if (this.isWideCharacter(code)) {
-                width += 2;
-            } else if (this.isNarrowCharacter(code)) {
-                width += 1;
-            } else {
-                width += 1;
-            }
-        }
-
-        return width;
+        return AnsiUtils.visibleLength(str);
     }
 
     /**

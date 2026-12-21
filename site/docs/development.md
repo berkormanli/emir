@@ -15,11 +15,13 @@ bun install
 | Command | What it does |
 | --- | --- |
 | `bun run test` | Vitest: unit, integration and performance tests |
+| `bun run test:unit` | All unit and integration test suites (including `src/**/__tests__/`) |
 | `bun run test:watch` | Vitest in watch mode |
-| `bun run test:e2e` | End-to-end tests that drive the CLI and TUI in a pseudo-terminal |
+| `bun run test:e2e` | Build and run end-to-end CLI and PTY-backed TUI tests |
 | `bun run test:ci` | Unit and end-to-end tests together |
 | `bun run bench` | Rendering performance tests in `tests/perf` |
-| `bun run typecheck` | Type-check the library and the examples |
+| `bun run typecheck` | Strict TypeScript check across the library, examples and playground |
+| `bun run lint` | Lint with Biome |
 | `bun run build` | Build `dist/index.js`, `dist/experimental.js`, their shared chunk and the type declarations |
 | `bun run api:surface` | Regenerate `api.json` from the entry points. Run it after changing any export. |
 | `bun run api:check` | Fail if `api.json` is out of date. The test suite checks this too. |
@@ -34,7 +36,7 @@ bun install
 | `src/cli.ts` | `CLI` and `Command` |
 | `src/tui/` | The TUI, its components, input, rendering and runtime core |
 | `src/tui/components/` | The experimental component library |
-| `src/cli-tui/` | `HybridCLI`, TUI commands and scaffolding |
+| `src/cli-tui/` | `HybridCLI` and ready-made TUI commands |
 | `src/testing/` | Pseudo-terminal and benchmark helpers for tests |
 | `tests/` | CLI, TUI, hybrid, end-to-end, performance and benchmark tests |
 | `examples/` | Runnable demos |

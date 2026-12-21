@@ -40,6 +40,8 @@ export interface TreeConfig {
     lazyLoad?: boolean;
     showCounts?: boolean;
     keyboardNavigation?: boolean;
+    /** Optional error handler for failed lazy loads (avoids writing to stderr during rendering). */
+    onLoadError?: (node: TreeNode, error: unknown) => void;
 }
 
 export class Tree extends BaseComponent {
@@ -76,7 +78,8 @@ export class Tree extends BaseComponent {
             expandOnSelect: config.expandOnSelect ?? false,
             lazyLoad: config.lazyLoad ?? false,
             showCounts: config.showCounts ?? true,
-            keyboardNavigation: config.keyboardNavigation ?? true
+            keyboardNavigation: config.keyboardNavigation ?? true,
+            onLoadError: config.onLoadError ?? (() => {})
         };
         this.theme = ThemeManager.getInstance();
     }
@@ -218,7 +221,7 @@ export class Tree extends BaseComponent {
                 this.updateVisibleNodes();
             }
         } catch (error) {
-            console.error('Failed to load children for node', node.id, error);
+            this.config.onLoadError(node, error);
         } finally {
             this.loadingNodes.delete(node.id);
             this.markDirty();

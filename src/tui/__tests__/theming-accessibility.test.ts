@@ -272,8 +272,8 @@ describe('Theming, Accessibility & UX System', () => {
       });
 
       const degraded = themeManager['degradeColors']({
-        primary: 196, // Bright red (16-color palette)
-        secondary: 21, // Bright cyan (256-color palette)
+        primary: 196, // Bright red (256-color palette)
+        secondary: 51, // Bright cyan (256-color palette)
         background: 0,
         foreground: 15,
         border: 8,
@@ -582,9 +582,12 @@ describe('Theming, Accessibility & UX System', () => {
 
     it('should pad text correctly', () => {
       const text = 'test';
-      const padded = TextUtils.padText(text, 10, 'left');
-      expect(padded.length).toBe(10);
-      expect(padded.startsWith('test')).toBe(false); // Left padding should start with spaces
+      const rightAligned = TextUtils.padText(text, 10, 'right');
+      expect(rightAligned.length).toBe(10);
+      expect(rightAligned.startsWith('test')).toBe(false); // Right-aligned text is padded on the left
+      const leftAligned = TextUtils.padText(text, 10, 'left');
+      expect(leftAligned.length).toBe(10);
+      expect(leftAligned.startsWith('test')).toBe(true); // Left-aligned text is padded on the right
     });
 
     it('should wrap text to specified width', () => {

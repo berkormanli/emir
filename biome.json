@@ -1,0 +1,60 @@
+{
+    "$schema": "https://biomejs.dev/schemas/2.6.11/schema.json",
+    "formatter": {
+        "enabled": false
+    },
+    "assist": {
+        "enabled": false
+    },
+    "javascript": {
+        "formatter": {
+            "indentStyle": "space",
+            "indentWidth": 4,
+            "quoteStyle": "single"
+        }
+    },
+    "linter": {
+        "enabled": true,
+        "rules": {
+            "preset": "none",
+            "correctness": {
+                "noConstAssign": "error",
+                "noGlobalObjectCalls": "error",
+                "noInvalidConstructorSuper": "error",
+                "noUnreachable": "error",
+                "noUnsafeFinally": "error",
+                "useValidTypeof": "error"
+            },
+            "suspicious": {
+                "noAsyncPromiseExecutor": "error",
+                "noCatchAssign": "error",
+                "noClassAssign": "error",
+                "noCompareNegZero": "error",
+                "noDoubleEquals": "off",
+                "noDuplicateCase": "error",
+                "noDuplicateClassMembers": "error",
+                "noDuplicateObjectKeys": "error",
+                "noExtraNonNullAssertion": "error",
+                "noFallthroughSwitchClause": "error",
+                "noFunctionAssign": "error",
+                "noImportAssign": "error",
+                "noMisleadingCharacterClass": "off",
+                "noRedeclare": "error",
+                "noSelfCompare": "error",
+                "noShadowRestrictedNames": "error",
+                "noUnsafeNegation": "error",
+                "noWith": "error"
+            }
+        }
+    },
+    "files": {
+        "includes": [
+            "src/**",
+            "scripts/**",
+            "tests/**",
+            "examples/**",
+            "!tests/benchmark-results/**",
+            "!**/__tests__/**"
+        ]
+    }
+}

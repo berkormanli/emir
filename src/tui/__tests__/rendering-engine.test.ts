@@ -12,7 +12,7 @@ import { TerminalController } from '../terminal-controller.js';
 // Mock terminal controller for testing
 class MockTerminalController {
     getTerminalSize() {
-        return { columns: 80, rows: 24 };
+        return { width: 80, height: 24 };
     }
 
     setCursorPosition() {}
@@ -85,6 +85,12 @@ describe('RenderBuffer', () => {
         const dimensions = buffer.getDimensions();
         expect(dimensions.width).toBe(20);
         expect(dimensions.height).toBe(10);
+    });
+
+    test('should preserve ANSI styles without corrupting cells', () => {
+        buffer.write(0, 0, '\x1b[31mHi\x1b[0m!');
+        expect(buffer.toString()).toContain('\x1b[31mHi\x1b[0m!');
+        expect(buffer.readSlice(0, 0, 3)).toBe('\x1b[31mHi\x1b[0m!');
     });
 });
 

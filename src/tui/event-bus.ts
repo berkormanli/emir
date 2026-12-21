@@ -106,6 +106,7 @@ export interface EventSubscriptionOptions {
     conditions?: EventCondition[];
     filter?: EventFilter;
     passive?: boolean;
+    component?: Component;
 }
 
 /**
@@ -167,10 +168,10 @@ export class EventBus {
     ): string {
         const listener: EventListener = {
             id: `listener-${this.nextListenerId++}`,
-            component,
+            component: component ?? options.component,
             handler,
             once: options.once || false,
-            priority: options.priority || EventPriority.Normal,
+            priority: options.priority ?? EventPriority.Normal,
             conditions: options.conditions,
             filter: options.filter
         };
@@ -255,7 +256,7 @@ export class EventBus {
             target: options.target,
             data,
             timestamp: Date.now(),
-            priority: options.priority || EventPriority.Normal,
+            priority: options.priority ?? EventPriority.Normal,
             cancelable: options.cancelable || false,
             canceled: false,
             bubbles: options.bubbles || false,
@@ -432,10 +433,13 @@ export class EventBus {
      * Process a single event
      */
     private async processEvent(event: Event): Promise<void> {
+        // Stop immediately if already canceled
+        if (event.cancelable && event.canceled) return;
+
         // Apply middlewares
         if (this.middlewares.length > 0) {
             await this.applyMiddlewares(event);
-            if (event.propagationStopped) return;
+            if (event.propagationStopped || (event.cancelable && event.canceled)) return;
         }
 
         // Get listeners for event type
@@ -484,7 +488,7 @@ export class EventBus {
         if (event.bubbles && !event.propagationStopped && typeof event.source === 'object') {
             // Bubble to parent component if available
             const sourceComponent = event.source as Component;
-            if (sourceComponent && sourceComponent.state.data?.parent) {
+            if (sourceComponent && sourceComponent.state?.data?.parent) {
                 event.source = sourceComponent.state.data.parent;
                 await this.processEvent(event);
             }

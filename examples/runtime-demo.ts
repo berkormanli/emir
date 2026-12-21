@@ -4,13 +4,16 @@ import {
     RuntimeDiagnostics,
     DiagnosticSeverity,
     DiagnosticCategory,
-    EasingFunction,
+    EasingFunction
+} from '../src/experimental.js';
+import {
     Box,
     Menu,
     Flex,
+    Form,
+    TextInput,
     type Component
-} from '../src/tui';
-import { TextInput } from '../src/tui/components/text-input';
+} from '../src/tui/index.js';
 
 // Example demonstrating Runtime & Input Core features
 async function runtimeDemo() {
@@ -61,10 +64,6 @@ async function runtimeDemo() {
 
     // Initialize runtime
     await runtime.initialize();
-    // initialize() seeds the focus state with a mutation its own focus
-    // validator rejects; an empty batch drops that stuck mutation so later
-    // state writes go through
-    await runtime.stateStore.batch(() => {});
     console.log('✅ Runtime initialized');
 
     // Demo 1: Enhanced Input Manager with keymaps
@@ -124,9 +123,9 @@ async function runtimeDemo() {
     console.log('\n3. Testing Focus Manager...');
 
     // Create some demo components
-    const textBox = new TextInput('text-input', {
-        placeholder: 'Type something...'
-    });
+    const textBox = new Form('text-input', [
+        new TextInput('sample', 'Input', '', { placeholder: 'Type something...' })
+    ], { title: 'Input' });
     textBox.setPosition({ x: 5, y: 10 });
 
     const menu = new Menu('main-menu', [
@@ -257,9 +256,6 @@ async function runtimeDemo() {
     // Start the runtime
     console.log('\n🎯 Starting runtime...');
     await runtime.start();
-    // start() skips starting the scheduler once initialize() has run, so
-    // start it here to let the scheduled task and the animation run
-    runtime.scheduler.start();
 
     // Simulate running for a bit
     console.log('Runtime is active. Simulating 3 seconds of operation...');
@@ -273,9 +269,6 @@ async function runtimeDemo() {
     // Stop runtime
     console.log('\n⏹️ Stopping runtime...');
     await runtime.stop();
-    // stop() leaves the diagnostics metrics timer running; disable it so the
-    // process can exit
-    runtime.diagnostics.disable();
 
     console.log('\n✨ Demo completed successfully!');
 }

@@ -132,3 +132,11 @@ dist
 bun.lock
 # Benchmark output (written by bun run test:benchmark)
 tests/benchmark-results/
+
+# Local OS, editor, and tool directories
+.DS_Store
+.claude/
+.conductor/
+.vscode/
+test-results/
+docs/api/

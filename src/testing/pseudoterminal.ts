@@ -4,51 +4,79 @@
 
 import { EventEmitter } from 'node:events';
 import { Writable, Readable } from 'node:stream';
-import type { ChildProcess } from 'node:child_process';
-import type { Interface } from 'node:readline';
+import { spawn, spawnSync, type ChildProcess } from 'node:child_process';
+import { createInterface, type Interface } from 'node:readline';
 
-// Bun-compatible process spawning
-const getProcessSpawner = () => {
-    if (typeof Bun !== 'undefined') {
-        // Bun-specific implementation
-        return {
-            spawn: (command: string, args: string[]) => {
-                const proc = Bun.spawn([command, ...args]);
-                return {
-                    stdout: proc.stdout,
-                    stderr: proc.stderr,
-                    stdin: proc.stdin,
-                    pid: proc.pid,
-                    kill: (signal?: NodeJS.Signals | number) => proc.kill(signal || 'SIGTERM'),
-                    on: (event: string, handler: Function) => {
-                        if (event === 'exit') {
-                            proc.exited.then((code) => handler(code));
-                        }
-                    },
-                    once: (event: string, handler: Function) => {
-                        if (event === 'exit') {
-                            proc.exited.then((code) => handler(code));
-                        }
-                    }
-                };
-            },
-            createInterface: () => ({
-                on: () => {},
-                close: () => {}
-            })
-        };
-    } else {
-        // Fallback to Node.js modules
-        const { spawn: nodeSpawn, ChildProcess } = require('child_process');
-        const { createInterface: nodeCreateInterface } = require('readline');
-        return {
-            spawn: nodeSpawn,
-            createInterface: nodeCreateInterface
-        };
+const PYTHON_PTY_BRIDGE = `
+import fcntl, os, pty, select, signal, struct, subprocess, sys, termios
+cols = int(sys.argv[1])
+rows = int(sys.argv[2])
+cmd = sys.argv[3:]
+master, slave = pty.openpty()
+fcntl.ioctl(slave, termios.TIOCSWINSZ, struct.pack("HHHH", rows, cols, 0, 0))
+proc = subprocess.Popen(cmd, stdin=slave, stdout=slave, stderr=slave, close_fds=True, preexec_fn=os.setsid)
+os.close(slave)
+stdin_fd = sys.stdin.fileno()
+stdout_fd = sys.stdout.fileno()
+open_fds = [master, stdin_fd]
+while True:
+    if proc.poll() is not None and master not in open_fds:
+        break
+    rlist, _, _ = select.select(open_fds, [], [], 0.05)
+    if master in rlist:
+        try:
+            data = os.read(master, 4096)
+        except OSError:
+            data = b""
+        if not data:
+            open_fds.remove(master)
+        else:
+            os.write(stdout_fd, data)
+    if stdin_fd in rlist:
+        try:
+            data = os.read(stdin_fd, 4096)
+        except OSError:
+            data = b""
+        if not data:
+            open_fds.remove(stdin_fd)
+        else:
+            try:
+                os.write(master, data)
+            except OSError:
+                pass
+    if proc.poll() is not None and master in open_fds:
+        # Drain remaining PTY output
+        continue
+try:
+    os.close(master)
+except OSError:
+    pass
+sys.exit(proc.wait())
+`;
+
+let cachedPtySupport: boolean | null = null;
+
+/**
+ * Returns true if this environment can allocate a real pseudo-terminal
+ * (Unix with `python3` and access to `pty.openpty()`).
+ */
+export function canAllocatePty(): boolean {
+    if (cachedPtySupport !== null) return cachedPtySupport;
+    if (process.platform === 'win32') {
+        cachedPtySupport = false;
+        return false;
     }
-};
-
-const { spawn, createInterface } = getProcessSpawner();
+    try {
+        const res = spawnSync('python3', ['-c', 'import os, pty; m, s = pty.openpty(); os.close(m); os.close(s)'], {
+            stdio: 'ignore',
+            timeout: 3000
+        });
+        cachedPtySupport = res.status === 0;
+    } catch {
+        cachedPtySupport = false;
+    }
+    return cachedPtySupport;
+}
 
 /**
  * Pseudo-terminal options
@@ -56,10 +84,12 @@ const { spawn, createInterface } = getProcessSpawner();
 export interface PseudoTerminalOptions {
     cols?: number;
     rows?: number;
-    env?: Record<string, string>;
+    env?: Record<string, string | undefined>;
     cwd?: string;
     shell?: boolean;
     timeout?: number;
+    /** Allocate a real PTY via python3 on Unix (for interactive TUI tests). */
+    pty?: boolean;
 }
 
 /**
@@ -93,8 +123,9 @@ export class PseudoTerminal extends EventEmitter {
             rows: options.rows || 24,
             env: { ...process.env, ...options.env },
             cwd: options.cwd || process.cwd(),
-            shell: options.shell !== false,
-            timeout: options.timeout || 30000
+            shell: options.shell ?? false,
+            timeout: options.timeout || 30000,
+            pty: options.pty ?? false
         };
     }
 
@@ -103,10 +134,25 @@ export class PseudoTerminal extends EventEmitter {
      */
     async spawn(command: string, args: string[] = []): Promise<void> {
         return new Promise((resolve, reject) => {
-            this.process = spawn(command, args, {
-                env: this.options.env,
+            const usePty = this.options.pty && canAllocatePty();
+            const spawnCmd = usePty ? 'python3' : command;
+            const spawnArgs = usePty
+                ? ['-u', '-c', PYTHON_PTY_BRIDGE, String(this.options.cols), String(this.options.rows), command, ...args]
+                : args;
+            const env = usePty
+                ? {
+                    ...this.options.env,
+                    TERM: !this.options.env.TERM || this.options.env.TERM === 'dumb' || this.options.env.TERM === 'unknown'
+                        ? 'xterm-256color'
+                        : this.options.env.TERM,
+                    LANG: this.options.env.LANG || 'en_US.UTF-8'
+                }
+                : this.options.env;
+
+            this.process = spawn(spawnCmd, spawnArgs, {
+                env,
                 cwd: this.options.cwd,
-                shell: this.options.shell,
+                shell: usePty ? false : this.options.shell,
                 stdio: 'pipe'
             });
 
@@ -232,11 +278,11 @@ export class PseudoTerminal extends EventEmitter {
                 reject(new Error(`Timeout waiting for pattern: ${pattern}`));
             }, timeout);
 
-            const onData = (data: string) => {
-                if (regex.test(data)) {
+            const onData = () => {
+                if (regex.test(this.buffer)) {
                     clearTimeout(timeoutId);
                     this.removeListener('data', onData);
-                    resolve(data);
+                    resolve(this.buffer);
                 }
             };
 

@@ -120,9 +120,15 @@ describe('CLI', () => {
     });
 
     it('prints an error and help for unknown commands', () => {
+        const err = vi.spyOn(console, 'error').mockImplementation(() => {});
+        const prevCode = process.exitCode;
+        process.exitCode = undefined;
         cli.parse(['nope']);
-        expect(output()).toContain('Unknown command: nope');
+        expect(err.mock.calls.map(c => c[0]).join('\n')).toContain('Unknown command: nope');
         expect(output()).toContain('Usage: <command> [options]');
+        expect(process.exitCode).toBe(1);
+        process.exitCode = prevCode;
+        err.mockRestore();
     });
 
     it('prints the version', () => {
@@ -149,12 +155,84 @@ describe('CLI', () => {
     });
 
     it('prints command help', () => {
+        const err = vi.spyOn(console, 'error').mockImplementation(() => {});
+        const prevCode = process.exitCode;
+        process.exitCode = undefined;
         cli.addCommand(new Command('greet', 'Say hello', () => {}));
         cli.showCommandHelp('greet');
         expect(output()).toContain('greet: Say hello');
-        log.mockClear();
         cli.showCommandHelp('nope');
-        expect(output()).toBe('Unknown command: nope');
+        expect(err.mock.calls.map(c => c[0]).join('\n')).toBe('Unknown command: nope');
+        expect(process.exitCode).toBe(1);
+        process.exitCode = prevCode;
+        err.mockRestore();
+    });
+
+    it('parses global options before and after the command name', () => {
+        const action = vi.fn();
+        cli.addGlobalOption({ short: 'c', long: 'config', description: 'Config path', hasValue: true, defaultValue: './config.json' });
+        cli.addGlobalOption({ short: 'd', long: 'debug', description: 'Debug mode' });
+        cli.addCommand(new Command('build', 'Build', action));
+
+        cli.parse(['-c', 'custom.json', '-d', 'build', 'src']);
+        expect(action).toHaveBeenCalledWith(['src'], { config: 'custom.json', debug: true });
+        expect(cli.getGlobalOptionValues()).toEqual({ config: 'custom.json', debug: true });
+
+        action.mockClear();
+        cli.parse(['build', '--config=after.json', 'out']);
+        expect(action).toHaveBeenCalledWith(['out'], { config: 'after.json' });
+
+        action.mockClear();
+        cli.parse(['build']);
+        expect(action).toHaveBeenCalledWith([], { config: './config.json' });
+    });
+
+    it('passes -h and --help through when after --', () => {
+        const action = vi.fn();
+        cli.addCommand(new Command('run', 'Run a program', action));
+        cli.parse(['run', '--', 'ls', '-h', '--help']);
+        expect(action).toHaveBeenCalledWith(['ls', '-h', '--help'], {});
+    });
+
+    it('supports combined short flags, --no-flag, multiple, and required options', () => {
+        const action = vi.fn();
+        const cmd = new Command('deploy', 'Deploy', action);
+        cmd.addOption({ short: 'a', long: 'all', description: 'All' });
+        cmd.addOption({ short: 'f', long: 'force', description: 'Force', defaultValue: true });
+        cmd.addOption({ short: 't', long: 'tag', description: 'Tag', hasValue: true, multiple: true });
+        cmd.addOption({ short: 'e', long: 'env', description: 'Environment', hasValue: true, required: true });
+        cli.addCommand(cmd);
+
+        cli.parse(['deploy', '-af', '--no-force', '-t', 'v1', '-t', 'latest', '-e', 'prod']);
+        expect(action).toHaveBeenCalledWith([], { all: true, force: false, tag: ['v1', 'latest'], env: 'prod' });
+
+        const err = vi.spyOn(console, 'error').mockImplementation(() => {});
+        const prevCode = process.exitCode;
+        process.exitCode = undefined;
+        action.mockClear();
+        cli.parse(['deploy', '-a']);
+        expect(action).not.toHaveBeenCalled();
+        expect(err.mock.calls.map(c => c[0]).join('\n')).toContain('Missing required option: --env');
+        expect(process.exitCode).toBe(1);
+        process.exitCode = prevCode;
+        err.mockRestore();
+    });
+
+    it('rejects unknown options when strictOptions is enabled', () => {
+        const strictCli = new CLI('strict', '1.0.0', 'Strict tool', { strictOptions: true });
+        const action = vi.fn();
+        strictCli.addCommand(new Command('run', 'Run', action));
+        const err = vi.spyOn(console, 'error').mockImplementation(() => {});
+        const prevCode = process.exitCode;
+        process.exitCode = undefined;
+
+        strictCli.parse(['run', '--typo']);
+        expect(action).not.toHaveBeenCalled();
+        expect(err.mock.calls.map(c => c[0]).join('\n')).toContain('Unknown option: --typo');
+        expect(process.exitCode).toBe(1);
+
+        process.exitCode = prevCode;
+        err.mockRestore();
     });
 });
 

@@ -318,4 +318,20 @@ describe('Form with select and checkbox fields', () => {
     it('ignores clicks outside the form', () => {
         expect(form.handleInput({ type: 'mouse', mouse: { x: 500, y: 500, button: 'left', action: 'press' } })).toBe(false);
     });
+
+    it('handles paste events in TextInput and NumberInput', () => {
+        const text = new TextInput('t', 'Text', 'hi ');
+        expect(text.handleInput({ type: 'paste', text: 'world\n!' })).toBe(true);
+        expect(text.getValue()).toBe('hi world !');
+
+        const limited = new TextInput('l', 'Limited', 'ab', { maxLength: 4 });
+        expect(limited.handleInput({ type: 'paste', text: 'cdef' })).toBe(true);
+        expect(limited.getValue()).toBe('abcd');
+
+        const num = new NumberInput('n', 'Num', 0, { decimals: 2 });
+        num.setValue('' as any);
+        num.cursorPosition = 0;
+        expect(num.handleInput({ type: 'paste', text: '12.34' })).toBe(true);
+        expect(num.getValue()).toBe(12.34);
+    });
 });

@@ -279,10 +279,10 @@ Input is parsed into `InputEvent`s:
 { type: 'mouse', mouse: { x: 10, y: 4, button: 'left', action: 'press' } } // 0-based cells
 ```
 
-- **Keys**: printable characters, `enter`, `escape`, `tab`, `backspace`, `delete`, `space`, arrows, `home`/`end`, `pageup`/`pagedown`, `insert` and `f1`–`f12`, with Ctrl/Alt/Shift modifiers (for example Ctrl+↑ and Shift+Tab). Several keys arriving in one read, such as a paste, become separate events, and escape sequences split across reads are reassembled.
+- **Keys**: printable characters, `enter`, `escape`, `tab`, `backspace`, `delete`, `space`, arrows, `home`/`end`, `pageup`/`pagedown`, `insert` and `f1`–`f12`, with Ctrl/Alt/Shift modifiers (for example Ctrl+↑ and Shift+Tab). Bracketed pastes arrive as `{ type: 'paste', text }` events (enabled by default; disable with `bracketedPaste: false`), and escape sequences split across reads are reassembled.
 - **Mouse** (with `mouse: true`): `press`, `release`, `drag`, `move` and `scroll` (`wheel-up`/`wheel-down`), using SGR encoding so wide terminals work. Read mouse data with `getMouseEvent(event)`, which also accepts the shorthand `{ type: 'mouse', position, button }` form.
 - **Shortcuts**: `tui.onKey('ctrl+s', handler)`, `onKey('alt+x')`, `onKey('shift+tab')` or `onKey('f1')`. Shortcuts run before the focused component; return `false` from the handler to let the key through. Avoid binding plain letters if a text field might need them.
-- **Focus**: key events go only to the focused component, so components never compete for a key. Tab/Shift+Tab cycle focus when the focused component doesn't use Tab. A mouse press focuses the topmost component under the pointer, and drags and releases stay with the component that received the press.
+- **Focus**: key and paste events go only to the focused component, so components never compete for a key. Tab/Shift+Tab cycle focus across top-level components and focusable children inside layout containers (`Box`, `Flex`, `Grid`) when the focused component doesn't use Tab. A mouse press focuses the topmost component (or nested child) under the pointer, and drags and releases stay with the component that received the press.
 - **Ctrl+C** stops the app and **Ctrl+Z** suspends it. Escape stops it only if nothing handled it.
 
 `InputManager`, `FocusManager` and `parseInputSequence` are exported for custom setups.
@@ -345,13 +345,13 @@ Ready-made TUI commands: `MenuCommand`, `FormCommand`, `TableCommand`, `Progress
 
 ## Runtime core and extended components
 
-Beyond the `TUI` class, the package also exports a lower-level runtime:
+The root `emir` entry point also exports virtualized lists, tables and logs (`VirtualizedList`, `VirtualizedTable`, `VirtualizedLog`).
 
-- `RuntimeCore`, with `Scheduler` (tasks and animations), `EventBus`, `StateStore`, `RuntimeDiagnostics` and `EnhancedInputManager` (keymaps, macros, input modes). See [docs/RUNTIME_CORE.md](docs/RUNTIME_CORE.md).
-- `RuntimeFocusManager`: the container-based focus manager `RuntimeCore` uses. It is separate from `FocusManager`, which the `TUI` class uses.
-- `RenderEngine`, `RenderBuffer` and `FrameThrottler`; `AdvancedContainer`; `EnhancedWindowManager` (snapping and tiling); and virtualized lists, tables and logs.
+More components and lower-level systems are exported from `emir/experimental`:
 
-More components are exported from `emir/experimental`: tab bars, accordions, breadcrumbs, sidebars, status bars, schema-driven forms, date and color pickers, a rich text editor, trees, a command palette, log viewer, toasts, extra charts (gauge, heatmap, scatter, stacked area, streaming), split panes, tabbed windows and dashboard grids, plus the v2 theme manager, accessibility, i18n, animation and audio-cue systems. See [COMPONENT_LIBRARY.md](COMPONENT_LIBRARY.md). Guides and recipes are in [docs/](docs/README.md).
+- `RuntimeCore`, with `Scheduler` (tasks and animations), `EventBus`, `StateStore`, `RuntimeDiagnostics`, `EnhancedInputManager` (keymaps, macros, input modes), and `RuntimeFocusManager` (container-based focus, separate from `FocusManager` used by `TUI`). See [site/docs/runtime.md](site/docs/runtime.md).
+- `RenderEngine`, `RenderBuffer` (ANSI-aware dirty regions) and `FrameThrottler`; `AdvancedContainer`; and `EnhancedWindowManager` (snapping and tiling).
+- Tab bars, accordions, breadcrumbs, sidebars, status bars, schema-driven forms, date and color pickers, a rich text editor, trees, a command palette, log viewer, toasts, extra charts (gauge, heatmap, scatter, stacked area, streaming), split panes, tabbed windows and dashboard grids, plus the v2 theme manager, accessibility, i18n, animation and audio-cue systems. See [site/docs/extended.md](site/docs/extended.md).
 
 ## API stability: public, experimental, internal
 

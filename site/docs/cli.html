@@ -73,6 +73,8 @@ cli.<span class="tok-f">addCommand</span>(build);
     description: string;   <span class="tok-c">// shown in help</span>
     hasValue?: boolean;    <span class="tok-c">// takes a value instead of being a flag</span>
     defaultValue?: any;    <span class="tok-c">// used when the option is omitted</span>
+    required?: boolean;    <span class="tok-c">// fail with exitCode 1 when omitted</span>
+    multiple?: boolean;    <span class="tok-c">// collect repeated occurrences into an array</span>
 }</code></pre><button class="copy" type="button" data-copy>Copy</button></div>
 <p>Add options to one command with <code>command.addOption()</code>, or to every command with <code>cli.addGlobalOption()</code>.</p>
 
@@ -84,8 +86,10 @@ cli.<span class="tok-f">addCommand</span>(build);
         <tr><td><code>--output dist</code></td><td>Value in the next argument</td></tr>
         <tr><td><code>--output=dist</code></td><td>Value after <code>=</code></td></tr>
         <tr><td><code>-o dist</code></td><td>Short option with a value</td></tr>
-        <tr><td>Option omitted</td><td><code>defaultValue</code>, if set</td></tr>
-        <tr><td><code>-- anything --here</code></td><td>Everything after <code>--</code> is passed through as positional arguments</td></tr>
+        <tr><td><code>-abc</code>, <code>-wo dist</code></td><td>Combined short boolean flags (last may take a value)</td></tr>
+        <tr><td><code>--no-watch</code></td><td>Negate a boolean flag to <code>false</code></td></tr>
+        <tr><td>Option omitted</td><td><code>defaultValue</code>, if set (errors with exit code 1 if <code>required: true</code>)</td></tr>
+        <tr><td><code>-- anything --here</code></td><td>Everything after <code>--</code> is passed through as positional arguments (including <code>-h</code>/<code>--help</code>)</td></tr>
     </tbody>
 </table></div>
 <p>Positional arguments arrive in the action's <code>args</code> array in order. Option values arrive in <code>options</code>, keyed by the long name.</p>

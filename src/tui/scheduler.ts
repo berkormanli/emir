@@ -561,7 +561,7 @@ export class Scheduler {
             const value = animation.from + (animation.to - animation.from) * easedProgress;
 
             // Update component property
-            if (animation.target.state.data) {
+            if (animation.target.state?.data) {
                 animation.target.state.data[animation.property] = value;
                 animation.target.state.dirty = true;
             }

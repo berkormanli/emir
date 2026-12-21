@@ -116,7 +116,7 @@ export class TabbedWindow extends BaseComponent {
             const tab = this.tabs[index];
 
             if (tab.content) {
-                tab.content.destroy();
+                tab.content.destroy?.();
             }
 
             this.tabs.splice(index, 1);
@@ -549,7 +549,7 @@ export class TabbedWindow extends BaseComponent {
     destroy(): void {
         for (const tab of this.tabs) {
             if (tab.content) {
-                tab.content.destroy();
+                tab.content.destroy?.();
             }
         }
         super.destroy();

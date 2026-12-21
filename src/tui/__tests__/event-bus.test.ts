@@ -370,10 +370,19 @@ describe('EventBus', () => {
 
         it('should track dropped events when queue full', async () => {
             const fullBus = new EventBus(1, 100);
+            let release!: () => void;
+            const gate = new Promise<void>(resolve => { release = resolve; });
 
-            // Emit more than queue size
-            await fullBus.emit('event1', {});
-            await fullBus.emit('event2', {});
+            fullBus.subscribe('event1', async () => {
+                await gate;
+            });
+
+            // Block processing on event1, then fill queue (max=1) and overflow it
+            const p1 = fullBus.emit('event1', {});
+            const p2 = fullBus.emit('event2', {});
+            const p3 = fullBus.emit('event3', {});
+            release();
+            await Promise.all([p1, p2, p3]);
 
             const metrics = fullBus.getMetrics();
             expect(metrics.droppedEvents).toBeGreaterThan(0);

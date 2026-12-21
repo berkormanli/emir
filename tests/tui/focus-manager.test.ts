@@ -173,4 +173,25 @@ describe('FocusManager', () => {
         b.blur();
         expect(fm.getFocused()).toBeNull();
     });
+
+    it('traverses focusable children inside layout containers', () => {
+        const child1 = new Probe('child1', 0, 0, 10, 3, () => false);
+        const child2 = new Probe('child2', 12, 0, 10, 3, () => false);
+        const container = new Probe('container', 5, 5, 30, 5, () => false) as Probe & {
+            getChildren: () => BaseComponent[];
+        };
+        container.getChildren = () => [child1, child2];
+
+        fm.setComponents([container]);
+        expect(fm.getFocusableComponents()).toEqual([child1, child2]);
+        expect(fm.focusById('child2')).toBe(true);
+        expect(fm.getFocused()).toBe(child2);
+
+        fm.handleInput(key('tab'));
+        expect(fm.getFocused()).toBe(child1);
+
+        // Clicking inside child2 (container origin 5,5 + child2 origin 12,0) focuses child2
+        fm.handleInput(press(18, 6));
+        expect(fm.getFocused()).toBe(child2);
+    });
 });

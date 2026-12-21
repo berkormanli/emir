@@ -43,13 +43,14 @@
         <p class="lede">Raw terminal input becomes structured InputEvents. Keys go to the focused component, shortcuts run first, and the mouse focuses whatever you click.</p>
 <h2 id="input-events">Input events<a class="anchor" href="#input-events" aria-label="Link to this section">#</a></h2>
 <div class="codeblock"><pre><code class="language-ts">{ <span class="tok-k">type</span>: <span class="tok-s">'key'</span>, key: <span class="tok-s">'up'</span>, ctrl: <span class="tok-k">false</span>, alt: <span class="tok-k">false</span>, shift: <span class="tok-k">false</span> }
-{ <span class="tok-k">type</span>: <span class="tok-s">'mouse'</span>, mouse: { x: <span class="tok-n">10</span>, y: <span class="tok-n">4</span>, button: <span class="tok-s">'left'</span>, action: <span class="tok-s">'press'</span> } } <span class="tok-c">// 0-based cells</span></code></pre><button class="copy" type="button" data-copy>Copy</button></div>
+{ <span class="tok-k">type</span>: <span class="tok-s">'mouse'</span>, mouse: { x: <span class="tok-n">10</span>, y: <span class="tok-n">4</span>, button: <span class="tok-s">'left'</span>, action: <span class="tok-s">'press'</span> } } <span class="tok-c">// 0-based cells</span>
+{ <span class="tok-k">type</span>: <span class="tok-s">'paste'</span>, text: <span class="tok-s">'hello world'</span> }                                      <span class="tok-c">// bracketed paste</span></code></pre><button class="copy" type="button" data-copy>Copy</button></div>
 
 <h2 id="keys">Keys<a class="anchor" href="#keys" aria-label="Link to this section">#</a></h2>
 <ul>
     <li>Printable characters, plus <code>enter</code>, <code>escape</code>, <code>tab</code>, <code>backspace</code>, <code>delete</code>, <code>space</code>, the arrows, <code>home</code>/<code>end</code>, <code>pageup</code>/<code>pagedown</code>, <code>insert</code> and <code>f1</code>–<code>f12</code>.</li>
     <li>Ctrl, Alt and Shift modifiers, for example Ctrl+↑ and Shift+Tab.</li>
-    <li>Several keys arriving in one read, such as a paste, become separate events.</li>
+    <li>Several keys arriving in one read become separate key events; bracketed pastes arrive as a single <code>paste</code> event (enabled by default, disable with <code>bracketedPaste: false</code>).</li>
     <li>Escape sequences split across reads are reassembled.</li>
 </ul>
 
@@ -74,7 +75,7 @@ tui.<span class="tok-f">onMouse</span>((event) =&gt; {
 <h2 id="focus">Focus<a class="anchor" href="#focus" aria-label="Link to this section">#</a></h2>
 <ul>
     <li>Key events go only to the focused component, so components never compete for a key.</li>
-    <li><kbd>Tab</kbd>/<kbd>Shift</kbd>+<kbd>Tab</kbd> cycle focus when the focused component doesn't use Tab itself.</li>
+    <li><kbd>Tab</kbd>/<kbd>Shift</kbd>+<kbd>Tab</kbd> cycle focus across top-level components and focusable children inside layout containers (<code>Box</code>, <code>Flex</code>, <code>Grid</code>) when the focused component doesn't use Tab itself.</li>
     <li>A mouse press focuses the topmost component under the pointer. Drags and releases stay with the component that received the press.</li>
     <li>Move focus from code with <code>tui.focus(id)</code>, <code>focusNext()</code> and <code>focusPrevious()</code>, and read it with <code>getFocusedComponent()</code>.</li>
 </ul>

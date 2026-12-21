@@ -253,7 +253,9 @@ export class AnsiUtils {
             (codePoint >= 0xff00 && codePoint <= 0xff60) ||
             (codePoint >= 0xffe0 && codePoint <= 0xffe6) ||
             (codePoint >= 0x1f300 && codePoint <= 0x1f64f) ||
+            (codePoint >= 0x1f680 && codePoint <= 0x1f6ff) ||
             (codePoint >= 0x1f900 && codePoint <= 0x1f9ff) ||
+            (codePoint >= 0x1fa70 && codePoint <= 0x1faff) ||
             (codePoint >= 0x20000 && codePoint <= 0x3fffd)) {
             return 2;
         }

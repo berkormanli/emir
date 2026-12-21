@@ -13,7 +13,7 @@ emir is in early development. This page says what that means before you depend o
 | Module format | ES modules only. There is no CommonJS build. |
 | Runtime dependencies | None |
 | Browser | No. The TUI and terminal control need Node or Bun. |
-| Continuous integration | Builds on Linux, macOS and Windows. Runs the test suite on Bun 1.0, 1.1 and the latest release. |
+| Continuous integration | Builds on Linux, macOS and Windows. Runs strict typecheck, lint, `api:check`, unit tests, E2E tests and site drift checks on Bun (1.1 and latest) and Node.js (18, 20, 22). |
 | License | MIT |
 
 ## Three levels of API
@@ -64,7 +64,6 @@ Detection is covered by unit tests that simulate each environment, and the end-t
 - The TUI needs a TTY on both stdin and stdout and a TERM other than dumb or unknown. tui.start() rejects otherwise; HybridCLI falls back to CLI output.
 - Not a browser library. Component render() methods are pure string functions, but TUI and TerminalController need Node or Bun.
 - Mouse input is off by default (new TUI(..., { mouse: true })) and needs a terminal that reports SGR mouse events.
-- TUI focus moves between top-level components. Inside a Box, Flex or Grid, input goes to the child whose isFocused() is true; the container does not move focus between its children for you.
 - Ctrl+Z suspend is not available on Windows.
 - Deep imports such as 'emir/dist/tui/tree.js' are blocked by the package exports map.
 

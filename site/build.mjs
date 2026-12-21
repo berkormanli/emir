@@ -377,7 +377,7 @@ Key facts:
 
 - Install with \`bun add emir\` or \`npm install emir\`. ES modules only: \`require('emir')\` fails.
 - Public API: \`import { ... } from 'emir'\` (${pub.exports.length} exports). Pre-1.0, so minor releases may break it.
-- Experimental API: \`import { ... } from 'emir/experimental'\` (${exp.exports.length} exports: TabBar, Tree, CommandPalette, DatePicker, LogViewer, Toast, SplitPane, extra charts, ThemeManagerV2, AccessibilityManager, I18nSystem). May change in any release.
+- Experimental API: \`import { ... } from 'emir/experimental'\` (${exp.exports.length} exports: TabBar, Tree, CommandPalette, DatePicker, LogViewer, Toast, SplitPane, extra charts, ThemeManagerV2, AccessibilityManager, I18nSystem, RuntimeCore, RenderEngine, AdvancedContainer, EnhancedWindowManager). May change in any release.
 - Internal: everything else. Deep imports such as \`emir/dist/...\` are blocked by the package exports map. A class that exists in the GitHub source but is missing from api.json is internal; do not import it.
 - Check whether a name is exported in api.json (${SITE_URL}/api.json, also \`node_modules/emir/api.json\`).
 - The TUI needs a TTY on stdin and stdout. \`tui.start()\` rejects in CI, pipes and most sandboxes; \`HybridCLI\` falls back to CLI output there.

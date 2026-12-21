@@ -313,7 +313,7 @@ export class StateStore {
 
         try {
             await fn();
-            await this.applyPendingMutations();
+            await this.applyPendingMutations(true);
         } finally {
             this.batchUpdates = false;
             this.pendingMutations = [];
@@ -477,17 +477,42 @@ export class StateStore {
     /**
      * Apply pending mutations
      */
-    private async applyPendingMutations(): Promise<void> {
-        for (const mutation of this.pendingMutations) {
-            await this.applyMutation(mutation);
-        }
+    private async applyPendingMutations(batched: boolean = false): Promise<void> {
+        const mutations = this.pendingMutations;
         this.pendingMutations = [];
+        for (const mutation of mutations) {
+            await this.applyMutation(mutation, !batched);
+        }
+        if (batched && mutations.length > 0) {
+            const notified = new Set<StateSubscription>();
+            for (const mutation of mutations) {
+                const mutationPath = mutation.path.join('.');
+                for (const [, subscriptions] of this.subscriptions) {
+                    for (const subscription of subscriptions) {
+                        if (notified.has(subscription)) continue;
+                        const matches = subscription.paths.some(subPath =>
+                            (subscription.deep && this.isPathMatch(subPath, mutationPath)) ||
+                            mutationPath.startsWith(subPath)
+                        );
+                        if (matches) {
+                            notified.add(subscription);
+                            try {
+                                const state = this.getState(subscription.paths[0].split('.'));
+                                subscription.handler(state, mutation);
+                            } catch (error) {
+                                console.error('State subscription error:', error);
+                            }
+                        }
+                    }
+                }
+            }
+        }
     }
 
     /**
      * Apply a single mutation
      */
-    private async applyMutation(mutation: Mutation): Promise<void> {
+    private async applyMutation(mutation: Mutation, notify: boolean = true): Promise<void> {
         // Validate mutation
         const validationError = this.validateMutation(mutation);
         if (validationError) {
@@ -560,7 +585,9 @@ export class StateStore {
         }
 
         // Notify subscribers
-        await this.notifySubscribers(mutation);
+        if (notify) {
+            await this.notifySubscribers(mutation);
+        }
 
         // Emit event
         await this.eventBus.emit(EventType.ComponentStateChanged, {

@@ -4,12 +4,8 @@
  * Demonstrates advanced rendering, layout, and virtualization features
  */
 
-import { TUI } from '../src/tui/index.js';
-import { AdvancedContainer } from '../src/tui/advanced-container.js';
-import { EnhancedWindowManager } from '../src/tui/enhanced-window-manager.js';
-import { VirtualizedList, VirtualizedTable, VirtualizedLog, type ColumnDefinition } from '../src/tui/virtualized-renderer.js';
-import { Window, overlayLines } from '../src/tui/window.js';
-import { Box } from '../src/tui/box.js';
+import { TUI, VirtualizedList, VirtualizedTable, VirtualizedLog, Window, overlayLines, Box, type ColumnDefinition } from '../src/index.js';
+import { AdvancedContainer, EnhancedWindowManager } from '../src/experimental.js';
 
 /**
  * EnhancedWindowManager and AdvancedContainer composite their children with

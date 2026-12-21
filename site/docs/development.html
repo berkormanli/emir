@@ -51,11 +51,13 @@
     <thead><tr><th>Command</th><th>What it does</th></tr></thead>
     <tbody>
         <tr><td><code>bun run test</code></td><td>Vitest: unit, integration and performance tests</td></tr>
+        <tr><td><code>bun run test:unit</code></td><td>All unit and integration test suites (including <code>src/**/__tests__/</code>)</td></tr>
         <tr><td><code>bun run test:watch</code></td><td>Vitest in watch mode</td></tr>
-        <tr><td><code>bun run test:e2e</code></td><td>End-to-end tests that drive the CLI and TUI in a pseudo-terminal</td></tr>
+        <tr><td><code>bun run test:e2e</code></td><td>Build and run end-to-end CLI and PTY-backed TUI tests</td></tr>
         <tr><td><code>bun run test:ci</code></td><td>Unit and end-to-end tests together</td></tr>
         <tr><td><code>bun run bench</code></td><td>Rendering performance tests in <code>tests/perf</code></td></tr>
-        <tr><td><code>bun run typecheck</code></td><td>Type-check the library and the examples</td></tr>
+        <tr><td><code>bun run typecheck</code></td><td>Strict TypeScript check across the library, examples and playground</td></tr>
+        <tr><td><code>bun run lint</code></td><td>Lint with Biome</td></tr>
         <tr><td><code>bun run build</code></td><td>Build <code>dist/index.js</code>, <code>dist/experimental.js</code>, their shared chunk and the type declarations</td></tr>
         <tr><td><code>bun run api:surface</code></td><td>Regenerate <code>api.json</code> from the entry points. Run it after changing any export.</td></tr>
         <tr><td><code>bun run api:check</code></td><td>Fail if <code>api.json</code> is out of date. The test suite checks this too.</td></tr>
@@ -72,7 +74,7 @@
         <tr><td><code>src/cli.ts</code></td><td><code>CLI</code> and <code>Command</code></td></tr>
         <tr><td><code>src/tui/</code></td><td>The TUI, its components, input, rendering and runtime core</td></tr>
         <tr><td><code>src/tui/components/</code></td><td>The experimental component library</td></tr>
-        <tr><td><code>src/cli-tui/</code></td><td><code>HybridCLI</code>, TUI commands and scaffolding</td></tr>
+        <tr><td><code>src/cli-tui/</code></td><td><code>HybridCLI</code> and ready-made TUI commands</td></tr>
         <tr><td><code>src/testing/</code></td><td>Pseudo-terminal and benchmark helpers for tests</td></tr>
         <tr><td><code>tests/</code></td><td>CLI, TUI, hybrid, end-to-end, performance and benchmark tests</td></tr>
         <tr><td><code>examples/</code></td><td>Runnable demos</td></tr>

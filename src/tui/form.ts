@@ -267,7 +267,20 @@ export class TextInput extends BaseFormField {
     }
 
     handleInput(input: InputEvent): boolean {
-        if (input.type !== 'key' || this.disabled) {
+        if (this.disabled) {
+            return false;
+        }
+        if (input.type === 'paste') {
+            const pasted = (input.text ?? '').replace(/[\r\n]+/g, ' ');
+            if (!pasted) return true;
+            const currentValue = String(this.value);
+            const room = this.maxLength ? Math.max(0, this.maxLength - currentValue.length) : pasted.length;
+            const insert = pasted.slice(0, room);
+            this.value = currentValue.slice(0, this.cursorPosition) + insert + currentValue.slice(this.cursorPosition);
+            this.cursorPosition += insert.length;
+            return true;
+        }
+        if (input.type !== 'key') {
             return false;
         }
 
@@ -335,9 +348,10 @@ export class TextInput extends BaseFormField {
     render(width: number, focused: boolean): string {
         const lines: string[] = [];
         
+        const active = Boolean(focused && this.focused);
         // Render label
         if (this.label) {
-            lines.push(this.renderLabel(focused && this.focused));
+            lines.push(this.renderLabel(active));
         }
         
         // Calculate field width
@@ -348,7 +362,6 @@ export class TextInput extends BaseFormField {
         if (this.type === 'password' && displayValue) {
             displayValue = '•'.repeat([...displayValue].length);
         }
-        const active = focused && this.focused;
         const body = this.renderInputBody(displayValue, this.cursorPosition, fieldWidth, active, this.placeholder);
         const fieldLine = this.frameField(body, active);
         
@@ -407,7 +420,22 @@ export class NumberInput extends BaseFormField {
     }
 
     handleInput(input: InputEvent): boolean {
-        if (input.type !== 'key' || this.disabled) {
+        if (this.disabled) {
+            return false;
+        }
+        if (input.type === 'paste') {
+            const pasted = (input.text ?? '').trim();
+            if (!pasted) return true;
+            const currentValue = String(this.value);
+            const candidate = currentValue.slice(0, this.cursorPosition) + pasted + currentValue.slice(this.cursorPosition);
+            const parsed = Number(candidate);
+            if (!Number.isNaN(parsed) && /^[-+]?\d*\.?\d*$/.test(candidate)) {
+                this.value = this.decimals ? Number(parsed.toFixed(this.decimals)) : parsed;
+                this.cursorPosition = String(this.value).length;
+            }
+            return true;
+        }
+        if (input.type !== 'key') {
             return false;
         }
 
@@ -519,9 +547,10 @@ export class NumberInput extends BaseFormField {
     render(width: number, focused: boolean): string {
         const lines: string[] = [];
         
+        const active = Boolean(focused && this.focused);
         // Render label
         if (this.label) {
-            lines.push(this.renderLabel(focused && this.focused));
+            lines.push(this.renderLabel(active));
         }
         
         // Calculate field width
@@ -532,7 +561,6 @@ export class NumberInput extends BaseFormField {
             Number(this.value).toFixed(this.decimals) : 
             String(this.value);
         
-        const active = focused && this.focused;
         const fieldLine = this.frameField(this.renderInputBody(displayValue, this.cursorPosition, fieldWidth, active), active);
         
         lines.push(fieldLine);
@@ -839,10 +867,10 @@ export class SelectField extends BaseFormField {
     render(width: number, focused: boolean): string {
         const lines: string[] = [];
         const unicode = ThemeManager.getInstance().isUnicodeSupported();
-        const isActive = focused && this.focused;
+        const isActive = Boolean(focused && this.focused);
 
         if (this.label) {
-            lines.push(this.renderLabel(focused && this.focused));
+            lines.push(this.renderLabel(isActive));
         }
 
         const fieldWidth = Math.max(4, width - 2);

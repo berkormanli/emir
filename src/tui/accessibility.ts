@@ -315,14 +315,18 @@ export class AccessibilityManager extends EventEmitter {
         }
 
         const { x, y, width, height } = this.currentFocus;
+        if (width < 2 || height < 1) {
+            return '';
+        }
         let output = '';
 
         // Choose outline characters based on style
         const outlineChars = this.getOutlineCharacters();
+        const innerWidth = Math.max(0, width - 2);
 
         // Top border
         output += AnsiUtils.moveCursor(x, y);
-        output += AnsiUtils.colorText(outlineChars.topLeft + outlineChars.horizontal.repeat(width - 2) + outlineChars.topRight, this.config.focusOutlineColor);
+        output += AnsiUtils.colorText(outlineChars.topLeft + outlineChars.horizontal.repeat(innerWidth) + outlineChars.topRight, this.config.focusOutlineColor);
         output += '\n';
 
         // Middle
@@ -337,7 +341,7 @@ export class AccessibilityManager extends EventEmitter {
         // Bottom border
         if (height > 1) {
             output += AnsiUtils.moveCursor(x, y + height - 1);
-            output += AnsiUtils.colorText(outlineChars.bottomLeft + outlineChars.horizontal.repeat(width - 2) + outlineChars.bottomRight, this.config.focusOutlineColor);
+            output += AnsiUtils.colorText(outlineChars.bottomLeft + outlineChars.horizontal.repeat(innerWidth) + outlineChars.bottomRight, this.config.focusOutlineColor);
         }
 
         return output;
@@ -464,20 +468,20 @@ export class AccessibilityManager extends EventEmitter {
         }
 
         // Render hint box
-        const boxWidth = Math.min(width - 4, 60);
-        const boxHeight = 3;
+        const boxWidth = Math.max(4, Math.min(width - 4, 60));
+        const innerWidth = Math.max(0, boxWidth - 2);
+        const contentWidth = Math.max(0, boxWidth - 4);
 
         // Top border
         output += AnsiUtils.moveCursor(2, y);
-        output += AnsiUtils.colorText('┌' + '─'.repeat(boxWidth - 2) + '┐', 8);
+        output += AnsiUtils.colorText('┌' + '─'.repeat(innerWidth) + '┐', 8);
 
         // Title line
         let titleLine = ` ${title}`;
         if (description) {
             titleLine += ` - ${description}`;
         }
-        titleLine = titleLine.substring(0, boxWidth - 4);
-        titleLine = titleLine.padEnd(boxWidth - 4);
+        titleLine = AnsiUtils.fit(titleLine, contentWidth);
 
         output += AnsiUtils.moveCursor(2, y + 1);
         output += AnsiUtils.colorText('│', 8);
@@ -492,7 +496,7 @@ export class AccessibilityManager extends EventEmitter {
         if (progress) {
             shortcutText += ` [${progress.current}/${progress.total}]`;
         }
-        shortcutText = shortcutText.substring(0, boxWidth - 4).padEnd(boxWidth - 4);
+        shortcutText = AnsiUtils.fit(shortcutText, contentWidth);
 
         output += AnsiUtils.moveCursor(2, y + 2);
         output += AnsiUtils.colorText('│', 8);
@@ -500,7 +504,7 @@ export class AccessibilityManager extends EventEmitter {
         output += AnsiUtils.colorText('│', 8);
 
         output += AnsiUtils.moveCursor(2, y + 3);
-        output += AnsiUtils.colorText('└' + '─'.repeat(boxWidth - 2) + '┘', 8);
+        output += AnsiUtils.colorText('└' + '─'.repeat(innerWidth) + '┘', 8);
 
         return output;
     }
@@ -513,9 +517,32 @@ export class AccessibilityManager extends EventEmitter {
             return '';
         }
 
-        // Implementation for vertical hint bars
-        // Would be positioned on the left or right side
-        return '';
+        const { title, shortcuts, progress } = this.hintContent;
+        const { width, height } = this.terminalSize;
+        const boxWidth = Math.max(10, Math.min(24, Math.floor(width / 3)));
+        const innerWidth = Math.max(0, boxWidth - 2);
+        const contentWidth = Math.max(0, boxWidth - 4);
+        const x = this.config.hintBarPosition === 'right' ? Math.max(1, width - boxWidth + 1) : 1;
+
+        const rows: string[] = [title];
+        for (const s of shortcuts ?? []) {
+            rows.push(`${s.key}: ${s.action}`);
+        }
+        if (progress) {
+            rows.push(`[${progress.current}/${progress.total}]`);
+        }
+
+        const visibleRows = rows.slice(0, Math.max(0, height - 2));
+        let output = AnsiUtils.moveCursor(x, 1) + AnsiUtils.colorText('┌' + '─'.repeat(innerWidth) + '┐', 8);
+        visibleRows.forEach((row, index) => {
+            output += AnsiUtils.moveCursor(x, 2 + index)
+                + AnsiUtils.colorText('│', 8)
+                + ' ' + AnsiUtils.fit(row, contentWidth) + ' '
+                + AnsiUtils.colorText('│', 8);
+        });
+        output += AnsiUtils.moveCursor(x, 2 + visibleRows.length)
+            + AnsiUtils.colorText('└' + '─'.repeat(innerWidth) + '┘', 8);
+        return output;
     }
 
     /**

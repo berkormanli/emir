@@ -7,13 +7,14 @@ Raw terminal input becomes structured InputEvents. Keys go to the focused compon
 ```ts
 { type: 'key', key: 'up', ctrl: false, alt: false, shift: false }
 { type: 'mouse', mouse: { x: 10, y: 4, button: 'left', action: 'press' } } // 0-based cells
+{ type: 'paste', text: 'hello world' }                                      // bracketed paste
 ```
 
 ## Keys
 
 - Printable characters, plus `enter`, `escape`, `tab`, `backspace`, `delete`, `space`, the arrows, `home`/`end`, `pageup`/`pagedown`, `insert` and `f1`–`f12`.
 - Ctrl, Alt and Shift modifiers, for example Ctrl+↑ and Shift+Tab.
-- Several keys arriving in one read, such as a paste, become separate events.
+- Several keys arriving in one read become separate key events; bracketed pastes arrive as a single `paste` event (enabled by default, disable with `bracketedPaste: false`).
 - Escape sequences split across reads are reassembled.
 
 ## Shortcuts
@@ -47,7 +48,7 @@ tui.onMouse((event) => {
 ## Focus
 
 - Key events go only to the focused component, so components never compete for a key.
-- Tab/Shift+Tab cycle focus when the focused component doesn't use Tab itself.
+- Tab/Shift+Tab cycle focus across top-level components and focusable children inside layout containers (`Box`, `Flex`, `Grid`) when the focused component doesn't use Tab itself.
 - A mouse press focuses the topmost component under the pointer. Drags and releases stay with the component that received the press.
 - Move focus from code with `tui.focus(id)`, `focusNext()` and `focusPrevious()`, and read it with `getFocusedComponent()`.
 

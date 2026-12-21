@@ -13,6 +13,8 @@ export interface RuntimeCoreConfig {
     enableDiagnostics?: boolean;
     enableMetrics?: boolean;
     enableLogging?: boolean;
+    /** Optional logger callback used when `enableLogging` is true (avoids writing to stdout). */
+    logger?: (message: string, data?: unknown) => void;
     targetFPS?: number;
     maxHistorySize?: number;
     maxQueueSize?: number;
@@ -93,7 +95,6 @@ export class RuntimeCore {
             this.setupStateStoreIntegration();
 
             this.initialized = true;
-            this.active = true;
 
             if (this.config.enableDiagnostics) {
                 this.diagnostics.info(
@@ -192,15 +193,17 @@ export class RuntimeCore {
         this.stateStore.subscribe(
             `components.${component.id}`,
             (state, mutation) => {
-                component.state.data = state;
-                component.state.dirty = true;
+                if (component.state) {
+                    component.state.data = state;
+                    component.state.dirty = true;
+                }
             },
             { component }
         );
 
         // Register with focus manager if focusable
         if (this.isComponentFocusable(component)) {
-            const containerId = component.state.data?.containerId || 'default';
+            const containerId = component.state?.data?.containerId || 'default';
             if (!this.focusManager['containers'].has(containerId)) {
                 this.focusManager.createContainer(containerId);
             }
@@ -303,13 +306,13 @@ export class RuntimeCore {
         if (!this.active) return '';
 
         const renderPromises = Array.from(this.components.values())
-            .filter(component => component.visible && component.state.dirty)
+            .filter(component => component.visible && component.state?.dirty)
             .map(component => {
                 const startTime = performance.now();
                 const output = component.render();
                 const renderTime = performance.now() - startTime;
 
-                component.state.dirty = false;
+                if (component.state) component.state.dirty = false;
 
                 return { component, output, renderTime };
             });
@@ -399,7 +402,7 @@ export class RuntimeCore {
         this.eventBus.use((event, next) => {
             // Log events if enabled
             if (this.config.enableLogging) {
-                console.log(`Event: ${event.type}`, event.data);
+                this.config.logger?.(`Event: ${event.type}`, event.data);
             }
             next();
         });
@@ -408,7 +411,7 @@ export class RuntimeCore {
         this.stateStore.use((state, mutation, next) => {
             // Log mutations if enabled
             if (this.config.enableLogging) {
-                console.log(`State mutation: ${mutation.type}`, mutation);
+                this.config.logger?.(`State mutation: ${mutation.type}`, mutation);
             }
             next();
         });
@@ -433,7 +436,7 @@ export class RuntimeCore {
         // Handle component state changes
         this.eventBus.subscribe(EventType.ComponentStateChanged, async (event) => {
             const component = this.components.get(event.data.componentId);
-            if (component) {
+            if (component?.state) {
                 component.state.dirty = true;
             }
         });
@@ -445,7 +448,7 @@ export class RuntimeCore {
     private setupFocusIntegration(): void {
         // Listen to focus events
         this.focusManager.addFocusEventListener(FocusEventType.Focus, (event) => {
-            this.stateStore.set(['focus', 'componentId'], event.target.id);
+            this.stateStore.set(['focus', 'componentId'], event.target.id).catch(() => {});
             this.eventBus.emit(EventType.ComponentFocused, {
                 component: event.target,
                 timestamp: Date.now()
@@ -454,7 +457,7 @@ export class RuntimeCore {
 
         this.focusManager.addFocusEventListener(FocusEventType.Blur, (event) => {
             if (this.stateStore.getState(['focus', 'componentId']) === event.target.id) {
-                this.stateStore.set(['focus', 'componentId'], null);
+                this.stateStore.set(['focus', 'componentId'], null).catch(() => {});
             }
             this.eventBus.emit(EventType.ComponentBlurred, {
                 component: event.target,
@@ -505,11 +508,20 @@ export class RuntimeCore {
     private setupStateStoreIntegration(): void {
         // Add validators
         this.stateStore.addValidator('focus', (state, mutation) => {
-            if (mutation.type === MutationType.Set && mutation.payload) {
-                const component = this.components.get(mutation.payload);
-                if (!component || !this.isComponentFocusable(component)) {
-                    return 'Cannot focus non-focusable component';
-                }
+            if (mutation.type !== MutationType.Set || !mutation.payload) {
+                return true;
+            }
+            const targetId = mutation.path.length === 1
+                ? mutation.payload?.componentId
+                : mutation.path[1] === 'componentId'
+                    ? mutation.payload
+                    : undefined;
+            if (targetId === undefined || targetId === null) {
+                return true;
+            }
+            const component = this.components.get(targetId);
+            if (!component || !this.isComponentFocusable(component)) {
+                return 'Cannot focus non-focusable component';
             }
             return true;
         });
@@ -521,18 +533,24 @@ export class RuntimeCore {
         });
     }
 
+    private diagnosticsActive = false;
+
     /**
      * Start diagnostics collection
      */
     private startDiagnosticsCollection(): void {
-        // Already handled by individual systems
+        this.diagnosticsActive = true;
+        if (this.config.enableDiagnostics) {
+            this.diagnostics.enable();
+        }
     }
 
     /**
      * Stop diagnostics collection
      */
     private stopDiagnosticsCollection(): void {
-        // Already handled by individual systems
+        this.diagnosticsActive = false;
+        this.diagnostics.disable();
     }
 
     /**

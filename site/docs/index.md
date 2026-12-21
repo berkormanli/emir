@@ -34,7 +34,7 @@ emir suits internal tools, developer utilities and anything that starts life as 
 | CLI | `CLI`, `Command` | Parsing arguments and dispatching commands |
 | TUI | `TUI`, `BaseComponent`, components | Full-screen apps, one root component or many |
 | Hybrid | `HybridCLI`, `TUICommand` and the ready-made commands | Commands with an optional interactive version |
-| Runtime | `RuntimeCore`, `Scheduler`, `EventBus`, `StateStore` | Larger apps that need scheduling, events, reactive state and diagnostics |
+| Runtime (experimental) | `RuntimeCore`, `Scheduler`, `EventBus`, `StateStore` | Larger apps that need scheduling, events, reactive state and diagnostics (`emir/experimental`) |
 
 ## Where to go next
 

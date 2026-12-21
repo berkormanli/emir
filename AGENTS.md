@@ -18,8 +18,8 @@ emir is **ESM only**. With Node, the project needs `"type": "module"` or `.mjs`/
 
 | Import from | Stability | Use it for |
 |---|---|---|
-| `emir` | public | Everything documented: `CLI`, `Command`, `TUI`, `HybridCLI`, `Menu`, `Form`, `Table`, `Dialog`, layouts, charts, runtime core |
-| `emir/experimental` | experimental | `TabBar`, `Tree`, `CommandPalette`, `DatePicker`, `LogViewer`, `Toast`, `SplitPane`, extra charts, `ThemeManagerV2`, `AccessibilityManager`, `I18nSystem`. May change in any release. |
+| `emir` | public | Everything documented: `CLI`, `Command`, `TUI`, `HybridCLI`, `Menu`, `Form`, `Table`, `VirtualizedList`/`Table`/`Log`, `Dialog`, layouts, charts |
+| `emir/experimental` | experimental | `TabBar`, `Tree`, `CommandPalette`, `DatePicker`, `LogViewer`, `Toast`, `SplitPane`, extra charts, `ThemeManagerV2`, `AccessibilityManager`, `I18nSystem`, `RuntimeCore`, `RenderEngine`, `EnhancedInputManager`, `RuntimeFocusManager`, `AdvancedContainer`, `EnhancedWindowManager`. May change in any release. |
 | anything else | internal | Never. `emir/dist/...` and `emir/src/...` are blocked by the package `exports` map. |
 
 **Before importing a name, check that it is exported.** Look it up in `node_modules/emir/api.json`: each entry point lists its exports with `name`, `kind` and `module`. If a class exists in the GitHub source but not in `api.json`, it is internal. Do not copy it into the project or reach for it with a deep import; use an exported alternative, or ask the user.
@@ -94,12 +94,11 @@ new TabBar(id, position, size, config)        // most emir/experimental componen
 
 ### Keyboard input and focus
 
-Events look like `{ type: 'key', key: 'up', ctrl: false, alt: false, shift: false }`. Key names: printable characters, `enter`, `escape`, `tab`, `backspace`, `delete`, `space`, `up`/`down`/`left`/`right`, `home`/`end`, `pageup`/`pagedown`, `insert`, `f1`–`f12`.
+Events look like `{ type: 'key', key: 'up', ctrl: false, alt: false, shift: false }`, mouse events `{ type: 'mouse', mouse: { ... } }`, or bracketed paste events `{ type: 'paste', text: '...' }`. Key names: printable characters, `enter`, `escape`, `tab`, `backspace`, `delete`, `space`, `up`/`down`/`left`/`right`, `home`/`end`, `pageup`/`pagedown`, `insert`, `f1`–`f12`.
 
 Order of dispatch: Ctrl+C (exit), then `tui.onKey()` shortcuts, then the focused component, then the TUI (Tab moves focus, an unhandled Escape exits).
 
-- Only the **focused** component receives keys. The TUI moves focus between **top-level** components (`setRootComponent`, `addComponent`).
-- A container (`Box`, `Flex`, `Grid`) passes keys to the child whose `isFocused()` is true. It does **not** move focus between its children. Do that yourself with `child.focus()`/`child.blur()`, usually from `tui.onKey('tab', ...)`.
+- Only the **focused** component receives keys and pastes. Tab/Shift+Tab cycles across top-level components and focusable children inside layout containers (`Box`, `Flex`, `Grid`).
 - Don't bind plain letters with `onKey` when a form is on screen: shortcuts run before the focused text field.
 - Mouse input is off until `new TUI(..., { mouse: true })`.
 
@@ -166,8 +165,10 @@ capabilities.json       hand-written capability summary, validated by tests
 
 ```bash
 bun install
-bun run typecheck      # library and examples
-bun run test           # vitest
+bun run typecheck      # strict TypeScript check (library, examples, playground)
+bun run lint           # biome check
+bun run test:unit      # all unit and integration suites (vitest)
+bun run test:e2e       # CLI + PTY-backed TUI E2E tests
 bun run build          # dist/: index.js, experimental.js, a shared chunk, .d.ts files
 bun run api:surface    # regenerate api.json after changing any export
 bun run api:check      # fails if api.json is stale (also covered by the tests)
@@ -183,7 +184,3 @@ bun run site:build     # rebuild the playground bundle and every page in site/
 - **Code samples in docs** must match the real API. Prefer `<pre data-lang="ts" data-include="examples/file.ts#region">` over pasting code, so samples come from files that typecheck.
 - **Components:** `render()` output must match `size` exactly. Use `AnsiUtils` for widths. Strings with wide characters need care.
 - **Terminal state:** anything that changes terminal modes goes through `TerminalController`, so it gets restored.
-
-### Known test failures
-
-On `main`, some suites already fail: `src/tui/__tests__/runtime-core`, `runtime-focus-manager`, `event-bus`, `enhanced-input-manager`, `theming-accessibility`, and `tests/e2e/*` (the e2e suites need a real pseudo-terminal). Before assuming you broke something, compare against `main` with `bunx vitest run <file>`.

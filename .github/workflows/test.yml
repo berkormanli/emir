@@ -13,40 +13,83 @@ jobs:
 
     strategy:
       matrix:
-        bun-version: [latest, '1.1', '1.0']
+        bun-version: [latest, '1.1']
 
     steps:
     - name: Checkout code
       uses: actions/checkout@v4
 
     - name: Setup Bun
-      uses: oven-sh/setup-bun@v1
+      uses: oven-sh/setup-bun@v2
       with:
         bun-version: ${{ matrix.bun-version }}
 
     - name: Install dependencies
       run: bun install
 
-    # - name: Run type check
-      #   run: bun x tsc --noEmit
+    - name: Run type check
+      run: bun run typecheck
+
+    - name: Run linter
+      run: bun run lint
+
+    - name: Check that api.json matches the exports
+      run: bun run api:check
 
     - name: Run unit tests
-      run: bun run test:unit || true
+      run: bun run test:unit
+
+    - name: Build package
+      run: bun run build
 
     - name: Run E2E tests
-      run: bun run test:e2e || true
+      run: bun run test:e2e
 
-    - name: Run benchmarks
-      run: bun run test:benchmark || true
+    - name: Check generated site is up to date
+      if: matrix.bun-version == 'latest'
+      run: |
+        bun run site:build
+        git diff --exit-code site/
 
     - name: Upload test results
       uses: actions/upload-artifact@v4
       if: always()
       with:
         name: test-results-bun-${{ matrix.bun-version }}
-        path: |
-          test-results/
-          tests/benchmark-results/
+        path: test-results/
+
+  node:
+    name: Test on Node ${{ matrix.node-version }}
+    runs-on: ubuntu-latest
+
+    strategy:
+      matrix:
+        node-version: ['18', '20', '22']
+
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v4
+
+    - name: Setup Node.js
+      uses: actions/setup-node@v4
+      with:
+        node-version: ${{ matrix.node-version }}
+
+    - name: Setup Bun
+      uses: oven-sh/setup-bun@v2
+
+    - name: Install dependencies
+      run: bun install
+
+    - name: Build package
+      run: bun run build
+
+    - name: Verify Node ESM imports
+      run: |
+        node -e "Promise.all([import('./dist/index.js'), import('./dist/experimental.js')]).then(([r, e]) => { if (!r.CLI || !r.TUI || !r.HybridCLI || !e.RuntimeCore || !e.TabBar) process.exit(1); console.log('ESM OK:', Object.keys(r).length, Object.keys(e).length); })"
+
+    - name: Run unit tests on Node
+      run: npx vitest run src/ tests/api-surface.test.ts tests/cli/ tests/cli-tui/ tests/examples/ tests/tui/
 
   build:
     name: Build on ${{ matrix.os }}
@@ -60,7 +103,7 @@ jobs:
       uses: actions/checkout@v4
 
     - name: Setup Bun
-      uses: oven-sh/setup-bun@v1
+      uses: oven-sh/setup-bun@v2
       with:
         bun-version: latest
 
@@ -73,10 +116,9 @@ jobs:
     - name: Build project
       run: bun run build
 
-    - name: Test build artifacts
+    - name: Smoke test ESM entry points
       run: |
-        bun dist/index.js --version
-        bun dist/index.js --help
+        bun -e "import * as r from './dist/index.js'; import * as e from './dist/experimental.js'; if (!r.CLI || !r.TUI || !r.HybridCLI || !e.RuntimeCore || !e.TabBar) process.exit(1); console.log('Bun ESM OK:', Object.keys(r).length, Object.keys(e).length);"
 
   performance:
     name: Performance Regression Check
@@ -93,10 +135,8 @@ jobs:
         fetch-depth: 0
 
     - name: Setup Bun
-      uses: oven-sh/setup-bun@v1
+      uses: oven-sh/setup-bun@v2
 
-    # Baseline: the PR's base branch. If it has no runnable benchmarks, the
-    # comparison below reports every benchmark as new instead of failing.
     - name: Checkout base branch
       run: |
         git checkout -f origin/${{ github.base_ref }}
@@ -127,7 +167,6 @@ jobs:
       run: bun run test:benchmark
       continue-on-error: true
 
-    # Fails if the PR's benchmarks produced no results or a benchmark regressed.
     - name: Compare benchmark results
       env:
         BENCHMARK_REGRESSION_THRESHOLD: '35'
@@ -148,9 +187,8 @@ jobs:
               issue_number: context.issue.number,
               owner: context.repo.owner,
               repo: context.repo.repo,
-              body: `## 📊 Performance Benchmark Results\n\n${comparison}`
+              body: `## Performance Benchmark Results\n\n${comparison}`
             });
           } catch (error) {
-            // Pull requests from forks get a read-only token.
             core.warning(`Could not comment on the pull request: ${error.message}`);
           }

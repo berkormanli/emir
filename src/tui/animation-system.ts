@@ -219,11 +219,6 @@ export class AnimationSystem extends EventEmitter {
     this.animations.set(id, state);
     this.emit('animationCreated', { id, state, config });
 
-    // Start animation if no delay
-    if (!config.delay) {
-      this.startAnimation(id);
-    }
-
     return state;
   }
 
@@ -508,13 +503,13 @@ export class AnimationSystem extends EventEmitter {
     }
 
     // Apply transform effects
-    if (state.transform.translateX !== 0) {
+    if (state.transform.translateX !== undefined && state.transform.translateX !== 0) {
       // Horizontal translation
       const offsetX = Math.round(state.transform.translateX);
       output += AnsiUtils.moveCursor(x + offsetX, y);
     }
 
-    if (state.transform.translateY !== 0) {
+    if (state.transform.translateY !== undefined && state.transform.translateY !== 0) {
       // Vertical translation
       const offsetY = Math.round(state.transform.translateY);
       output += AnsiUtils.moveCursor(x, y + offsetY);
@@ -568,8 +563,8 @@ ${selector} {
       });
     } else {
       // Generate default keyframes
-      keyframes.push(`0% { ${this.generateStyleString(config.from)} }`);
-      keyframes.push(`100% { ${this.generateStyleString(config.to)} }`);
+      if (config.from) keyframes.push(`0% { ${this.generateStyleString(config.from)} }`);
+      if (config.to) keyframes.push(`100% { ${this.generateStyleString(config.to)} }`);
     }
 
     return keyframes.join('\n  ');

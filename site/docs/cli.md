@@ -43,6 +43,8 @@ interface Option {
     description: string;   // shown in help
     hasValue?: boolean;    // takes a value instead of being a flag
     defaultValue?: any;    // used when the option is omitted
+    required?: boolean;    // fail with exitCode 1 when omitted
+    multiple?: boolean;    // collect repeated occurrences into an array
 }
 ```
 
@@ -56,8 +58,10 @@ Add options to one command with `command.addOption()`, or to every command with 
 | `--output dist` | Value in the next argument |
 | `--output=dist` | Value after `=` |
 | `-o dist` | Short option with a value |
-| Option omitted | `defaultValue`, if set |
-| `-- anything --here` | Everything after `--` is passed through as positional arguments |
+| `-abc`, `-wo dist` | Combined short boolean flags (last may take a value) |
+| `--no-watch` | Negate a boolean flag to `false` |
+| Option omitted | `defaultValue`, if set (errors with exit code 1 if `required: true`) |
+| `-- anything --here` | Everything after `--` is passed through as positional arguments (including `-h`/`--help`) |
 
 Positional arguments arrive in the action's `args` array in order. Option values arrive in `options`, keyed by the long name.
 

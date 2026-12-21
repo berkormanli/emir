@@ -1,4 +1,5 @@
-import { EventEmitter } from 'events';
+import { EventEmitter } from 'node:events';
+import { readFile } from 'node:fs/promises';
 
 /**
  * Supported locales
@@ -48,7 +49,7 @@ export class I18nSystem extends EventEmitter {
   private config: LocaleConfig;
   private translations: Map<Locale, TranslationMap>;
   private plurals: Map<Locale, (n: number) => PluralCategory>;
-  private fallbackTranslations: TranslationMap;
+  private fallbackTranslations: TranslationMap = {};
 
   constructor() {
     super();
@@ -325,9 +326,10 @@ export class I18nSystem extends EventEmitter {
   t(key: string, replacements?: Record<string, any>, options?: { plural?: number; count?: number }): string {
     let translation = this.findTranslation(key);
 
-    // Handle plurals
-    if (options?.count !== undefined) {
-      const pluralCategory = this.getPluralCategory(options.count);
+    // Handle plurals (accept count from either options or replacements)
+    const count = options?.count ?? (typeof replacements?.count === 'number' ? replacements.count : undefined);
+    if (count !== undefined) {
+      const pluralCategory = this.getPluralCategory(count);
       const pluralKey = `${key}.${pluralCategory}`;
       const pluralTranslation = this.findTranslation(pluralKey);
 
@@ -335,7 +337,7 @@ export class I18nSystem extends EventEmitter {
         translation = pluralTranslation;
       } else if (translation && translation !== key) {
         // Apply plural replacements to main translation
-        translation = this.applyReplacements(translation, { count: options.count });
+        translation = this.applyReplacements(translation, { count });
       }
     }
 
@@ -457,17 +459,12 @@ export class I18nSystem extends EventEmitter {
    */
   async loadTranslationsFromFile(locale: Locale, filePath: string): Promise<void> {
     try {
-      // This would normally use fs.readFile
-      // For now, we'll simulate loading
-      console.log(`[I18n] Loading translations for ${locale} from ${filePath}`);
-
-      // In a real implementation, you would:
-      // const fs = require('fs');
-      // const translations = JSON.parse(fs.readFileSync(filePath, 'utf8'));
-      // this.addTranslations(locale, translations);
-
+      const raw = await readFile(filePath, 'utf8');
+      const translations = JSON.parse(raw) as TranslationMap;
+      this.addTranslations(locale, translations);
+      this.emit('translationsLoaded', { locale, filePath });
     } catch (error) {
-      console.error(`[I18n] Failed to load translations: ${error}`);
+      this.emit('translationsLoadError', { locale, filePath, error });
       throw error;
     }
   }
@@ -525,7 +522,8 @@ export class I18nSystem extends EventEmitter {
    * Format relative time
    */
   formatRelativeTime(value: number, unit: string): string {
-    const translations = this.translations.get(this.currentLocale)?.time || this.fallbackTranslations.time || {};
+    const timeMap = this.translations.get(this.currentLocale)?.time ?? this.fallbackTranslations.time;
+    const translations = (timeMap && typeof timeMap === 'object' ? timeMap : {}) as Record<string, string>;
     const key = value === 1 ? unit : unit + 's';
     const translatedUnit = translations[key] || unit;
 

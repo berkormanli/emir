@@ -7,6 +7,7 @@ describe('FocusManager', () => {
     let component1: any;
     let component2: any;
     let component3: any;
+    let component4: any;
 
     beforeEach(() => {
         focusManager = new FocusManager();
@@ -32,6 +33,13 @@ describe('FocusManager', () => {
             border: 'single'
         });
         component3.state.focused = false;
+
+        component4 = new Box('comp4', {
+            position: { x: 10, y: 5 },
+            size: { width: 10, height: 3 },
+            border: 'single'
+        });
+        component4.state.focused = false;
     });
 
     describe('Container Management', () => {
@@ -86,11 +94,11 @@ describe('FocusManager', () => {
         });
 
         it('should not focus unfocusable components', () => {
-            component1.visible = false;
-            const result = focusManager.focusComponent(component1);
+            component2.visible = false;
+            const result = focusManager.focusComponent(component2);
 
             expect(result).toBe(false);
-            expect(component1.state.focused).toBe(false);
+            expect(component2.state.focused).toBe(false);
         });
 
         it('should blur components', () => {
@@ -128,6 +136,11 @@ describe('FocusManager', () => {
         });
 
         it('should not wrap around when disabled', () => {
+            focusManager.createContainer('nowrap', true, false);
+            focusManager.addComponent(component1, 'nowrap');
+            focusManager.addComponent(component2, 'nowrap');
+            focusManager.addComponent(component3, 'nowrap');
+            focusManager.setActiveContainer('nowrap');
             focusManager.focusComponent(component3);
             focusManager.focusNext();
 
@@ -185,6 +198,7 @@ describe('FocusManager', () => {
             focusManager.createContainer('test');
             focusManager.addComponent(component1, 'test');
             focusManager.addComponent(component2, 'test');
+            focusManager.blurComponent(component1);
         });
 
         it('should handle enabled state', () => {
@@ -244,6 +258,7 @@ describe('FocusManager', () => {
             focusManager.createContainer('test');
             focusManager.addComponent(component1, 'test');
             focusManager.addComponent(component2, 'test');
+            focusManager.blurComponent(component1);
         });
 
         it('should emit focus events', () => {
@@ -278,6 +293,7 @@ describe('FocusManager', () => {
         it('should emit container enter/leave events', () => {
             focusManager.createContainer('container2');
             focusManager.addComponent(component3, 'container2');
+            focusManager.setActiveContainer('test');
 
             const events: string[] = [];
 
@@ -288,6 +304,8 @@ describe('FocusManager', () => {
                 events.push('leave');
             });
 
+            // Leave activeContainer by focusing comp1 after blurring; reset activeContainer
+            focusManager['activeContainer'] = null;
             focusManager.focusComponent(component1);
             focusManager.focusComponent(component3);
 

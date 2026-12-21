@@ -14,11 +14,6 @@
       "description": "Supported API. Before 1.0, breaking changes are possible in minor releases and are listed in the release notes.",
       "exports": [
         {
-          "name": "AdvancedContainer",
-          "kind": "class",
-          "module": "src/tui/advanced-container.ts"
-        },
-        {
           "name": "AlignItems",
           "kind": "type",
           "module": "src/tui/layout-utils.ts"
@@ -27,11 +22,6 @@
           "name": "Alignment",
           "kind": "type",
           "module": "src/tui/layout-utils.ts"
-        },
-        {
-          "name": "Animation",
-          "kind": "interface",
-          "module": "src/tui/scheduler.ts"
         },
         {
           "name": "AnsiUtils",
@@ -124,11 +114,6 @@
           "module": "src/tui/form.ts"
         },
         {
-          "name": "ChildLayoutProps",
-          "kind": "interface",
-          "module": "src/tui/advanced-container.ts"
-        },
-        {
           "name": "CLI",
           "kind": "class",
           "module": "src/cli.ts"
@@ -174,24 +159,6 @@
           "module": "src/cli-tui/tui-commands.ts"
         },
         {
-          "name": "ContainerAlignItems",
-          "kind": "type",
-          "module": "src/tui/advanced-container.ts",
-          "alias": "AlignItems"
-        },
-        {
-          "name": "ContainerJustifyContent",
-          "kind": "type",
-          "module": "src/tui/advanced-container.ts",
-          "alias": "JustifyContent"
-        },
-        {
-          "name": "ContainerLayoutConstraints",
-          "kind": "interface",
-          "module": "src/tui/advanced-container.ts",
-          "alias": "LayoutConstraints"
-        },
-        {
           "name": "DARK_THEME",
           "kind": "const",
           "module": "src/tui/theme.ts"
@@ -200,21 +167,6 @@
           "name": "DataPoint",
           "kind": "interface",
           "module": "src/tui/chart.ts"
-        },
-        {
-          "name": "Diagnostic",
-          "kind": "interface",
-          "module": "src/tui/diagnostics.ts"
-        },
-        {
-          "name": "DiagnosticCategory",
-          "kind": "enum",
-          "module": "src/tui/diagnostics.ts"
-        },
-        {
-          "name": "DiagnosticSeverity",
-          "kind": "enum",
-          "module": "src/tui/diagnostics.ts"
         },
         {
           "name": "Dialog",
@@ -252,54 +204,9 @@
           "module": "src/tui/screen-buffer.ts"
         },
         {
-          "name": "DirtyRegion",
-          "kind": "interface",
-          "module": "src/tui/render-engine.ts"
-        },
-        {
-          "name": "EasingFunction",
-          "kind": "enum",
-          "module": "src/tui/scheduler.ts"
-        },
-        {
-          "name": "EnhancedInputManager",
-          "kind": "class",
-          "module": "src/tui/enhanced-input-manager.ts"
-        },
-        {
-          "name": "EnhancedWindowManager",
-          "kind": "class",
-          "module": "src/tui/enhanced-window-manager.ts"
-        },
-        {
-          "name": "Event",
-          "kind": "interface",
-          "module": "src/tui/event-bus.ts"
-        },
-        {
-          "name": "EventBus",
-          "kind": "class",
-          "module": "src/tui/event-bus.ts"
-        },
-        {
-          "name": "EventListener",
-          "kind": "interface",
-          "module": "src/tui/event-bus.ts"
-        },
-        {
-          "name": "EventPriority",
-          "kind": "enum",
-          "module": "src/tui/event-bus.ts"
-        },
-        {
           "name": "eventToKeyCombo",
           "kind": "function",
           "module": "src/tui/input-manager.ts"
-        },
-        {
-          "name": "EventType",
-          "kind": "enum",
-          "module": "src/tui/event-bus.ts"
         },
         {
           "name": "FieldType",
@@ -337,34 +244,9 @@
           "module": "src/tui/layout-utils.ts"
         },
         {
-          "name": "FocusContainer",
-          "kind": "interface",
-          "module": "src/tui/runtime-focus-manager.ts"
-        },
-        {
-          "name": "FocusDirection",
-          "kind": "enum",
-          "module": "src/tui/runtime-focus-manager.ts"
-        },
-        {
-          "name": "FocusEvent",
-          "kind": "interface",
-          "module": "src/tui/runtime-focus-manager.ts"
-        },
-        {
-          "name": "FocusEventType",
-          "kind": "enum",
-          "module": "src/tui/runtime-focus-manager.ts"
-        },
-        {
           "name": "FocusManager",
           "kind": "class",
           "module": "src/tui/focus-manager.ts"
-        },
-        {
-          "name": "FocusPolicy",
-          "kind": "enum",
-          "module": "src/tui/runtime-focus-manager.ts"
         },
         {
           "name": "Form",
@@ -390,11 +272,6 @@
           "name": "FormOptions",
           "kind": "interface",
           "module": "src/tui/form.ts"
-        },
-        {
-          "name": "FrameThrottler",
-          "kind": "class",
-          "module": "src/tui/render-engine.ts"
         },
         {
           "name": "getMouseEvent",
@@ -447,11 +324,6 @@
           "module": "src/cli-tui/hybrid-cli.ts"
         },
         {
-          "name": "InputContext",
-          "kind": "interface",
-          "module": "src/tui/input-types.ts"
-        },
-        {
           "name": "InputEvent",
           "kind": "interface",
           "module": "src/tui/types.ts"
@@ -465,11 +337,6 @@
           "name": "InputManager",
           "kind": "class",
           "module": "src/tui/input-manager.ts"
-        },
-        {
-          "name": "InputMode",
-          "kind": "interface",
-          "module": "src/tui/input-types.ts"
         },
         {
           "name": "InputTarget",
@@ -487,24 +354,9 @@
           "module": "src/tui/layout-utils.ts"
         },
         {
-          "name": "KeyBinding",
-          "kind": "interface",
-          "module": "src/tui/input-types.ts"
-        },
-        {
-          "name": "Keymap",
-          "kind": "interface",
-          "module": "src/tui/input-types.ts"
-        },
-        {
           "name": "LayoutConstraints",
           "kind": "interface",
           "module": "src/tui/layout-utils.ts"
-        },
-        {
-          "name": "LayoutDirection",
-          "kind": "type",
-          "module": "src/tui/advanced-container.ts"
         },
         {
           "name": "LayoutUtils",
@@ -540,16 +392,6 @@
           "name": "LogEntry",
           "kind": "interface",
           "module": "src/tui/virtualized-renderer.ts"
-        },
-        {
-          "name": "Macro",
-          "kind": "interface",
-          "module": "src/tui/input-types.ts"
-        },
-        {
-          "name": "MemorySnapshot",
-          "kind": "interface",
-          "module": "src/tui/diagnostics.ts"
         },
         {
           "name": "Menu",
@@ -607,16 +449,6 @@
           "module": "src/tui/types.ts"
         },
         {
-          "name": "MutationType",
-          "kind": "enum",
-          "module": "src/tui/state-store.ts"
-        },
-        {
-          "name": "NormalizedInputEvent",
-          "kind": "interface",
-          "module": "src/tui/input-types.ts"
-        },
-        {
           "name": "normalizeKeyCombo",
           "kind": "function",
           "module": "src/tui/input-manager.ts"
@@ -650,11 +482,6 @@
           "name": "PasswordInput",
           "kind": "class",
           "module": "src/tui/form.ts"
-        },
-        {
-          "name": "PerformanceMetrics",
-          "kind": "interface",
-          "module": "src/tui/diagnostics.ts"
         },
         {
           "name": "PlatformInfo",
@@ -692,16 +519,6 @@
           "module": "src/cli-tui/tui-commands.ts"
         },
         {
-          "name": "RenderBuffer",
-          "kind": "class",
-          "module": "src/tui/render-engine.ts"
-        },
-        {
-          "name": "RenderEngine",
-          "kind": "class",
-          "module": "src/tui/render-engine.ts"
-        },
-        {
           "name": "RenderMode",
           "kind": "type",
           "module": "src/tui/tui.ts"
@@ -710,32 +527,6 @@
           "name": "RootComponentOptions",
           "kind": "interface",
           "module": "src/tui/tui.ts"
-        },
-        {
-          "name": "RuntimeCore",
-          "kind": "class",
-          "module": "src/tui/runtime-core.ts"
-        },
-        {
-          "name": "RuntimeCoreConfig",
-          "kind": "interface",
-          "module": "src/tui/runtime-core.ts"
-        },
-        {
-          "name": "RuntimeDiagnostics",
-          "kind": "class",
-          "module": "src/tui/diagnostics.ts"
-        },
-        {
-          "name": "RuntimeFocusManager",
-          "kind": "class",
-          "module": "src/tui/runtime-focus-manager.ts",
-          "alias": "FocusManager"
-        },
-        {
-          "name": "Scheduler",
-          "kind": "class",
-          "module": "src/tui/scheduler.ts"
         },
         {
           "name": "ScreenBuffer",
@@ -763,16 +554,6 @@
           "module": "src/tui/types.ts"
         },
         {
-          "name": "SnapRegion",
-          "kind": "type",
-          "module": "src/tui/enhanced-window-manager.ts"
-        },
-        {
-          "name": "SnapZones",
-          "kind": "interface",
-          "module": "src/tui/enhanced-window-manager.ts"
-        },
-        {
           "name": "SortDirection",
           "kind": "type",
           "module": "src/tui/table.ts"
@@ -796,16 +577,6 @@
           "name": "SparklineStyle",
           "kind": "type",
           "module": "src/tui/sparkline.ts"
-        },
-        {
-          "name": "StateStore",
-          "kind": "class",
-          "module": "src/tui/state-store.ts"
-        },
-        {
-          "name": "StateSubscription",
-          "kind": "interface",
-          "module": "src/tui/state-store.ts"
         },
         {
           "name": "SupportLevel",
@@ -836,16 +607,6 @@
           "name": "TableOptions",
           "kind": "interface",
           "module": "src/tui/table.ts"
-        },
-        {
-          "name": "Task",
-          "kind": "interface",
-          "module": "src/tui/scheduler.ts"
-        },
-        {
-          "name": "TaskPriority",
-          "kind": "enum",
-          "module": "src/tui/scheduler.ts"
         },
         {
           "name": "TerminalCapabilities",
@@ -897,11 +658,6 @@
           "kind": "interface",
           "module": "src/tui/theme.ts",
           "alias": "Spacing"
-        },
-        {
-          "name": "TilingLayout",
-          "kind": "interface",
-          "module": "src/tui/enhanced-window-manager.ts"
         },
         {
           "name": "TUI",
@@ -1002,11 +758,6 @@
           "name": "WizardStep",
           "kind": "interface",
           "module": "src/cli-tui/tui-commands.ts"
-        },
-        {
-          "name": "WrapMode",
-          "kind": "type",
-          "module": "src/tui/advanced-container.ts"
         }
       ]
     },
@@ -1039,6 +790,16 @@
           "name": "AccordionItem",
           "kind": "interface",
           "module": "src/tui/components/navigation/accordion.ts"
+        },
+        {
+          "name": "AdvancedContainer",
+          "kind": "class",
+          "module": "src/tui/advanced-container.ts"
+        },
+        {
+          "name": "Animation",
+          "kind": "interface",
+          "module": "src/tui/scheduler.ts"
         },
         {
           "name": "AnimationConfig",
@@ -1117,6 +878,11 @@
           "module": "src/tui/components/navigation/breadcrumb.ts"
         },
         {
+          "name": "ChildLayoutProps",
+          "kind": "interface",
+          "module": "src/tui/advanced-container.ts"
+        },
+        {
           "name": "ColorPicker",
           "kind": "class",
           "module": "src/tui/components/forms/color-picker.ts"
@@ -1152,6 +918,24 @@
           "module": "src/tui/theme-v2.ts"
         },
         {
+          "name": "ContainerAlignItems",
+          "kind": "type",
+          "module": "src/tui/advanced-container.ts",
+          "alias": "AlignItems"
+        },
+        {
+          "name": "ContainerJustifyContent",
+          "kind": "type",
+          "module": "src/tui/advanced-container.ts",
+          "alias": "JustifyContent"
+        },
+        {
+          "name": "ContainerLayoutConstraints",
+          "kind": "interface",
+          "module": "src/tui/advanced-container.ts",
+          "alias": "LayoutConstraints"
+        },
+        {
           "name": "DashboardGrid",
           "kind": "class",
           "module": "src/tui/components/composite/dashboard-grid.ts"
@@ -1178,6 +962,26 @@
           "module": "src/tui/components/forms/date-picker.ts"
         },
         {
+          "name": "Diagnostic",
+          "kind": "interface",
+          "module": "src/tui/diagnostics.ts"
+        },
+        {
+          "name": "DiagnosticCategory",
+          "kind": "enum",
+          "module": "src/tui/diagnostics.ts"
+        },
+        {
+          "name": "DiagnosticSeverity",
+          "kind": "enum",
+          "module": "src/tui/diagnostics.ts"
+        },
+        {
+          "name": "DirtyRegion",
+          "kind": "interface",
+          "module": "src/tui/render-engine.ts"
+        },
+        {
           "name": "DraggableList",
           "kind": "class",
           "module": "src/tui/components/composite/draggable-list.ts"
@@ -1194,6 +998,11 @@
           "alias": "ListItem"
         },
         {
+          "name": "EasingFunction",
+          "kind": "enum",
+          "module": "src/tui/scheduler.ts"
+        },
+        {
           "name": "EnhancedForm",
           "kind": "class",
           "module": "src/tui/components/forms/enhanced-form.ts"
@@ -1205,9 +1014,44 @@
           "alias": "FormData"
         },
         {
+          "name": "EnhancedInputManager",
+          "kind": "class",
+          "module": "src/tui/enhanced-input-manager.ts"
+        },
+        {
           "name": "EnhancedTheme",
           "kind": "interface",
           "module": "src/tui/theme-v2.ts"
+        },
+        {
+          "name": "EnhancedWindowManager",
+          "kind": "class",
+          "module": "src/tui/enhanced-window-manager.ts"
+        },
+        {
+          "name": "Event",
+          "kind": "interface",
+          "module": "src/tui/event-bus.ts"
+        },
+        {
+          "name": "EventBus",
+          "kind": "class",
+          "module": "src/tui/event-bus.ts"
+        },
+        {
+          "name": "EventListener",
+          "kind": "interface",
+          "module": "src/tui/event-bus.ts"
+        },
+        {
+          "name": "EventPriority",
+          "kind": "enum",
+          "module": "src/tui/event-bus.ts"
+        },
+        {
+          "name": "EventType",
+          "kind": "enum",
+          "module": "src/tui/event-bus.ts"
         },
         {
           "name": "FieldSchema",
@@ -1215,9 +1059,34 @@
           "module": "src/tui/components/forms/schema-validator.ts"
         },
         {
+          "name": "FocusContainer",
+          "kind": "interface",
+          "module": "src/tui/runtime-focus-manager.ts"
+        },
+        {
+          "name": "FocusDirection",
+          "kind": "enum",
+          "module": "src/tui/runtime-focus-manager.ts"
+        },
+        {
+          "name": "FocusEvent",
+          "kind": "interface",
+          "module": "src/tui/runtime-focus-manager.ts"
+        },
+        {
+          "name": "FocusEventType",
+          "kind": "enum",
+          "module": "src/tui/runtime-focus-manager.ts"
+        },
+        {
           "name": "FocusOutlineStyle",
           "kind": "type",
           "module": "src/tui/accessibility.ts"
+        },
+        {
+          "name": "FocusPolicy",
+          "kind": "enum",
+          "module": "src/tui/runtime-focus-manager.ts"
         },
         {
           "name": "FocusState",
@@ -1228,6 +1097,11 @@
           "name": "FormSchema",
           "kind": "interface",
           "module": "src/tui/components/forms/schema-validator.ts"
+        },
+        {
+          "name": "FrameThrottler",
+          "kind": "class",
+          "module": "src/tui/render-engine.ts"
         },
         {
           "name": "GaugeChart",
@@ -1275,6 +1149,31 @@
           "module": "src/tui/i18n.ts"
         },
         {
+          "name": "InputContext",
+          "kind": "interface",
+          "module": "src/tui/input-types.ts"
+        },
+        {
+          "name": "InputMode",
+          "kind": "interface",
+          "module": "src/tui/input-types.ts"
+        },
+        {
+          "name": "KeyBinding",
+          "kind": "interface",
+          "module": "src/tui/input-types.ts"
+        },
+        {
+          "name": "Keymap",
+          "kind": "interface",
+          "module": "src/tui/input-types.ts"
+        },
+        {
+          "name": "LayoutDirection",
+          "kind": "type",
+          "module": "src/tui/advanced-container.ts"
+        },
+        {
           "name": "Locale",
           "kind": "type",
           "module": "src/tui/i18n.ts"
@@ -1306,6 +1205,26 @@
           "alias": "LogEntry"
         },
         {
+          "name": "Macro",
+          "kind": "interface",
+          "module": "src/tui/input-types.ts"
+        },
+        {
+          "name": "MemorySnapshot",
+          "kind": "interface",
+          "module": "src/tui/diagnostics.ts"
+        },
+        {
+          "name": "MutationType",
+          "kind": "enum",
+          "module": "src/tui/state-store.ts"
+        },
+        {
+          "name": "NormalizedInputEvent",
+          "kind": "interface",
+          "module": "src/tui/input-types.ts"
+        },
+        {
           "name": "PaletteCommand",
           "kind": "interface",
           "module": "src/tui/components/productivity/command-palette.ts",
@@ -1317,6 +1236,11 @@
           "module": "src/tui/theme-v2.ts"
         },
         {
+          "name": "PerformanceMetrics",
+          "kind": "interface",
+          "module": "src/tui/diagnostics.ts"
+        },
+        {
           "name": "PluralCategory",
           "kind": "type",
           "module": "src/tui/i18n.ts"
@@ -1325,6 +1249,16 @@
           "name": "RegressionLine",
           "kind": "interface",
           "module": "src/tui/components/charts/scatter-chart.ts"
+        },
+        {
+          "name": "RenderBuffer",
+          "kind": "class",
+          "module": "src/tui/render-engine.ts"
+        },
+        {
+          "name": "RenderEngine",
+          "kind": "class",
+          "module": "src/tui/render-engine.ts"
         },
         {
           "name": "ResponsiveSpacing",
@@ -1347,6 +1281,27 @@
           "module": "src/tui/components/forms/rich-text-editor.ts"
         },
         {
+          "name": "RuntimeCore",
+          "kind": "class",
+          "module": "src/tui/runtime-core.ts"
+        },
+        {
+          "name": "RuntimeCoreConfig",
+          "kind": "interface",
+          "module": "src/tui/runtime-core.ts"
+        },
+        {
+          "name": "RuntimeDiagnostics",
+          "kind": "class",
+          "module": "src/tui/diagnostics.ts"
+        },
+        {
+          "name": "RuntimeFocusManager",
+          "kind": "class",
+          "module": "src/tui/runtime-focus-manager.ts",
+          "alias": "FocusManager"
+        },
+        {
           "name": "ScatterChart",
           "kind": "class",
           "module": "src/tui/components/charts/scatter-chart.ts"
@@ -1365,6 +1320,11 @@
           "name": "ScatterSeries",
           "kind": "interface",
           "module": "src/tui/components/charts/scatter-chart.ts"
+        },
+        {
+          "name": "Scheduler",
+          "kind": "class",
+          "module": "src/tui/scheduler.ts"
         },
         {
           "name": "SchemaValidationRule",
@@ -1398,6 +1358,16 @@
           "module": "src/tui/components/navigation/sidebar.ts"
         },
         {
+          "name": "SnapRegion",
+          "kind": "type",
+          "module": "src/tui/enhanced-window-manager.ts"
+        },
+        {
+          "name": "SnapZones",
+          "kind": "interface",
+          "module": "src/tui/enhanced-window-manager.ts"
+        },
+        {
           "name": "SoundConfig",
           "kind": "interface",
           "module": "src/tui/audio-system.ts"
@@ -1427,6 +1397,16 @@
           "kind": "interface",
           "module": "src/tui/components/charts/stacked-area-chart.ts",
           "alias": "DataPoint"
+        },
+        {
+          "name": "StateStore",
+          "kind": "class",
+          "module": "src/tui/state-store.ts"
+        },
+        {
+          "name": "StateSubscription",
+          "kind": "interface",
+          "module": "src/tui/state-store.ts"
         },
         {
           "name": "StatusBar",
@@ -1501,6 +1481,16 @@
           "alias": "Tab"
         },
         {
+          "name": "Task",
+          "kind": "interface",
+          "module": "src/tui/scheduler.ts"
+        },
+        {
+          "name": "TaskPriority",
+          "kind": "enum",
+          "module": "src/tui/scheduler.ts"
+        },
+        {
           "name": "TextDirection",
           "kind": "type",
           "module": "src/tui/i18n.ts"
@@ -1548,6 +1538,11 @@
           "name": "ThemingUtils",
           "kind": "const",
           "module": "src/tui/theming-accessibility.ts"
+        },
+        {
+          "name": "TilingLayout",
+          "kind": "interface",
+          "module": "src/tui/enhanced-window-manager.ts"
         },
         {
           "name": "Toast",
@@ -1603,6 +1598,11 @@
           "name": "ValidationResult",
           "kind": "interface",
           "module": "src/tui/components/forms/schema-validator.ts"
+        },
+        {
+          "name": "WrapMode",
+          "kind": "type",
+          "module": "src/tui/advanced-container.ts"
         }
       ]
     }
@@ -1610,14 +1610,10 @@
   "internal": {
     "description": "Source modules that no entry point exports from. Their code may be used internally, but nothing in them is part of the API.",
     "modules": [
-      "src/cli-tui/scaffolding.ts",
       "src/testing/benchmark.ts",
       "src/testing/pseudoterminal.ts",
       "src/tui/components/charts/chart-utils.ts",
       "src/tui/components/forms/paint.ts",
-      "src/tui/components/number-input.ts",
-      "src/tui/components/text-input.ts",
-      "src/tui/progress.ts",
       "src/tui/render-utils.ts",
       "src/tui/text-utils.ts"
     ]

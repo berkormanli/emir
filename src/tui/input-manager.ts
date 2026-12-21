@@ -104,6 +104,10 @@ const CTRL_KEY_MAP: Record<string, string> = {
 
 /** Longest input kept while waiting for the rest of an escape sequence. */
 const MAX_PENDING_LENGTH = 32;
+/** Longest incomplete bracketed paste held while waiting for ESC[201~. */
+const MAX_PASTE_BUFFER_LENGTH = 1024 * 1024;
+const PASTE_START = '\x1b[200~';
+const PASTE_END = '\x1b[201~';
 
 function keyEvent(key: string, ctrl = false, alt = false, shift = false): InputEvent {
     return { type: 'key', key, ctrl, alt, shift };
@@ -237,8 +241,20 @@ export function parseInputSequence(input: string): ParseResult {
                     continue;
                 }
 
-                // Bracketed paste markers are swallowed; pasted text arrives as keys
-                if (final === '~' && (params === '200' || params === '201')) {
+                // Bracketed paste: ESC [ 200 ~ <text> ESC [ 201 ~
+                if (final === '~' && params === '200') {
+                    const endIndex = input.indexOf(PASTE_END, i);
+                    if (endIndex === -1) {
+                        // Wait for the closing marker across chunks
+                        return { events, rest: remaining };
+                    }
+                    const text = input.slice(i, endIndex);
+                    events.push({ type: 'paste', text });
+                    i = endIndex + PASTE_END.length;
+                    continue;
+                }
+                // Ignore stray closing paste marker
+                if (final === '~' && params === '201') {
                     continue;
                 }
 
@@ -640,8 +656,9 @@ export class InputManager {
         this.inputBuffer += typeof data === 'string' ? data : data.toString();
 
         const { events, rest } = parseInputSequence(this.inputBuffer);
-        // Never hold on to an unterminated sequence forever
-        this.inputBuffer = rest.length > MAX_PENDING_LENGTH ? '' : rest;
+        // Allow large incomplete bracketed pastes while still bounding normal escape buffers
+        const limit = rest.startsWith(PASTE_START) ? MAX_PASTE_BUFFER_LENGTH : MAX_PENDING_LENGTH;
+        this.inputBuffer = rest.length > limit ? '' : rest;
 
         for (const event of events) {
             if (this.eventHandler) this.eventHandler(event);

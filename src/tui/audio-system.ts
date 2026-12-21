@@ -1,4 +1,5 @@
-import { EventEmitter } from 'events';
+import { EventEmitter } from 'node:events';
+import { execFile } from 'node:child_process';
 
 /**
  * Audio cue types
@@ -142,13 +143,25 @@ export class AudioSystem extends EventEmitter {
 
         // Check if we have a custom sound for this type
         const soundConfig = this.config.customSounds.get(type) || this.getDefaultSound(type);
+        const channelId = type === 'notification' ? 'notifications' : type === 'error' || type === 'warning' ? 'alerts' : 'main';
+        const channel = this.channels.get(channelId);
+        const channelVolume = channel ? channel.volume : 1;
 
         // Merge options
         const finalConfig: SoundConfig = {
             ...soundConfig,
             ...options,
-            volume: Math.min(this.config.volume, this.config.masterVolume) * (options.volume || 1)
+            volume: Math.min(this.config.volume, this.config.masterVolume) * channelVolume * (options.volume ?? 1)
         };
+
+        if (channel) {
+            channel.playing = true;
+            channel.sound = finalConfig;
+            this.once('soundComplete', () => {
+                channel.playing = false;
+                channel.sound = undefined;
+            });
+        }
 
         // Play sound based on output mode
         switch (this.config.outputMode) {
@@ -232,9 +245,7 @@ export class AudioSystem extends EventEmitter {
      * Simulate sound playback (for testing/development)
      */
     private playSimulatedSound(config: SoundConfig, type: AudioCueType): void {
-        console.log(`[Audio] Playing ${type}: ${config.frequency}Hz for ${config.duration}ms at ${(config.volume * 100).toFixed(0)}%`);
-
-        // Emit play event
+        // Emit play event instead of writing to stdout (which corrupts active TUIs)
         this.emit('soundPlayed', { type, config, timestamp: Date.now() });
 
         // Simulate playback duration
@@ -247,22 +258,15 @@ export class AudioSystem extends EventEmitter {
      * Play terminal-compatible sound using ANSI sequences
      */
     private playTerminalSound(config: SoundConfig, type: AudioCueType | 'fallback'): void {
-        // Generate ANSI bell sequence for basic feedback
         const bellSequence = '\x07';
-
-        // Use printf or echo for terminal control sequences
-        const playCommand = `printf '\\a'`;
-
-        // Calculate number of bells based on volume and duration
         const bellCount = Math.max(1, Math.min(3, Math.floor(config.volume * 3)));
+        const interval = bellCount > 1 ? Math.max(1, Math.floor(config.duration / bellCount)) : 0;
 
-        for (let i = 0; i < bellCount; i++) {
-            process.stdout.write(bellSequence);
-
-            // Small delay between bells
-            if (i < bellCount - 1) {
-                setTimeout(() => {}, config.duration / bellCount);
-            }
+        process.stdout.write(bellSequence);
+        for (let i = 1; i < bellCount; i++) {
+            setTimeout(() => {
+                process.stdout.write(bellSequence);
+            }, i * interval);
         }
 
         this.emit('soundPlayed', { type, config, timestamp: Date.now() });
@@ -275,43 +279,31 @@ export class AudioSystem extends EventEmitter {
      * Play external sound using system commands
      */
     private playExternalSound(config: SoundConfig, type: AudioCueType): void {
-        // Cross-platform sound generation
         const { platform } = process;
 
         try {
             if (platform === 'darwin') {
-                // macOS: use afplay with generated sound
                 this.playDarwinSound(config);
             } else if (platform === 'linux') {
-                // Linux: use beep or aplay
                 this.playLinuxSound(config);
             } else if (platform === 'win32') {
-                // Windows: use PowerShell beep
                 this.playWindowsSound(config);
             } else {
-                // Fallback to simulated sound
                 this.playSimulatedSound(config, type);
             }
         } catch (error) {
-            console.warn(`[Audio] Failed to play external sound: ${error}`);
-            // Fallback to simulated sound
+            this.emit('audioError', { type, error });
             this.playSimulatedSound(config, type);
         }
     }
 
     /**
-     * Play sound on macOS using afplay
+     * Play sound on macOS using osascript
      */
     private playDarwinSound(config: SoundConfig): void {
-        // Generate a simple beep using printf and afplay
-        // This is a simplified version - real implementation would use audio generation
-        const command = `osascript -e "beep"`;
-
-        // Play with appropriate duration
-        const { exec } = require('child_process');
-        exec(command, (error: any) => {
+        execFile('osascript', ['-e', 'beep'], (error) => {
             if (error) {
-                console.error(`[Audio] macOS beep error: ${error}`);
+                this.emit('audioError', { type: 'external', error });
             }
         });
 
@@ -325,21 +317,11 @@ export class AudioSystem extends EventEmitter {
      * Play sound on Linux
      */
     private playLinuxSound(config: SoundConfig): void {
-        // Try to use beep if available
-        const { exec } = require('child_process');
-
-        // Check if beep command is available
-        exec('which beep', (error: any, stdout: string, stderr: string) => {
-            if (!error && stdout.trim()) {
-                // Use beep command
-                const command = `beep -f ${config.frequency} -l ${config.duration} -p ${config.volume * 100}`;
-                exec(command, (error: any) => {
-                    if (error) {
-                        console.error(`[Audio] Linux beep error: ${error}`);
-                    }
-                });
-            } else {
-                // Fallback to terminal bell
+        const freq = String(Math.round(config.frequency));
+        const dur = String(Math.round(config.duration));
+        execFile('beep', ['-f', freq, '-l', dur], (error) => {
+            if (error) {
+                // Fall back to terminal bell if `beep` is unavailable or fails
                 this.playTerminalSound(config, 'fallback');
             }
         });
@@ -354,13 +336,11 @@ export class AudioSystem extends EventEmitter {
      * Play sound on Windows
      */
     private playWindowsSound(config: SoundConfig): void {
-        // Use PowerShell beep
-        const { exec } = require('child_process');
-        const powershellCommand = `$([Console]::Beep(${config.frequency}, ${config.duration}))`;
-
-        exec(`powershell -Command "${powershellCommand}"`, (error: any) => {
+        const freq = Math.max(37, Math.min(32767, Math.round(config.frequency)));
+        const dur = Math.max(1, Math.round(config.duration));
+        execFile('powershell', ['-NoProfile', '-Command', `[Console]::Beep(${freq}, ${dur})`], (error) => {
             if (error) {
-                console.error(`[Audio] Windows beep error: ${error}`);
+                this.emit('audioError', { type: 'external', error });
             }
         });
 
