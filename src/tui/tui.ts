@@ -185,7 +185,8 @@ export class TUI {
         this.rootOptions = options;
         this.focusManager.setComponents(this.components);
         this.layoutRoot();
-        this.focusManager.focus(component);
+        const firstFocusable = this.focusManager.getFocusableComponents()[0];
+        this.focusManager.focus(firstFocusable ?? component);
         this.requestRender();
     }
 

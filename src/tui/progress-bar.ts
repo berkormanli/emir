@@ -98,6 +98,7 @@ export class ProgressBar extends BaseComponent {
             height: options.label && options.showLabel !== false && options.style !== 'spinner' ? 2 : 1
         };
         super(id, position, defaultSize);
+        this.focusable = false;
         
         this.progress = 0;
         this.total = options.total || 100;

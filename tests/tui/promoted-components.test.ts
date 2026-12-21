@@ -3,6 +3,16 @@ import {
     AnsiUtils,
     BaseComponent,
     TUI,
+    Box,
+    Flex,
+    Button,
+    KeyHints,
+    Menu,
+    ProgressBar,
+    Modal,
+    FocusManager,
+    isFocusable,
+    parseInputSequence,
     Form,
     TextInput,
     TabBar,
@@ -245,5 +255,158 @@ describe('unified public constructors and ergonomics', () => {
         });
         expect(split.getFirstPane()?.id).toBe('details');
         expectFrame(split.render(), 80, 24);
+    });
+
+    it('SplitPane propagates child isDirty() and cycles Tab across nested Flex leaves', () => {
+        const left = new RecordingPane('left');
+        const b1 = new Button('b1', 'One');
+        const b2 = new Button('b2', 'Two');
+        const right = new Flex('right', { direction: 'row', gap: 1 });
+        right.addFlexItem({ component: b1 });
+        right.addFlexItem({ component: b2 });
+
+        const split = new SplitPane('sp', { firstPane: left, secondPane: right });
+        split.render();
+        expect(split.isDirty()).toBe(false);
+
+        b2.markDirty();
+        expect(split.isDirty()).toBe(true);
+        split.render();
+        expect(split.isDirty()).toBe(false);
+
+        left.markDirty();
+        expect(split.isDirty()).toBe(true);
+
+        split.focus();
+        expect(left.state.focused).toBe(true);
+        expect(split.handleInput({ type: 'key', key: 'tab', ctrl: false, alt: false, shift: false })).toBe(true);
+        expect(b1.state.focused).toBe(true);
+        expect(split.handleInput({ type: 'key', key: 'tab', ctrl: false, alt: false, shift: false })).toBe(true);
+        expect(b2.state.focused).toBe(true);
+        expect(split.handleInput({ type: 'key', key: 'tab', ctrl: false, alt: false, shift: true })).toBe(true);
+        expect(b1.state.focused).toBe(true);
+
+        split.focusFirstPane();
+        expect(left.state.focused).toBe(true);
+        expect(b1.state.focused).toBe(false);
+        split.focusSecondPane();
+        expect(left.state.focused).toBe(false);
+        expect(b1.state.focused).toBe(true);
+    });
+
+    it('Modal and CommandPalette start hidden and are skipped by FocusManager until shown', () => {
+        const main = new RecordingPane('main');
+        const modal = new Modal('m', { title: 'Hidden' });
+        const palette = new CommandPalette('p', { commands: [] });
+        expect(modal.isVisible()).toBe(false);
+        expect(palette.isVisible()).toBe(false);
+
+        const fm = new FocusManager();
+        fm.setComponents([main, modal, palette]);
+        expect(fm.getFocusableComponents()).toEqual([main]);
+
+        modal.show();
+        expect(modal.isVisible()).toBe(true);
+        expect(fm.getFocusableComponents()).toEqual([main, modal]);
+        modal.hide();
+        expect(modal.isVisible()).toBe(false);
+
+        palette.show();
+        expect(palette.isVisible()).toBe(true);
+        expect(fm.getFocusableComponents()).toEqual([main, palette]);
+        palette.hide();
+        expect(palette.isVisible()).toBe(false);
+    });
+
+    it('TUI.setRootComponent focuses first focusable descendant inside a Flex layout', () => {
+        const status = new StatusBar('status', { items: [{ id: 'a', text: 'Top', position: 'left' }] });
+        const hints = new KeyHints('hints', { hints: [{ key: 'Tab', label: 'Pane' }] });
+        const menu = new Menu('menu', [
+            { id: 'one', label: 'First' },
+            { id: 'two', label: 'Second' }
+        ]);
+        const b1 = new Button('b1', 'Step');
+        const b2 = new Button('b2', 'Reset');
+        const pb = new ProgressBar('pb');
+        expect(isFocusable(pb)).toBe(false);
+
+        const right = new Flex('right', { direction: 'column' });
+        right.addFlexItem({ component: b1 });
+        right.addFlexItem({ component: pb });
+        right.addFlexItem({ component: b2 });
+
+        const split = new SplitPane('split', { firstPane: menu, secondPane: right });
+        const root = new Flex('root', { direction: 'column' });
+        root.addFlexItem({ component: status, flexBasis: 1, flexShrink: 0 });
+        root.addFlexItem({ component: split, flexGrow: 1 });
+        root.addFlexItem({ component: hints, flexBasis: 1, flexShrink: 0 });
+
+        const tui = new TUI('test', '0.3.0', 'test', { exitProcess: false });
+        tui.setRootComponent(root);
+
+        expect(tui.getFocusedComponent()).toBe(split);
+        expect(split.isFocused()).toBe(true);
+        expect(menu.isFocused()).toBe(true);
+        expect(status.isFocused()).toBe(false);
+
+        const send = (seq: string) => {
+            for (const event of parseInputSequence(seq).events) {
+                tui.getFocusManager().handleInput(event);
+            }
+        };
+
+        // Down arrow immediately routes to Menu inside SplitPane
+        send('\x1b[B');
+        expect(menu.getSelectedIndex()).toBe(1);
+
+        // Tab cycles menu -> b1 -> b2 (skipping non-focusable ProgressBar) -> menu
+        send('\t');
+        expect(menu.isFocused()).toBe(false);
+        expect(b1.isFocused()).toBe(true);
+        send('\t');
+        expect(b1.isFocused()).toBe(false);
+        expect(b2.isFocused()).toBe(true);
+        send('\t');
+        expect(b2.isFocused()).toBe(false);
+        expect(menu.isFocused()).toBe(true);
+
+        // Shift+Tab cycles backward
+        send('\x1b[Z');
+        expect(b2.isFocused()).toBe(true);
+    });
+
+    it('Box.focus skips non-focusable and hidden children', () => {
+        const status = new StatusBar('status', { items: [{ id: 'a', text: 'Top', position: 'left' }] });
+        const hidden = new Button('hidden', 'Hidden');
+        hidden.setVisible(false);
+        const visibleBtn = new Button('visible', 'Visible');
+
+        const box = new Box('box');
+        box.addChild(status);
+        box.addChild(hidden);
+        box.addChild(visibleBtn);
+
+        box.focus();
+        expect(status.isFocused()).toBe(false);
+        expect(hidden.isFocused()).toBe(false);
+        expect(visibleBtn.isFocused()).toBe(true);
+    });
+
+    it('FocusManager Tab recovers focus from a container to the sole focusable component', () => {
+        const status = new StatusBar('status', { items: [{ id: 'a', text: 'Top', position: 'left' }] });
+        const leaf = new RecordingPane('leaf');
+        const root = new Flex('root', { direction: 'column' });
+        root.addFlexItem({ component: status, flexBasis: 1, flexShrink: 0 });
+        root.addFlexItem({ component: leaf, flexGrow: 1 });
+
+        const fm = new FocusManager();
+        fm.setComponents([root]);
+        fm.focus(root);
+        leaf.blur(); // Simulate a container left focused while its child is not
+        expect(fm.getFocused()).toBe(root);
+        expect(fm.getFocusableComponents()).toEqual([leaf]);
+
+        expect(fm.handleInput({ type: 'key', key: 'tab', ctrl: false, alt: false, shift: false })).toBe(true);
+        expect(fm.getFocused()).toBe(leaf);
     });
 });

@@ -90,6 +90,7 @@ export class Modal extends Window {
         };
 
         this.shown = false;
+        this.visible = false;
         this.parentContainer = new ScreenContainer(DEFAULT_SCREEN_SIZE, () => this.center());
     }
 

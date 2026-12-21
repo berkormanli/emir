@@ -1,7 +1,7 @@
 {
   "$comment": "Compact, machine-readable summary of what emir can do. Every export named here is checked against api.json by tests/api-surface.test.ts. For the full export list see api.json.",
   "name": "emir",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "description": "Build command-line tools and full-screen terminal apps in TypeScript. One program can be both: run it with arguments for CLI output, or with -i for an interactive TUI that shares the same state.",
   "license": "MIT",
   "homepage": "https://emir.pulsarsoftwares.com",

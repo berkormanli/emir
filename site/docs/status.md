@@ -6,7 +6,7 @@ emir is in early development. This page says what that means before you depend o
 
 |   |   |
 | --- | --- |
-| Version | `0.3.0` |
+| Version | `0.3.1` |
 | Development stage | Early development. The API is still settling. |
 | API stability | `emir` is public and documented. `emir/experimental` may change in any release. See [below](#three-levels-of-api). |
 | Runtimes | Bun 1.0 or later, Node.js 18 or later |

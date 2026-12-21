@@ -1,6 +1,6 @@
 {
   "name": "emir",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "description": "Build command-line tools and full-screen terminal apps in TypeScript, for Bun and Node 18+. A CLI parser and a TUI component library that share one programming model.",
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
@@ -28,6 +28,7 @@
     "test:ci": "bun run test && bun run test:e2e",
     "test:benchmark": "bun run build && vitest run tests/benchmarks/",
     "prepublishOnly": "bun run typecheck && bun run api:check && bun run test:unit && bun run build",
+    "demo:all": "bun examples/test-everything.ts",
     "demo:runtime": "bun examples/runtime-demo.ts",
     "docs:build": "typedoc",
     "docs:dev": "bun run docs:build && bunx http-server docs/api -p 8080",

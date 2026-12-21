@@ -4,7 +4,8 @@
 
 import { describe, it, expect } from 'vitest';
 import { join } from 'node:path';
-import { canAllocatePty, createScenario, runCommand } from '../../src/testing/pseudoterminal';
+import { canAllocatePty, createScenario, PseudoTerminal, runCommand } from '../../src/testing/pseudoterminal';
+import { AnsiUtils } from '../../src/index';
 
 const FIXTURE = join(__dirname, '../fixtures/tui-fixture.mjs');
 const HAS_PTY = canAllocatePty();
@@ -67,5 +68,81 @@ describe('TUI End-to-End Tests', () => {
             expect(exitCode).toBe(0);
             expect(output).toContain('CANCELLED');
         }, 15000);
+
+        it('supports Tab, Shift+Tab, navigation, overlays, theme cycling, and clean Ctrl+C exit in demo:all', async () => {
+            const demoPath = join(__dirname, '../../examples/test-everything.ts');
+            const pty = new PseudoTerminal({ pty: true, cols: 100, rows: 30, timeout: 15000 });
+            const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+            const waitNew = async (fromLen: number, needle: string, timeoutMs = 4000) => {
+                const start = Date.now();
+                while (Date.now() - start < timeoutMs) {
+                    const delta = AnsiUtils.stripAnsi(pty.getOutput().slice(fromLen));
+                    if (delta.includes(needle)) return delta;
+                    await sleep(40);
+                }
+                const tail = AnsiUtils.stripAnsi(pty.getOutput().slice(fromLen));
+                throw new Error(`Timeout waiting for ${JSON.stringify(needle)}; got: ${JSON.stringify(tail.slice(-400))}`);
+            };
+
+            try {
+                await pty.spawn('bun', [demoPath]);
+                const initial = AnsiUtils.stripAnsi(await pty.waitFor(/Demos \(14\)/, 6000));
+                expect(initial).toContain('Primitives & Feedback');
+                await sleep(200);
+
+                // First Tab press moves focus from left Menu to right Step Task button; Enter triggers it
+                let mark = pty.getOutput().length;
+                pty.sendKey('tab');
+                await sleep(150);
+                pty.sendKey('enter');
+                await waitNew(mark, 'Clicks: 1');
+
+                // Shift+Tab returns focus to left Menu; Down + Enter switches to Demo 02
+                mark = pty.getOutput().length;
+                pty.write('\x1b[Z');
+                await sleep(150);
+                pty.sendKey('down');
+                await sleep(120);
+                pty.sendKey('enter');
+                await waitNew(mark, '02. ScrollView & Grid');
+
+                // Tab in Demo 02 moves focus to ScrollView, then back to Menu (skipping non-focusable Grid/tiles)
+                mark = pty.getOutput().length;
+                pty.sendKey('tab');
+                await sleep(120);
+                pty.sendKey('down');
+                await sleep(120);
+                pty.sendKey('enter');
+                await waitNew(mark, '03. Form & Validation');
+
+                // Ctrl+P opens CommandPalette; Escape closes it and restores focus
+                mark = pty.getOutput().length;
+                pty.write('\x10');
+                await waitNew(mark, 'Open 01. Primitives');
+                pty.sendKey('escape');
+                await sleep(180);
+
+                // Ctrl+T cycles theme to Light
+                mark = pty.getOutput().length;
+                pty.write('\x14');
+                await waitNew(mark, 'Theme: Light');
+
+                // Ctrl+D opens prompt Dialog; Escape closes it
+                mark = pty.getOutput().length;
+                pty.write('\x04');
+                await waitNew(mark, 'Test Dialog');
+                pty.sendKey('escape');
+                await sleep(180);
+
+                // Ctrl+C exits cleanly
+                pty.write('\x03');
+                const exitCode = await pty.getExitCode();
+                const allOutput = AnsiUtils.stripAnsi(pty.getOutput());
+                expect(exitCode).toBe(0);
+                expect(allOutput).toContain('Exited emir v0.3.1 test harness cleanly.');
+            } finally {
+                pty.dispose();
+            }
+        }, 20000);
     });
 });

@@ -25,6 +25,26 @@ function setChildSize(component: Component, size: Size): void {
     }
 }
 
+function isComponentDirty(component: Component | null): boolean {
+    if (!component) return false;
+    const c = component as Component & { isDirty?: () => boolean };
+    return typeof c.isDirty === 'function' ? c.isDirty() : true;
+}
+
+function collectFocusableLeaves(component: Component): Component[] {
+    if (!component.visible) return [];
+    if (component instanceof SplitPane) {
+        return component.getVisiblePanes().flatMap((pane) => collectFocusableLeaves(pane));
+    }
+    if (typeof (component as any).getChildren === 'function' &&
+        typeof (component as any).getWindowState !== 'function') {
+        const children = (component as unknown as { getChildren(): Component[] }).getChildren();
+        const nested = children.flatMap((child) => collectFocusableLeaves(child));
+        if (nested.length > 0) return nested;
+    }
+    return isFocusable(component) ? [component] : [];
+}
+
 export interface SplitPaneConfig {
     /**
      * Direction of the divider line.
@@ -114,17 +134,58 @@ export class SplitPane extends BaseComponent {
         return this.secondPane;
     }
 
+    /** Whether this split pane or either visible pane (recursively) needs re-rendering. */
+    override isDirty(): boolean {
+        return super.isDirty() ||
+            (!this.firstPaneCollapsed && isComponentDirty(this.firstPane)) ||
+            (!this.secondPaneCollapsed && isComponentDirty(this.secondPane));
+    }
+
+    /** Focus the first focusable control inside the first pane. */
+    focusFirstPane(): void {
+        this.blurAllPanes();
+        if (this.firstPane && !this.firstPaneCollapsed) {
+            const first = collectFocusableLeaves(this.firstPane)[0];
+            if (first) first.focus();
+        }
+        this.markDirty();
+    }
+
+    /** Focus the first focusable control inside the second pane. */
+    focusSecondPane(): void {
+        this.blurAllPanes();
+        if (this.secondPane && !this.secondPaneCollapsed) {
+            const first = collectFocusableLeaves(this.secondPane)[0];
+            if (first) first.focus();
+        }
+        this.markDirty();
+    }
+
+    private blurAllPanes(): void {
+        for (const pane of [this.firstPane, this.secondPane]) {
+            if (!pane) continue;
+            for (const leaf of collectFocusableLeaves(pane)) {
+                leaf.blur();
+            }
+            pane.blur();
+        }
+    }
+
+    getVisiblePanes(): Component[] {
+        return this.visiblePanes();
+    }
+
     protected override onFocus(): void {
         const panes = this.visiblePanes();
-        if (!panes.some((p) => p.state?.focused)) {
-            const first = panes.find((p) => isFocusable(p));
+        const leaves = panes.flatMap((p) => collectFocusableLeaves(p));
+        if (!leaves.some((l) => l.state?.focused)) {
+            const first = leaves[0];
             if (first) first.focus();
         }
     }
 
     protected override onBlur(): void {
-        if (this.firstPane) this.firstPane.blur();
-        if (this.secondPane) this.secondPane.blur();
+        this.blurAllPanes();
     }
 
     setFirstPane(pane: Component): void {
@@ -262,33 +323,39 @@ export class SplitPane extends BaseComponent {
 
         if (input.type === 'paste') {
             const panes = this.visiblePanes();
-            const target = panes.find((p) => p.state?.focused) ?? panes[0];
+            const leaves = panes.flatMap((p) => collectFocusableLeaves(p));
+            const target = leaves.find((l) => l.state?.focused) ?? panes.find((p) => p.state?.focused) ?? panes[0];
             return target ? target.handleInput(input) : false;
         }
 
         if (input.type === 'key') {
-            // Keys go to the focused pane first; when neither pane tracks
+            // Keys go to the focused leaf (or pane) first; when nothing tracks
             // focus, offer the key to the visible panes in order. The split
             // pane's own shortcuts only see keys the panes did not use.
             const panes = this.visiblePanes();
-            const focused = panes.find((p) => p.state?.focused);
-            if (focused) {
-                if (focused.handleInput(input)) return true;
+            const leaves = panes.flatMap((p) => collectFocusableLeaves(p));
+            const focusedLeaf = leaves.find((l) => l.state?.focused);
+            const focusedPane = panes.find((p) => p.state?.focused);
+            if (focusedLeaf) {
+                if (focusedLeaf.handleInput(input)) return true;
+            } else if (focusedPane) {
+                if (focusedPane.handleInput(input)) return true;
             } else {
                 for (const pane of panes) {
                     if (pane.handleInput(input)) return true;
                 }
             }
-            if (input.key === 'tab' && !input.ctrl && !input.alt) {
-                const focusable = panes.filter((p) => isFocusable(p));
-                if (focusable.length === 2) {
-                    const current = focusable.find((p) => p.state?.focused);
-                    const next = current === focusable[0] ? focusable[1] : focusable[0];
-                    if (current) current.blur();
-                    next.focus();
-                    this.markDirty();
-                    return true;
-                }
+            if (input.key === 'tab' && !input.ctrl && !input.alt && leaves.length >= 2) {
+                const index = focusedLeaf ? leaves.indexOf(focusedLeaf) : -1;
+                const step = input.shift ? -1 : 1;
+                const nextIndex = index === -1
+                    ? (step > 0 ? 0 : leaves.length - 1)
+                    : (index + step + leaves.length) % leaves.length;
+                if (focusedLeaf) focusedLeaf.blur();
+                else if (focusedPane) focusedPane.blur();
+                leaves[nextIndex].focus();
+                this.markDirty();
+                return true;
             }
             return this.handleSplitPaneKey(input);
         }
@@ -377,12 +444,25 @@ export class SplitPane extends BaseComponent {
             const p = pane.position;
             const s = pane.size;
             if (mouse.x >= p.x && mouse.x < p.x + s.width && mouse.y >= p.y && mouse.y < p.y + s.height) {
-                if (mouse.action === 'press' && isFocusable(pane)) {
+                if (mouse.action === 'press') {
                     for (const other of panes) {
-                        if (other !== pane) other.blur();
+                        if (other === pane) continue;
+                        for (const leaf of collectFocusableLeaves(other)) leaf.blur();
+                        other.blur();
                     }
-                    pane.focus();
-                    this.markDirty();
+                    const paneLeaves = collectFocusableLeaves(pane);
+                    const target = paneLeaves.find((l) => {
+                        const lp = l.position;
+                        const ls = l.size;
+                        return mouse.x >= lp.x && mouse.x < lp.x + ls.width && mouse.y >= lp.y && mouse.y < lp.y + ls.height;
+                    }) ?? paneLeaves[0] ?? (isFocusable(pane) ? pane : null);
+                    if (target) {
+                        for (const leaf of paneLeaves) {
+                            if (leaf !== target) leaf.blur();
+                        }
+                        target.focus();
+                        this.markDirty();
+                    }
                 }
                 return pane.handleInput(input);
             }

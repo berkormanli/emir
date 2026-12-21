@@ -141,6 +141,12 @@ export class ScrollView extends BaseComponent {
         return this.child;
     }
 
+    /** Whether this scroll view or its wrapped child needs re-rendering. */
+    override isDirty(): boolean {
+        const child = this.child as (Component & { isDirty?: () => boolean }) | null;
+        return super.isDirty() || (!!child && (typeof child.isDirty === 'function' ? child.isDirty() : true));
+    }
+
     scrollTo(y: number, x?: number): void {
         const max = this.getMaxScroll();
         this.scrollY = Math.max(0, Math.min(max.y, Math.floor(y)));

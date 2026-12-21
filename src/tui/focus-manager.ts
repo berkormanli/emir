@@ -238,10 +238,13 @@ export class FocusManager implements InputTarget {
             }
         }
 
-        if (event.type === 'key' && event.key === 'tab' && !event.ctrl && !event.alt && this.getFocusableComponents().length > 1) {
-            if (event.shift) this.focusPrevious();
-            else this.focusNext();
-            return true;
+        if (event.type === 'key' && event.key === 'tab' && !event.ctrl && !event.alt) {
+            const focusable = this.getFocusableComponents();
+            if (focusable.length > 1 || (focusable.length === 1 && focusable[0] !== focused)) {
+                if (event.shift) this.focusPrevious();
+                else this.focusNext();
+                return true;
+            }
         }
 
         return false;

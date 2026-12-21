@@ -98,6 +98,7 @@ export class CommandPalette extends BaseComponent {
             { width: 60, height: 15 }
         );
         super(id, position, size);
+        this.visible = false;
         this.config = {
             placeholder: config.placeholder ?? 'Type a command or search...',
             maxResults: config.maxResults ?? 10,
@@ -134,6 +135,7 @@ export class CommandPalette extends BaseComponent {
 
     show(): void {
         this.isShowing = true;
+        this.visible = true;
         this.searchQuery = '';
         this.scrollOffset = 0;
         this.focus();
@@ -155,6 +157,7 @@ export class CommandPalette extends BaseComponent {
 
     hide(): void {
         this.isShowing = false;
+        this.visible = false;
         this.blur();
         this.markDirty();
     }

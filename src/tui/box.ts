@@ -6,6 +6,7 @@ import { AnsiUtils } from './ansi-utils';
 import { ScreenBuffer } from './screen-buffer';
 import { getMouseEvent } from './input-manager';
 import { wrapText } from './render-utils';
+import { isFocusable } from './focus-manager';
 
 /**
  * Box component options
@@ -483,7 +484,8 @@ export class Box extends BaseComponent {
     focus(): void {
         super.focus();
         if (this.children.length > 0 && !this.children.some(c => c.isFocused())) {
-            this.children[0].focus();
+            const target = this.children.find(c => c.isVisible() && isFocusable(c));
+            if (target) target.focus();
         }
     }
 

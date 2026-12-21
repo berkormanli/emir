@@ -2,6 +2,17 @@
 
 Run them from the repository root with Bun.
 
+## `test-everything.ts` — full v0.3.0 interactive test harness
+
+```bash
+bun run demo:all                                                          # full-screen TUI (14 demo screens)
+bun run demo:all -- smoke                                                 # off-screen render check of all 14 screens
+bun run demo:all -- cli-test -Vf --tag alpha --tag beta -- --not-a-flag   # CLI flag & passthrough check
+bun run demo:all -- -i                                                    # HybridCLI interactive command menu
+```
+
+Covers every public subpath (`emir/cli`, `emir/tui`, `emir/forms`, `emir/widgets`, `emir/charts`, `emir/hybrid`), all 14 interactive screens (primitives, layouts, forms, pickers, tables, navigation, trees, logs, Markdown, Diff, JSON, FilePicker, and all 8 charts), plus global `CommandPalette` (`Ctrl+P`), theme switcher (`Ctrl+T`), prompt `Dialog` (`Ctrl+D`), and `Toast` notifications (`Ctrl+N`).
+
 ## `tui-basic.ts` — first TUI
 
 ```bash
