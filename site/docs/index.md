@@ -8,11 +8,15 @@ emir is a small TypeScript library for building command-line tools and full-scre
 - **A TUI framework.** Full-screen terminal apps built from components: menus with nested submenus, forms with validation, tables, progress bars, flex and grid layouts, windows, dialogs and charts. emir handles raw mode, the alternate screen, the cursor, mouse reporting and cleanup.
 - **Hybrid programs.** One program that works as a normal CLI and, with `-i`, as an interactive TUI, with state shared between the two.
 
-The supported API is exported from the package root. Newer components live in a separate, experimental entry point:
+Import from the package root for convenience, or from grouped subpaths for smaller chunks and faster startup:
 
 ```ts
-import { CLI, Command, TUI, Menu, Form, HybridCLI } from 'emir';
-import { TabBar, Tree, CommandPalette } from 'emir/experimental';
+import { CLI, Command } from 'emir/cli';
+import { TUI, Text, Button, Spinner, ScrollView } from 'emir/tui';
+import { Form, TextInput, TextArea, MultiSelect, DatePicker } from 'emir/forms';
+import { Menu, Table, TabBar, Accordion, Tree, CommandPalette } from 'emir/widgets';
+import { BarChart, GaugeChart, Heatmap, StreamingChart } from 'emir/charts';
+import { HybridCLI } from 'emir/hybrid';
 ```
 
 ## Who it is for
@@ -50,7 +54,7 @@ emir suits internal tools, developer utilities and anything that starts life as 
 
 ## Status
 
-emir is at version 0.1.0 and in early development. Exports from `emir` are public and documented, but before 1.0 a minor release can break them. Exports from `emir/experimental` can change in any release. [Project status](https://emir.pulsarsoftwares.com/docs/status.html) has the details, and [`api.json`](https://emir.pulsarsoftwares.com/api.json) lists every export with its stability.
+emir is at version 0.2.0 and in early development. Exports from `emir` are public and documented, but before 1.0 a minor release can break them. Exports from `emir/experimental` can change in any release. [Project status](https://emir.pulsarsoftwares.com/docs/status.html) has the details, and [`api.json`](https://emir.pulsarsoftwares.com/api.json) lists every export with its stability.
 
 Coding agents can start from [`llms.txt`](https://emir.pulsarsoftwares.com/llms.txt). See [For AI agents](https://emir.pulsarsoftwares.com/docs/agents.html).
 

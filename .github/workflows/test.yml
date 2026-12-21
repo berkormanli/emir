@@ -86,7 +86,7 @@ jobs:
 
     - name: Verify Node ESM imports
       run: |
-        node -e "Promise.all([import('./dist/index.js'), import('./dist/experimental.js')]).then(([r, e]) => { if (!r.CLI || !r.TUI || !r.HybridCLI || !e.RuntimeCore || !e.TabBar) process.exit(1); console.log('ESM OK:', Object.keys(r).length, Object.keys(e).length); })"
+        node -e "Promise.all([import('./dist/index.js'), import('./dist/cli.js'), import('./dist/tui.js'), import('./dist/forms.js'), import('./dist/widgets.js'), import('./dist/charts.js'), import('./dist/hybrid.js'), import('./dist/experimental.js')]).then(([r, cli, tui, forms, widgets, charts, hybrid, exp]) => { if (!r.CLI || !cli.CLI || !tui.TUI || !forms.Form || !widgets.Menu || !charts.GaugeChart || !hybrid.HybridCLI || !exp.RuntimeCore) process.exit(1); console.log('ESM OK:', Object.keys(r).length, Object.keys(cli).length, Object.keys(tui).length, Object.keys(forms).length, Object.keys(widgets).length, Object.keys(charts).length, Object.keys(hybrid).length, Object.keys(exp).length); })"
 
     - name: Run unit tests on Node
       run: npx vitest run src/ tests/api-surface.test.ts tests/cli/ tests/cli-tui/ tests/examples/ tests/tui/
@@ -118,7 +118,7 @@ jobs:
 
     - name: Smoke test ESM entry points
       run: |
-        bun -e "import * as r from './dist/index.js'; import * as e from './dist/experimental.js'; if (!r.CLI || !r.TUI || !r.HybridCLI || !e.RuntimeCore || !e.TabBar) process.exit(1); console.log('Bun ESM OK:', Object.keys(r).length, Object.keys(e).length);"
+        bun -e "import * as r from './dist/index.js'; import * as cli from './dist/cli.js'; import * as tui from './dist/tui.js'; import * as forms from './dist/forms.js'; import * as widgets from './dist/widgets.js'; import * as charts from './dist/charts.js'; import * as hybrid from './dist/hybrid.js'; import * as exp from './dist/experimental.js'; if (!r.CLI || !cli.CLI || !tui.TUI || !forms.Form || !widgets.Menu || !charts.GaugeChart || !hybrid.HybridCLI || !exp.RuntimeCore) process.exit(1); console.log('Bun ESM OK:', Object.keys(r).length, Object.keys(cli).length, Object.keys(tui).length, Object.keys(forms).length, Object.keys(widgets).length, Object.keys(charts).length, Object.keys(hybrid).length, Object.keys(exp).length);"
 
   performance:
     name: Performance Regression Check

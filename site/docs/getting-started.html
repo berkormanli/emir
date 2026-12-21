@@ -18,7 +18,7 @@
 <header class="topbar topbar--docs">
     <div class="topbar__inner">
         <a class="brand" href="../index.html" aria-label="emir home"><span class="brand__prompt">$</span>emir<span class="brand__cursor" aria-hidden="true"></span></a>
-        <a class="topbar__version" href="../docs/status.html" title="Early development: see Project status">v0.1.0 <span>early</span></a>
+        <a class="topbar__version" href="../docs/status.html" title="Early development: see Project status">v0.2.0 <span>early</span></a>
         <nav class="topnav" aria-label="Site">
             <a href="../docs/index.html" aria-current="page">Docs</a>
             <a href="../playground.html">Playground</a>
@@ -50,7 +50,7 @@
 
 <h2 id="install">Install<a class="anchor" href="#install" aria-label="Link to this section">#</a></h2>
 <div class="codeblock"><pre><code class="language-bash"><span class="tok-f">bun</span> add emir</code></pre><button class="copy" type="button" data-copy>Copy</button></div>
-<p>With npm, run <code>npm install emir</code>. emir is an ES module, so with Node your project needs <code>"type": "module"</code> or <code>.mjs</code>/<code>.mts</code> files.</p>
+<p>With npm, run <code>npm install emir</code>. emir is an ES module, so with Node your project needs <code>"type": "module"</code> or <code>.mjs</code>/<code>.mts</code> files. You can also import directly from grouped subpaths (<code>emir/cli</code>, <code>emir/tui</code>, <code>emir/forms</code>, <code>emir/widgets</code>, <code>emir/charts</code>, <code>emir/hybrid</code>) for smaller bundles and faster startup.</p>
 
 <h2 id="your-first-cli">Your first CLI<a class="anchor" href="#your-first-cli" aria-label="Link to this section">#</a></h2>
 <p>Create <code>greet.ts</code>:</p>

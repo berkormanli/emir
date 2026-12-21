@@ -5,6 +5,16 @@ This project follows Semantic Versioning; while on `0.x`, breaking changes may o
 
 ## [Unreleased]
 
+## [0.2.0]
+
+### Added
+- Grouped subpath module entry points for smaller chunks, faster startup, and cleaner imports: `emir/cli`, `emir/tui`, `emir/forms`, `emir/widgets`, `emir/charts`, and `emir/hybrid`. Root `emir` continues to re-export every public symbol with strict identity.
+- Promoted 11 mature components into public subpaths (and root `emir`, kept re-exported in `emir/experimental` for backward compatibility) with unified `(id, options?, position?, size?)` constructors and legacy `(id, position, size, config)` overloads:
+  - `emir/charts`: `GaugeChart`, `Heatmap`, `ScatterChart`, `StackedAreaChart`, `StreamingChart`
+  - `emir/forms`: `DatePicker`, `ColorPicker`
+  - `emir/widgets`: `Accordion`, `Breadcrumb`, `Sidebar`, `DraggableList`
+- Added Tier 1 core TUI components: `Text`, `Button`, `Spinner`, `TaskList`, `ScrollView`, `TextArea`, `MultiSelect`, and `KeyHints`.
+
 ## [0.1.0]
 
 ### Breaking Changes

@@ -18,7 +18,7 @@
 <header class="topbar topbar--docs">
     <div class="topbar__inner">
         <a class="brand" href="../index.html" aria-label="emir home"><span class="brand__prompt">$</span>emir<span class="brand__cursor" aria-hidden="true"></span></a>
-        <a class="topbar__version" href="../docs/status.html" title="Early development: see Project status">v0.1.0 <span>early</span></a>
+        <a class="topbar__version" href="../docs/status.html" title="Early development: see Project status">v0.2.0 <span>early</span></a>
         <nav class="topnav" aria-label="Site">
             <a href="../docs/index.html" aria-current="page">Docs</a>
             <a href="../playground.html">Playground</a>
@@ -47,9 +47,13 @@
     <li><strong>A TUI framework.</strong> Full-screen terminal apps built from components: menus with nested submenus, forms with validation, tables, progress bars, flex and grid layouts, windows, dialogs and charts. emir handles raw mode, the alternate screen, the cursor, mouse reporting and cleanup.</li>
     <li><strong>Hybrid programs.</strong> One program that works as a normal CLI and, with <code>-i</code>, as an interactive TUI, with state shared between the two.</li>
 </ul>
-<p>The supported API is exported from the package root. Newer components live in a separate, experimental entry point:</p>
-<div class="codeblock"><pre><code class="language-ts"><span class="tok-k">import</span> { <span class="tok-t">CLI</span>, <span class="tok-t">Command</span>, <span class="tok-t">TUI</span>, <span class="tok-t">Menu</span>, <span class="tok-t">Form</span>, <span class="tok-t">HybridCLI</span> } <span class="tok-k">from</span> <span class="tok-s">'emir'</span>;
-<span class="tok-k">import</span> { <span class="tok-t">TabBar</span>, <span class="tok-t">Tree</span>, <span class="tok-t">CommandPalette</span> } <span class="tok-k">from</span> <span class="tok-s">'emir/experimental'</span>;</code></pre><button class="copy" type="button" data-copy>Copy</button></div>
+<p>Import from the package root for convenience, or from grouped subpaths for smaller chunks and faster startup:</p>
+<div class="codeblock"><pre><code class="language-ts"><span class="tok-k">import</span> { <span class="tok-t">CLI</span>, <span class="tok-t">Command</span> } <span class="tok-k">from</span> <span class="tok-s">'emir/cli'</span>;
+<span class="tok-k">import</span> { <span class="tok-t">TUI</span>, <span class="tok-t">Text</span>, <span class="tok-t">Button</span>, <span class="tok-t">Spinner</span>, <span class="tok-t">ScrollView</span> } <span class="tok-k">from</span> <span class="tok-s">'emir/tui'</span>;
+<span class="tok-k">import</span> { <span class="tok-t">Form</span>, <span class="tok-t">TextInput</span>, <span class="tok-t">TextArea</span>, <span class="tok-t">MultiSelect</span>, <span class="tok-t">DatePicker</span> } <span class="tok-k">from</span> <span class="tok-s">'emir/forms'</span>;
+<span class="tok-k">import</span> { <span class="tok-t">Menu</span>, <span class="tok-t">Table</span>, <span class="tok-t">TabBar</span>, <span class="tok-t">Accordion</span>, <span class="tok-t">Tree</span>, <span class="tok-t">CommandPalette</span> } <span class="tok-k">from</span> <span class="tok-s">'emir/widgets'</span>;
+<span class="tok-k">import</span> { <span class="tok-t">BarChart</span>, <span class="tok-t">GaugeChart</span>, <span class="tok-t">Heatmap</span>, <span class="tok-t">StreamingChart</span> } <span class="tok-k">from</span> <span class="tok-s">'emir/charts'</span>;
+<span class="tok-k">import</span> { <span class="tok-t">HybridCLI</span> } <span class="tok-k">from</span> <span class="tok-s">'emir/hybrid'</span>;</code></pre><button class="copy" type="button" data-copy>Copy</button></div>
 
 <h2 id="who-it-is-for">Who it is for<a class="anchor" href="#who-it-is-for" aria-label="Link to this section">#</a></h2>
 <p>emir suits internal tools, developer utilities and anything that starts life as a script and grows a UI. Build the commands your automation needs first. When people run the same tool by hand, give the commands an interactive version without starting a second project.</p>
@@ -89,7 +93,7 @@
 </ul>
 
 <h2 id="status">Status<a class="anchor" href="#status" aria-label="Link to this section">#</a></h2>
-<p>emir is at version 0.1.0 and in early development. Exports from <code>emir</code> are public and documented, but before 1.0 a minor release can break them. Exports from <code>emir/experimental</code> can change in any release. <a href="status.html">Project status</a> has the details, and <a href="../api.json"><code>api.json</code></a> lists every export with its stability.</p>
+<p>emir is at version 0.2.0 and in early development. Exports from <code>emir</code> are public and documented, but before 1.0 a minor release can break them. Exports from <code>emir/experimental</code> can change in any release. <a href="status.html">Project status</a> has the details, and <a href="../api.json"><code>api.json</code></a> lists every export with its stability.</p>
 <p>Coding agents can start from <a href="../llms.txt"><code>llms.txt</code></a>. See <a href="agents.html">For AI agents</a>.</p>
         <nav class="pager" aria-label="Previous and next page">
             

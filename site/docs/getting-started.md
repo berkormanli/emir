@@ -14,7 +14,7 @@ Install emir, then build the same small tool three ways: as a command-line progr
 bun add emir
 ```
 
-With npm, run `npm install emir`. emir is an ES module, so with Node your project needs `"type": "module"` or `.mjs`/`.mts` files.
+With npm, run `npm install emir`. emir is an ES module, so with Node your project needs `"type": "module"` or `.mjs`/`.mts` files. You can also import directly from grouped subpaths (`emir/cli`, `emir/tui`, `emir/forms`, `emir/widgets`, `emir/charts`, `emir/hybrid`) for smaller bundles and faster startup.
 
 ## Your first CLI
 

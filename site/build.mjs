@@ -368,7 +368,8 @@ function docMarkdown(slug, doc) {
 // ---------------------------------------------------------------------------
 
 function llmsHeader() {
-    const [pub, exp] = api.entryPoints;
+    const pub = api.entryPoints.find((e) => e.specifier === 'emir');
+    const exp = api.entryPoints.find((e) => e.specifier === 'emir/experimental');
     return `# emir
 
 > ${caps.description} TypeScript, ES modules only, no runtime dependencies. Runs on Bun ${caps.runtime.bun} and Node ${caps.runtime.node}. Version ${pkg.version}, early development.
@@ -376,8 +377,8 @@ function llmsHeader() {
 Key facts:
 
 - Install with \`bun add emir\` or \`npm install emir\`. ES modules only: \`require('emir')\` fails.
-- Public API: \`import { ... } from 'emir'\` (${pub.exports.length} exports). Pre-1.0, so minor releases may break it.
-- Experimental API: \`import { ... } from 'emir/experimental'\` (${exp.exports.length} exports: Accordion, Breadcrumb, Sidebar, DatePicker, ColorPicker, RichTextEditor, EnhancedForm, TabbedWindow, DashboardGrid, DraggableList, extra charts, ThemeManagerV2, AccessibilityManager, I18nSystem, RuntimeCore, RenderEngine, AdvancedContainer, EnhancedWindowManager; plus backward-compatible re-exports of components promoted to \`emir\` in 0.1.0). May change in any release.
+- Public API: \`import { ... } from 'emir'\` (${pub.exports.length} exports), or grouped subpaths for smaller chunks: \`emir/cli\`, \`emir/tui\`, \`emir/forms\`, \`emir/widgets\`, \`emir/charts\`, \`emir/hybrid\`. Pre-1.0, so minor releases may break them.
+- Experimental API: \`import { ... } from 'emir/experimental'\` (${exp.exports.length} exports: EnhancedForm, SchemaValidator, RichTextEditor, TabbedWindow, DashboardGrid, ThemeManagerV2, AccessibilityManager, I18nSystem, RuntimeCore, RenderEngine, AdvancedContainer, EnhancedWindowManager; plus backward-compatible re-exports of components promoted in 0.1.0 and 0.2.0). May change in any release.
 - Internal: everything else. Deep imports such as \`emir/dist/...\` are blocked by the package exports map. A class that exists in the GitHub source but is missing from api.json is internal; do not import it.
 - Check whether a name is exported in api.json (${SITE_URL}/api.json, also \`node_modules/emir/api.json\`).
 - The TUI needs a TTY on stdin and stdout. \`tui.start()\` rejects in CI, pipes and most sandboxes; \`HybridCLI\` falls back to CLI output there.

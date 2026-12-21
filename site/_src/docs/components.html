@@ -148,6 +148,31 @@ new Sparkline('cpu', [3, 5, 2, 8, 6], { showMin: true, showMax: true }, 30);
     <li><strong>Sparkline</strong> fits a trend into one line, with <code>showMin</code>, <code>showMax</code>, <code>showFirst</code>, <code>showLast</code>, a <code>baseline</code>, a <code>prefix</code> and <code>suffix</code>, and <code>formatValue</code>.</li>
 </ul>
 
+<h2>Core primitives and input controls</h2>
+<p>Added for day-to-day layout, feedback, scrolling, multi-line editing, multi-selection and shortcut bars.</p>
+<pre data-lang="ts">
+import { Text, Button, Spinner, TaskList, ScrollView, TextArea, MultiSelect, KeyHints } from 'emir';
+
+const heading = new Text('h1', { text: 'Deployment', bold: true, color: 'primary' });
+const deploy = new Button('go', { label: 'Deploy', variant: 'primary', onPress: () => {} });
+const spin = new Spinner('sp', { label: 'Bundling...', style: 'dots' });
+const tasks = new TaskList('tasks', { title: 'Pipeline', tasks: [{ id: 'build', title: 'Build' }] });
+const view = new ScrollView('log', { content: 'Line 1\nLine 2', showBorder: true, stickyBottom: true });
+const notes = new TextArea('notes', { placeholder: 'Release notes...', showLineNumbers: true });
+const picks = new MultiSelect('targets', { items: ['web', 'api', 'worker'], searchable: true });
+const hints = new KeyHints('hints', { hints: [{ key: 'Enter', label: 'Submit' }, { key: 'Esc', label: 'Quit' }] });
+</pre>
+<ul>
+    <li><strong>Text</strong>: styled, word-wrapped, ANSI-safe static text with alignment, padding and truncation (non-focusable).</li>
+    <li><strong>Button</strong>: standalone focusable button with variants, icon/shortcut labels, inline or bordered styles, keyboard and mouse activation.</li>
+    <li><strong>Spinner</strong>: compact animated indicator with six styles (ASCII fallback), status states (<code>succeed</code>, <code>fail</code>, <code>warn</code>, <code>reset</code>) and elapsed time (call <code>destroy()</code> to stop its timer).</li>
+    <li><strong>TaskList</strong>: multi-step checklist with nested subtasks, status glyphs, elapsed times, summary count and optional scrolling.</li>
+    <li><strong>ScrollView</strong>: scrollable viewport for text or a child component with scrollbar, keyboard/mouse wheel scrolling and <code>stickyBottom</code>.</li>
+    <li><strong>TextArea</strong>: lightweight multi-line text input with cursor navigation, line numbers, bracketed paste, <code>maxLength</code>, <code>readOnly</code> and <kbd>Ctrl+Enter</kbd> submit.</li>
+    <li><strong>MultiSelect</strong>: multi-selection list with <kbd>Space</kbd> toggle, <kbd>Ctrl+A</kbd> select/clear all, <code>minSelected</code>/<code>maxSelected</code> and <code>/</code> search with bracketed paste.</li>
+    <li><strong>KeyHints</strong>: responsive footer shortcut bar with <code>bold</code>, <code>pill</code> or <code>reverse</code> styles, priority-based dropping or wrapping (non-focusable).</li>
+</ul>
+
 <h2>Navigation, layout and productivity</h2>
 <p>Promoted from <code>emir/experimental</code> in 0.1.0 with unified <code>(id, options?, position?, size?)</code> constructors (the legacy <code>(id, position, size, config)</code> order still works).</p>
 <pre data-lang="ts">
@@ -173,4 +198,4 @@ const toast = new Toast('toasts', { manager: new ToastManager(), position: 'bott
 </ul>
 
 <h2>More components</h2>
-<p>Accordions, breadcrumbs, sidebars, date and color pickers, extra chart types and composite layouts are exported from <code>emir/experimental</code>. See <a href="extended.html">Experimental components</a>. To write your own, see <a href="custom-components.html">Custom components</a>.</p>
+<p>In 0.2.0, <code>GaugeChart</code>, <code>Heatmap</code>, <code>ScatterChart</code>, <code>StackedAreaChart</code> and <code>StreamingChart</code> moved to <code>emir/charts</code>; <code>DatePicker</code> and <code>ColorPicker</code> moved to <code>emir/forms</code>; and <code>Accordion</code>, <code>Breadcrumb</code>, <code>Sidebar</code> and <code>DraggableList</code> moved to <code>emir/widgets</code> — all with unified <code>(id, options?, position?, size?)</code> constructors and root <code>emir</code> re-exports. Remaining experimental widgets (<code>EnhancedForm</code>, <code>RichTextEditor</code>, <code>TabbedWindow</code>, <code>DashboardGrid</code>) live in <code>emir/experimental</code>. See <a href="extended.html">Experimental components</a>. To write your own, see <a href="custom-components.html">Custom components</a>.</p>

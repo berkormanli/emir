@@ -2,7 +2,7 @@ import { BaseComponent } from '../../base-component';
 import { InputEvent, Position, Size } from '../../types';
 import { ThemeManager } from '../../theme';
 import { AnsiUtils } from '../../ansi-utils';
-import { fitFrame } from '../../render-utils';
+import { fitFrame, resolveComponentArgs } from '../../render-utils';
 import {
     compactAnsi, BrailleCanvas, colorize, formatTick, formatValue, labelStyle, niceTicks, paint, placeLabels, resolveColor
 } from './chart-utils';
@@ -31,6 +31,8 @@ export interface GaugeChartConfig {
     threshold?: { value: number; color: string };
 }
 
+export type GaugeChartOptions = GaugeChartConfig;
+
 const EIGHTHS_LEFT = ['', '▏', '▎', '▍', '▌', '▋', '▊', '▉'];
 const EIGHTHS_LOWER = ['', '▁', '▂', '▃', '▄', '▅', '▆', '▇'];
 const TRACK = '░';
@@ -53,12 +55,20 @@ export class GaugeChart extends BaseComponent {
     private lastUpdate = Date.now();
     private hasRendered = false;
 
+    constructor(id: string, options?: GaugeChartOptions, position?: Position, size?: Size);
+    constructor(id: string, position: Position, size: Size, config?: GaugeChartConfig);
     constructor(
         id: string,
-        position: Position,
-        size: Size,
-        config: GaugeChartConfig = {}
+        optionsOrPosition?: GaugeChartOptions | Position,
+        positionOrSize?: Position | Size,
+        sizeOrConfig?: Size | GaugeChartConfig
     ) {
+        const { position, size, options: config } = resolveComponentArgs<GaugeChartOptions>(
+            optionsOrPosition,
+            positionOrSize,
+            sizeOrConfig,
+            (opts) => (!opts.orientation || opts.orientation === 'horizontal' ? { width: 32, height: 6 } : { width: 20, height: 10 })
+        );
         super(id, position, size);
         const min = config.min ?? 0;
         const max = config.max ?? 100;

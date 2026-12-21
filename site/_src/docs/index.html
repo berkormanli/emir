@@ -6,10 +6,14 @@
     <li><strong>A TUI framework.</strong> Full-screen terminal apps built from components: menus with nested submenus, forms with validation, tables, progress bars, flex and grid layouts, windows, dialogs and charts. emir handles raw mode, the alternate screen, the cursor, mouse reporting and cleanup.</li>
     <li><strong>Hybrid programs.</strong> One program that works as a normal CLI and, with <code>-i</code>, as an interactive TUI, with state shared between the two.</li>
 </ul>
-<p>The supported API is exported from the package root. Newer components live in a separate, experimental entry point:</p>
+<p>Import from the package root for convenience, or from grouped subpaths for smaller chunks and faster startup:</p>
 <pre data-lang="ts">
-import { CLI, Command, TUI, Menu, Form, HybridCLI } from 'emir';
-import { TabBar, Tree, CommandPalette } from 'emir/experimental';
+import { CLI, Command } from 'emir/cli';
+import { TUI, Text, Button, Spinner, ScrollView } from 'emir/tui';
+import { Form, TextInput, TextArea, MultiSelect, DatePicker } from 'emir/forms';
+import { Menu, Table, TabBar, Accordion, Tree, CommandPalette } from 'emir/widgets';
+import { BarChart, GaugeChart, Heatmap, StreamingChart } from 'emir/charts';
+import { HybridCLI } from 'emir/hybrid';
 </pre>
 
 <h2>Who it is for</h2>

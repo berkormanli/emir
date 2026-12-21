@@ -24,7 +24,8 @@
 
 // ---------------------------------------------------------------------------
 // Navigation
-// (TabBar and StatusBar were promoted to `emir` in 0.1.0; kept here for
+// (All components here were promoted to `emir/widgets` — TabBar/StatusBar in
+// 0.1.0, Accordion/Breadcrumb/Sidebar in 0.2.0 — and are kept here for
 // backward compatibility.)
 // ---------------------------------------------------------------------------
 export {
@@ -48,6 +49,8 @@ export {
 
 // ---------------------------------------------------------------------------
 // Forms
+// (DatePicker and ColorPicker were promoted to `emir/forms` in 0.2.0; kept
+// here for backward compatibility.)
 // ---------------------------------------------------------------------------
 export {
     EnhancedForm,
@@ -69,7 +72,7 @@ export {
 
 // ---------------------------------------------------------------------------
 // Productivity
-// (Promoted to `emir` in 0.1.0; kept here for backward compatibility.)
+// (Promoted to `emir/widgets` in 0.1.0; kept here for backward compatibility.)
 // ---------------------------------------------------------------------------
 export {
     Tree,
@@ -91,6 +94,8 @@ export {
 
 // ---------------------------------------------------------------------------
 // Charts
+// (All charts here were promoted to `emir/charts` in 0.2.0; kept here for
+// backward compatibility.)
 // ---------------------------------------------------------------------------
 export {
     GaugeChart,
@@ -117,8 +122,8 @@ export {
 
 // ---------------------------------------------------------------------------
 // Composite layouts
-// (SplitPane was promoted to `emir` in 0.1.0; kept here for backward
-// compatibility.)
+// (SplitPane was promoted to `emir/tui` in 0.1.0 and DraggableList to
+// `emir/widgets` in 0.2.0; kept here for backward compatibility.)
 // ---------------------------------------------------------------------------
 export {
     SplitPane,

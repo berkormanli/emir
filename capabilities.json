@@ -1,7 +1,7 @@
 {
   "$comment": "Compact, machine-readable summary of what emir can do. Every export named here is checked against api.json by tests/api-surface.test.ts. For the full export list see api.json.",
   "name": "emir",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Build command-line tools and full-screen terminal apps in TypeScript. One program can be both: run it with arguments for CLI output, or with -i for an interactive TUI that shares the same state.",
   "license": "MIT",
   "homepage": "https://emir.pulsarsoftwares.com",
@@ -30,6 +30,12 @@
   },
   "entryPoints": {
     "emir": { "stability": "public" },
+    "emir/cli": { "stability": "public" },
+    "emir/tui": { "stability": "public" },
+    "emir/forms": { "stability": "public" },
+    "emir/widgets": { "stability": "public" },
+    "emir/charts": { "stability": "public" },
+    "emir/hybrid": { "stability": "public" },
     "emir/experimental": { "stability": "experimental" },
     "emir/api.json": { "stability": "public", "kind": "data" },
     "emir/capabilities.json": { "stability": "public", "kind": "data" }
@@ -52,9 +58,9 @@
       "public": ["Menu", "CommandPalette"]
     },
     "forms": {
-      "summary": "Text, password, number, select and checkbox fields with validation.",
-      "public": ["Form", "TextInput", "PasswordInput", "NumberInput", "SelectField", "CheckboxField", "BaseFormField"],
-      "experimental": ["EnhancedForm", "SchemaValidator", "DatePicker", "ColorPicker", "RichTextEditor"]
+      "summary": "Text, multi-line text area, password, number, select, multi-select, checkbox, date picker and color picker controls with validation.",
+      "public": ["Form", "TextInput", "TextArea", "PasswordInput", "NumberInput", "SelectField", "MultiSelect", "CheckboxField", "DatePicker", "ColorPicker", "BaseFormField"],
+      "experimental": ["EnhancedForm", "SchemaValidator", "RichTextEditor"]
     },
     "tables": {
       "summary": "Sortable, selectable tables; virtualized tables for large data sets.",
@@ -65,17 +71,16 @@
       "public": ["Dialog", "Modal", "Toast", "ToastManager"]
     },
     "progress": {
-      "summary": "Determinate and indeterminate progress bars in five styles.",
-      "public": ["ProgressBar"]
+      "summary": "Determinate and indeterminate progress bars in five styles, animated spinners, and multi-step task lists.",
+      "public": ["ProgressBar", "Spinner", "TaskList"]
     },
     "charts": {
-      "summary": "Bar, line and sparkline charts drawn with Unicode block characters.",
-      "public": ["BarChart", "LineChart", "Sparkline", "Chart"],
-      "experimental": ["GaugeChart", "Heatmap", "ScatterChart", "StackedAreaChart", "StreamingChart"]
+      "summary": "Bar, line, sparkline, gauge, heatmap, scatter, stacked area and streaming charts.",
+      "public": ["BarChart", "LineChart", "Sparkline", "Chart", "GaugeChart", "Heatmap", "ScatterChart", "StackedAreaChart", "StreamingChart"]
     },
     "layout": {
-      "summary": "Box, flexbox-style rows and columns, grid tracks in fr, % and cells, and resizable split panes.",
-      "public": ["Box", "Flex", "Grid", "LayoutUtils", "SplitPane"],
+      "summary": "Box, text, button, key hints, scroll view, flexbox-style rows and columns, grid tracks in fr, % and cells, and resizable split panes.",
+      "public": ["Box", "Text", "Button", "KeyHints", "ScrollView", "Flex", "Grid", "LayoutUtils", "SplitPane"],
       "experimental": ["AdvancedContainer", "DashboardGrid"]
     },
     "windowManagement": {
@@ -85,8 +90,7 @@
     },
     "navigation": {
       "summary": "Tab bars, status bars, trees, accordions, breadcrumbs, sidebars and draggable lists.",
-      "public": ["TabBar", "StatusBar", "Tree"],
-      "experimental": ["Accordion", "Breadcrumb", "Sidebar", "DraggableList"]
+      "public": ["TabBar", "StatusBar", "Tree", "Accordion", "Breadcrumb", "Sidebar", "DraggableList"]
     },
     "logs": {
       "summary": "Virtualized log views and a filterable log viewer.",

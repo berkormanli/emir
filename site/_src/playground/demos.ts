@@ -8,13 +8,10 @@ import {
     Menu, Form, TextInput, PasswordInput, NumberInput, SelectField, CheckboxField,
     Table, Dialog, ProgressBar, BarChart, LineChart, Sparkline, Box, Flex, Grid,
     CommandPalette, Tree, LogViewer, LogLevel,
+    GaugeChart, Heatmap, StreamingChart,
+    DatePicker, ColorPicker, Accordion,
     type BaseComponent
 } from '../../../src/index';
-// Users import these from 'emir/experimental'. The playground imports their module
-// directly so the browser bundle leaves out the Node-only audio cues.
-import { GaugeChart, Heatmap, StreamingChart } from '../../../src/tui/components/charts/index';
-import { DatePicker, ColorPicker } from '../../../src/tui/components/forms/index';
-import { Accordion } from '../../../src/tui/components/navigation/index';
 import { Checklist } from '../../../examples/custom-component';
 
 export interface DemoContext {

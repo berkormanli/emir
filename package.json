@@ -1,6 +1,6 @@
 {
   "name": "emir",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Build command-line tools and full-screen terminal apps in TypeScript, for Bun and Node 18+. A CLI parser and a TUI component library that share one programming model.",
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
@@ -12,7 +12,7 @@
     "AGENTS.md"
   ],
   "scripts": {
-    "build": "rimraf dist && bun build --target=node --splitting --outdir=dist ./src/index.ts ./src/experimental.ts && bun run build:declaration",
+    "build": "rimraf dist && bun build --target=node --splitting --outdir=dist ./src/index.ts ./src/cli.ts ./src/tui.ts ./src/forms.ts ./src/widgets.ts ./src/charts.ts ./src/hybrid.ts ./src/experimental.ts && bun run build:declaration",
     "build:declaration": "tsc --emitDeclarationOnly --project tsconfig.types.json",
     "postbuild": "rimraf tsconfig.types.tsbuildinfo",
     "test": "vitest run",
@@ -49,6 +49,30 @@
     ".": {
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js"
+    },
+    "./cli": {
+      "types": "./dist/cli.d.ts",
+      "import": "./dist/cli.js"
+    },
+    "./tui": {
+      "types": "./dist/tui.d.ts",
+      "import": "./dist/tui.js"
+    },
+    "./forms": {
+      "types": "./dist/forms.d.ts",
+      "import": "./dist/forms.js"
+    },
+    "./widgets": {
+      "types": "./dist/widgets.d.ts",
+      "import": "./dist/widgets.js"
+    },
+    "./charts": {
+      "types": "./dist/charts.d.ts",
+      "import": "./dist/charts.js"
+    },
+    "./hybrid": {
+      "types": "./dist/hybrid.d.ts",
+      "import": "./dist/hybrid.js"
     },
     "./experimental": {
       "types": "./dist/experimental.d.ts",

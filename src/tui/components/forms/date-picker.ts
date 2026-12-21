@@ -2,7 +2,7 @@ import { BaseComponent } from '../../base-component';
 import { InputEvent, Position, Size } from '../../types';
 import { ThemeManager } from '../../theme';
 import { AnsiUtils } from '../../ansi-utils';
-import { fitFrame } from '../../render-utils';
+import { fitFrame, resolveComponentArgs } from '../../render-utils';
 import { Cell, CellStyle, cellsToString, center, drawBox, paint, pickFitting } from './paint';
 
 export interface DatePickerConfig {
@@ -16,6 +16,8 @@ export interface DatePickerConfig {
     highlightWeekends?: boolean;
     allowKeyboardNavigation?: boolean;
 }
+
+export type DatePickerOptions = DatePickerConfig;
 
 const MONTHS = [
     'January', 'February', 'March', 'April', 'May', 'June',
@@ -38,12 +40,20 @@ export class DatePicker extends BaseComponent {
     private inputText = '';
     private cursorPosition = 0;
 
+    constructor(id: string, options?: DatePickerOptions, position?: Position, size?: Size);
+    constructor(id: string, position: Position, size: Size, config?: DatePickerConfig);
     constructor(
         id: string,
-        position: Position,
-        size: Size,
-        config: DatePickerConfig = {}
+        optionsOrPosition?: DatePickerOptions | Position,
+        positionOrSize?: Position | Size,
+        sizeOrConfig?: Size | DatePickerConfig
     ) {
+        const { position, size, options: config } = resolveComponentArgs<DatePickerOptions>(
+            optionsOrPosition,
+            positionOrSize,
+            sizeOrConfig,
+            { width: 32, height: 12 }
+        );
         super(id, position, size);
         this.config = {
             format: config.format ?? 'YYYY-MM-DD',

@@ -18,8 +18,14 @@ emir is **ESM only**. With Node, the project needs `"type": "module"` or `.mjs`/
 
 | Import from | Stability | Use it for |
 |---|---|---|
-| `emir` | public | Everything documented: `CLI`, `Command`, `TUI`, `HybridCLI`, `Menu`, `Form`, `Table`, `VirtualizedList`/`Table`/`Log`, `Dialog`, `TabBar`, `StatusBar`, `SplitPane`, `Tree`, `CommandPalette`, `LogViewer`, `Toast`/`ToastManager`, layouts, charts |
-| `emir/experimental` | experimental | `Accordion`, `Breadcrumb`, `Sidebar`, `DatePicker`, `ColorPicker`, `RichTextEditor`, `EnhancedForm`, `TabbedWindow`, `DashboardGrid`, `DraggableList`, extra charts, `ThemeManagerV2`, `AccessibilityManager`, `I18nSystem`, `RuntimeCore`, `RenderEngine`, `EnhancedInputManager`, `RuntimeFocusManager`, `AdvancedContainer`, `EnhancedWindowManager`. May change in any release. Promoted components (`TabBar`, `StatusBar`, `SplitPane`, `Tree`, `CommandPalette`, `LogViewer`, `Toast`) remain re-exported here for backward compatibility. |
+| `emir` | public | Convenience barrel re-exporting every public subpath below |
+| `emir/cli` | public | `CLI`, `Command`, `Option`, `CommandAction` (minimal startup chunk) |
+| `emir/tui` | public | `TUI`, `TerminalController`, `AnsiUtils`, `ScreenBuffer`, `InputManager`, `FocusManager`, `ThemeManager`, `BaseComponent`, `Box`, `Flex`, `Grid`, `SplitPane`, `ScrollView`, `Text`, `Button`, `Spinner`, `TaskList`, `ProgressBar`, `KeyHints` |
+| `emir/forms` | public | `Form`, `TextInput`, `PasswordInput`, `NumberInput`, `SelectField`, `CheckboxField`, `BaseFormField`, `TextArea`, `MultiSelect`, `DatePicker`, `ColorPicker` |
+| `emir/widgets` | public | `Menu`, `Table`, `VirtualizedList`/`Table`/`Log`, `Window`, `Modal`, `Dialog`, `WindowManager`, `TabBar`, `StatusBar`, `Accordion`, `Breadcrumb`, `Sidebar`, `DraggableList`, `Tree`, `CommandPalette`, `LogViewer`, `Toast`/`ToastManager` |
+| `emir/charts` | public | `Chart`, `BarChart`, `LineChart`, `Sparkline`, `GaugeChart`, `Heatmap`, `ScatterChart`, `StackedAreaChart`, `StreamingChart` |
+| `emir/hybrid` | public | `HybridCLI`, `TUICommand`, `MenuCommand`, `FormCommand`, `TableCommand`, `ProgressCommand`, `WizardCommand`, `ConfirmCommand`, `FileSelectorCommand` |
+| `emir/experimental` | experimental | `RichTextEditor`, `EnhancedForm`, `SchemaValidator`, `TabbedWindow`, `DashboardGrid`, `ThemeManagerV2`, `AccessibilityManager`, `I18nSystem`, `AnimationSystem`, `AudioSystem`, `RuntimeCore`, `RenderEngine`, `EnhancedInputManager`, `RuntimeFocusManager`, `AdvancedContainer`, `EnhancedWindowManager`. May change in any release. Promoted components from `0.1.0`/`0.2.0` remain re-exported here for backward compatibility. |
 | anything else | internal | Never. `emir/dist/...` and `emir/src/...` are blocked by the package `exports` map. |
 
 **Before importing a name, check that it is exported.** Look it up in `node_modules/emir/api.json`: each entry point lists its exports with `name`, `kind` and `module`. If a class exists in the GitHub source but not in `api.json`, it is internal. Do not copy it into the project or reach for it with a deep import; use an exported alternative, or ask the user.
@@ -89,9 +95,14 @@ new Dialog(id, options)                       // then dialog.show()
 new BarChart(id, data, options, size)
 new Sparkline(id, values, options, width)
 new Box(id, options) / new Flex(id, options) / new Grid(id, options)
+new Text(id, textOrOptions) / new Button(id, labelOrOptions) / new KeyHints(id, options)
+new Spinner(id, options) / new TaskList(id, options) / new ScrollView(id, options)
+new TextArea(id, options) / new MultiSelect(id, options)
 new TabBar(id, options) / new StatusBar(id, options) / new SplitPane(id, options)
 new Tree(id, options) / new CommandPalette(id, options) / new LogViewer(id, options) / new Toast(id, options)
-new Accordion(id, position, size, config)     // remaining emir/experimental components
+new Accordion(id, options) / new Breadcrumb(id, options) / new Sidebar(id, options) / new DraggableList(id, options)
+new DatePicker(id, options) / new ColorPicker(id, options) / new GaugeChart(id, options)
+new EnhancedForm(id, position, size, config)  // remaining emir/experimental components
 ```
 
 ### Keyboard input and focus

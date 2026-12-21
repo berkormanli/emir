@@ -12,8 +12,8 @@ No runtime dependencies. Website and docs: <https://emir.pulsarsoftwares.com>.
 
 | | |
 |---|---|
-| Development stage | Early development (`0.1.0`) |
-| API stability | `emir`: public, but pre-1.0, so minor releases may break it. `emir/experimental`: may change in any release. |
+| Development stage | Early development (`0.2.0`) |
+| API stability | `emir` & subpaths (`cli`, `tui`, `forms`, `widgets`, `charts`, `hybrid`): public, pre-1.0 (minor releases may break them). `emir/experimental`: may change in any release. |
 | Runtimes | Bun 1.0+ and Node.js 18+, ES modules only |
 | CI | Builds on Linux, macOS and Windows |
 | License | MIT |
@@ -40,11 +40,16 @@ No runtime dependencies. Website and docs: <https://emir.pulsarsoftwares.com>.
 bun add emir
 ```
 
-The supported API is exported from the package root. Newer components are in `emir/experimental`:
+Import from the package root for convenience, or from a grouped subpath (`emir/cli`, `emir/tui`, `emir/forms`, `emir/widgets`, `emir/charts`, `emir/hybrid`) for smaller chunks and faster startup:
 
 ```ts
-import { CLI, Command, TUI, Menu, Form, TabBar, Tree, CommandPalette, HybridCLI } from 'emir';
-import { Accordion, DatePicker, GaugeChart } from 'emir/experimental';
+import { CLI, Command } from 'emir/cli';
+import { TUI, Text, Button, Spinner, ScrollView, SplitPane } from 'emir/tui';
+import { Form, TextInput, TextArea, MultiSelect, DatePicker, ColorPicker } from 'emir/forms';
+import { Menu, Table, Dialog, TabBar, Accordion, Tree, CommandPalette, LogViewer } from 'emir/widgets';
+import { BarChart, LineChart, Sparkline, GaugeChart, Heatmap, StreamingChart } from 'emir/charts';
+import { HybridCLI, FormCommand } from 'emir/hybrid';
+import { EnhancedForm, RichTextEditor, RuntimeCore } from 'emir/experimental';
 ```
 
 ## CLI
@@ -345,13 +350,22 @@ Ready-made TUI commands: `MenuCommand`, `FormCommand`, `TableCommand`, `Progress
 
 ## Runtime core and extended components
 
-The root `emir` entry point also exports `TabBar`, `StatusBar`, `SplitPane`, `Tree`, `CommandPalette`, `LogViewer`, `Toast`/`ToastManager`, and virtualized lists, tables and logs (`VirtualizedList`, `VirtualizedTable`, `VirtualizedLog`).
+The root `emir` entry point re-exports every grouped subpath:
 
-More components and lower-level systems are exported from `emir/experimental`:
+| Entry point | Contents |
+|---|---|
+| `emir/cli` | `CLI`, `Command`, `Option`, `CommandAction` (minimal cold-start chunk) |
+| `emir/tui` | `TUI`, `TerminalController`, `AnsiUtils`, `ScreenBuffer`, `InputManager`, `FocusManager`, `ThemeManager`, `BaseComponent`, `Box`, `Flex`, `Grid`, `SplitPane`, `ScrollView`, `Text`, `Button`, `Spinner`, `TaskList`, `ProgressBar`, `KeyHints` |
+| `emir/forms` | `Form`, `TextInput`, `PasswordInput`, `NumberInput`, `SelectField`, `CheckboxField`, `BaseFormField`, `TextArea`, `MultiSelect`, `DatePicker`, `ColorPicker` |
+| `emir/widgets` | `Menu`, `Table`, `VirtualizedList`/`Table`/`Log`, `Window`, `Modal`, `Dialog`, `WindowManager`, `TabBar`, `StatusBar`, `Accordion`, `Breadcrumb`, `Sidebar`, `DraggableList`, `Tree`, `CommandPalette`, `LogViewer`, `Toast`/`ToastManager` |
+| `emir/charts` | `Chart`, `BarChart`, `LineChart`, `Sparkline`, `GaugeChart`, `Heatmap`, `ScatterChart`, `StackedAreaChart`, `StreamingChart` |
+| `emir/hybrid` | `HybridCLI`, `TUICommand`, `MenuCommand`, `FormCommand`, `TableCommand`, `ProgressCommand`, `WizardCommand`, `ConfirmCommand`, `FileSelectorCommand` |
+
+Remaining experimental components and lower-level systems are exported from `emir/experimental`:
 
 - `RuntimeCore`, with `Scheduler` (tasks and animations), `EventBus`, `StateStore`, `RuntimeDiagnostics`, `EnhancedInputManager` (keymaps, macros, input modes), and `RuntimeFocusManager` (container-based focus, separate from `FocusManager` used by `TUI`). See [site/docs/runtime.md](site/docs/runtime.md).
 - `RenderEngine`, `RenderBuffer` (ANSI-aware dirty regions) and `FrameThrottler`; `AdvancedContainer`; and `EnhancedWindowManager` (snapping and tiling).
-- Accordions, breadcrumbs, sidebars, schema-driven forms, date and color pickers, a rich text editor, extra charts (gauge, heatmap, scatter, stacked area, streaming), tabbed windows, dashboard grids and draggable lists, plus the v2 theme manager, accessibility, i18n, animation and audio-cue systems. See [site/docs/extended.md](site/docs/extended.md). (The seven components promoted to `emir` in `0.1.0` remain re-exported from `emir/experimental` for backward compatibility.)
+- `EnhancedForm`, `SchemaValidator`, `RichTextEditor`, `TabbedWindow`, and `DashboardGrid`, plus the v2 theme manager, accessibility, i18n, animation and audio-cue systems. See [site/docs/extended.md](site/docs/extended.md). (Components promoted in `0.1.0` and `0.2.0` remain re-exported from `emir/experimental` for backward compatibility.)
 
 ## API stability: public, experimental, internal
 

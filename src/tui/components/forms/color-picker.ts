@@ -2,7 +2,7 @@ import { BaseComponent } from '../../base-component';
 import { InputEvent, Position, Size } from '../../types';
 import { ThemeManager } from '../../theme';
 import { AnsiUtils } from '../../ansi-utils';
-import { fitFrame } from '../../render-utils';
+import { fitFrame, resolveComponentArgs } from '../../render-utils';
 import { Cell, cellsToString, drawBox, paint, pickFitting, RGB } from './paint';
 
 export interface ColorPickerConfig {
@@ -13,6 +13,8 @@ export interface ColorPickerConfig {
     allowCustomInput?: boolean;
     showAlpha?: boolean;
 }
+
+export type ColorPickerOptions = ColorPickerConfig;
 
 export interface ColorValue {
     r: number;
@@ -43,12 +45,20 @@ export class ColorPicker extends BaseComponent {
     private inputText = '';
     private inputError = false;
 
+    constructor(id: string, options?: ColorPickerOptions, position?: Position, size?: Size);
+    constructor(id: string, position: Position, size: Size, config?: ColorPickerConfig);
     constructor(
         id: string,
-        position: Position,
-        size: Size,
-        config: ColorPickerConfig = {}
+        optionsOrPosition?: ColorPickerOptions | Position,
+        positionOrSize?: Position | Size,
+        sizeOrConfig?: Size | ColorPickerConfig
     ) {
+        const { position, size, options: config } = resolveComponentArgs<ColorPickerOptions>(
+            optionsOrPosition,
+            positionOrSize,
+            sizeOrConfig,
+            { width: 44, height: 14 }
+        );
         super(id, position, size);
         this.config = {
             format: config.format ?? 'hex',

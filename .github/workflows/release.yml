@@ -41,7 +41,7 @@ jobs:
 
     - name: Smoke test Node ESM imports
       run: |
-        node -e "Promise.all([import('./dist/index.js'), import('./dist/experimental.js')]).then(([r, e]) => { if (!r.CLI || !r.TUI || !r.HybridCLI || !e.RuntimeCore || !e.TabBar) process.exit(1); console.log('ESM OK:', Object.keys(r).length, Object.keys(e).length); })"
+        node -e "Promise.all([import('./dist/index.js'), import('./dist/cli.js'), import('./dist/tui.js'), import('./dist/forms.js'), import('./dist/widgets.js'), import('./dist/charts.js'), import('./dist/hybrid.js'), import('./dist/experimental.js')]).then(([r, cli, tui, forms, widgets, charts, hybrid, exp]) => { if (!r.CLI || !cli.CLI || !tui.TUI || !forms.Form || !widgets.Menu || !charts.GaugeChart || !hybrid.HybridCLI || !exp.RuntimeCore) process.exit(1); console.log('ESM OK:', Object.keys(r).length, Object.keys(cli).length, Object.keys(tui).length, Object.keys(forms).length, Object.keys(widgets).length, Object.keys(charts).length, Object.keys(hybrid).length, Object.keys(exp).length); })"
 
     - name: Publish to npm
       if: env.NODE_AUTH_TOKEN != ''

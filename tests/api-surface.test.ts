@@ -3,6 +3,12 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { buildApiSurface, serialize, ENTRY_POINTS } from '../scripts/api-surface';
 import * as root from '../src/index';
+import * as cli from '../src/cli';
+import * as tui from '../src/tui';
+import * as forms from '../src/forms';
+import * as widgets from '../src/widgets';
+import * as charts from '../src/charts';
+import * as hybrid from '../src/hybrid';
 import * as experimental from '../src/experimental';
 
 const ROOT = join(__dirname, '..');
@@ -13,6 +19,12 @@ const caps = readJSON('capabilities.json');
 
 const runtimeModules: Record<string, Record<string, unknown>> = {
     'emir': root,
+    'emir/cli': cli,
+    'emir/tui': tui,
+    'emir/forms': forms,
+    'emir/widgets': widgets,
+    'emir/charts': charts,
+    'emir/hybrid': hybrid,
     'emir/experimental': experimental
 };
 
@@ -41,7 +53,8 @@ describe('api.json', () => {
     });
 
     it('keeps experimental names from shadowing public ones', () => {
-        const [publicEntry, experimentalEntry] = api.entryPoints;
+        const publicEntry = api.entryPoints.find((e: { specifier: string }) => e.specifier === 'emir');
+        const experimentalEntry = api.entryPoints.find((e: { specifier: string }) => e.specifier === 'emir/experimental');
         const publicByName = new Map<string, { name: string; kind: string; module: string }>(
             publicEntry.exports.map((e: { name: string; kind: string; module: string }) => [e.name, e])
         );
@@ -57,6 +70,16 @@ describe('api.json', () => {
             })
             .map((e: { name: string }) => e.name);
         expect(clashes).toEqual([]);
+    });
+
+    it('re-exports every public subpath runtime value identically from root emir', () => {
+        const subpaths = ['emir/cli', 'emir/tui', 'emir/forms', 'emir/widgets', 'emir/charts', 'emir/hybrid'];
+        for (const specifier of subpaths) {
+            const mod = runtimeModules[specifier];
+            for (const [name, value] of Object.entries(mod)) {
+                expect(runtimeModules.emir[name], `${specifier}:${name}`).toBe(value);
+            }
+        }
     });
 });
 

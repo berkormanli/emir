@@ -3,7 +3,7 @@ import { InputEvent, Position, Size } from '../../types';
 import { ColorScheme, ThemeManager } from '../../theme';
 import { AnsiUtils } from '../../ansi-utils';
 import { getMouseEvent } from '../../input-manager';
-import { fitFrame } from '../../render-utils';
+import { fitFrame, resolveComponentArgs } from '../../render-utils';
 
 export interface SidebarItem {
     id: string;
@@ -31,7 +31,10 @@ export interface SidebarConfig {
     minWidth?: number;
     maxWidth?: number;
     animationDuration?: number;
+    items?: SidebarItem[];
 }
+
+export type SidebarOptions = SidebarConfig;
 
 interface FlatItem {
     item: SidebarItem;
@@ -54,7 +57,7 @@ interface Style {
 export class Sidebar extends BaseComponent {
     private items: SidebarItem[] = [];
     private selectedId: string | null = null;
-    private config: Required<SidebarConfig>;
+    private config: Required<Omit<SidebarConfig, 'items'>>;
     private theme: ThemeManager;
     private expandedIds: Set<string> = new Set();
     private isResizing = false;
@@ -66,12 +69,20 @@ export class Sidebar extends BaseComponent {
     /** False after a wheel scroll, so render() doesn't scroll back to the selection; any key turns it on again. */
     private followSelection = true;
 
+    constructor(id: string, options?: SidebarOptions, position?: Position, size?: Size);
+    constructor(id: string, position: Position, size: Size, config?: SidebarConfig);
     constructor(
         id: string,
-        position: Position,
-        size: Size,
-        config: SidebarConfig = {}
+        optionsOrPosition?: SidebarOptions | Position,
+        positionOrSize?: Position | Size,
+        sizeOrConfig?: Size | SidebarConfig
     ) {
+        const { position, size, options: config } = resolveComponentArgs<SidebarOptions>(
+            optionsOrPosition,
+            positionOrSize,
+            sizeOrConfig,
+            (opts) => ({ width: opts.width ?? 28, height: 20 })
+        );
         super(id, position, size);
         this.config = {
             position: config.position ?? 'left',
@@ -89,6 +100,9 @@ export class Sidebar extends BaseComponent {
         this.theme = ThemeManager.getInstance();
         this.currentWidth = size.width;
         this.isCollapsed = this.config.defaultCollapsed;
+        if (config.items) {
+            for (const item of config.items) this.addItem(item);
+        }
     }
 
     addItem(item: SidebarItem, parentId?: string): void {

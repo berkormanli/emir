@@ -4,14 +4,14 @@ A wider set of widgets, exported from emir/experimental. They work today, but th
 
 > **Warning:** experimental Pin an exact version of emir if you depend on these, and check the release notes when you upgrade. Everything on this page builds on the public API: each component extends `BaseComponent` and works with `TUI` and the layout containers. See [Project status](https://emir.pulsarsoftwares.com/docs/status.html#three-levels-of-api) for what the stability levels promise.
 
-> **Note:** **Promoted in 0.1.0:** `TabBar`, `StatusBar`, `SplitPane`, `Tree`, `CommandPalette`, `LogViewer`, and `Toast`/`ToastManager` moved to the public `emir` entry point with unified `(id, options?, position?, size?)` constructors. See [Components](https://emir.pulsarsoftwares.com/docs/components.html#navigation-layout-and-productivity). They remain re-exported from `emir/experimental` for backward compatibility.
+> **Note:** **Promoted in 0.1.0 & 0.2.0:** Navigation, productivity, extra chart, and picker components (`TabBar`, `StatusBar`, `SplitPane`, `Tree`, `CommandPalette`, `LogViewer`, `Toast`/`ToastManager`, `Accordion`, `Breadcrumb`, `Sidebar`, `DraggableList`, `DatePicker`, `ColorPicker`, `GaugeChart`, `Heatmap`, `ScatterChart`, `StackedAreaChart`, `StreamingChart`) are now public in grouped subpaths (`emir/tui`, `emir/forms`, `emir/widgets`, `emir/charts`) and root `emir` with unified `(id, options?, position?, size?)` constructors. They remain re-exported from `emir/experimental` for backward compatibility.
 
 ```ts
-import { Accordion, DatePicker, GaugeChart } from 'emir/experimental';
+import { EnhancedForm, RichTextEditor, DashboardGrid } from 'emir/experimental';
 
-const accordion = new Accordion('faq', { x: 0, y: 0 }, { width: 50, height: 12 });
-const date = new DatePicker('due', { x: 0, y: 0 }, { width: 32, height: 10 });
-const gauge = new GaugeChart('cpu', { x: 0, y: 0 }, { width: 24, height: 8 });
+const form = new EnhancedForm('form', { x: 0, y: 0 }, { width: 50, height: 14 }, { fields: [] });
+const editor = new RichTextEditor('ed', { x: 0, y: 0 }, { width: 60, height: 16 });
+const grid = new DashboardGrid('dash', { x: 0, y: 0 }, { width: 80, height: 24 });
 ```
 
 Remaining experimental components take `(id, position, size, options)`, unlike the core components. To see them all running, clone the repository and run `bun examples/component-library-demo.ts`.
@@ -20,19 +20,15 @@ Some type names are aliased so they don't clash with root exports: `PaletteComma
 
 ## Navigation
 
-| Component | Highlights |
-| --- | --- |
-| `Accordion` | Collapsible and nested sections, one or many open at once |
-| `Breadcrumb` | Collapsing overflow, dropdowns and custom separators |
-| `Sidebar` | Resizable and collapsible panels with nested items and badges |
+`TabBar`, `StatusBar`, `Accordion`, `Breadcrumb`, and `Sidebar` are now public in `emir/widgets` (and root `emir`). They remain re-exported from `emir/experimental` for backward compatibility.
 
 ## Forms
+
+`DatePicker` and `ColorPicker` are now public in `emir/forms` (and root `emir`).
 
 | Component | Highlights |
 | --- | --- |
 | `EnhancedForm`, `SchemaValidator` | Schema-driven forms with conditional fields and real-time validation |
-| `DatePicker` | Calendar view, formats, week numbers and disabled dates |
-| `ColorPicker` | Hex, RGB and HSL, with palettes and a preview |
 | `RichTextEditor` | Word wrap or horizontal scrolling, line numbers, selection, copy and paste, undo and redo |
 
 ```ts
@@ -54,21 +50,16 @@ Try the [live dashboard](https://emir.pulsarsoftwares.com/playground.html#dashbo
 
 ## Charts
 
-| Component | Highlights |
-| --- | --- |
-| `GaugeChart` | Horizontal, vertical or a circular braille ring, with thresholds and colored zones |
-| `Heatmap` | Background-colored cells on a sequential scale (viridis by default), a gradient legend, and shade characters without color |
-| `ScatterChart` | Several series with a legend, regression lines with R², zoom and pan |
-| `StackedAreaChart` | Stacked or overlaid areas with smooth boundaries, category x values, live updates |
-| `StreamingChart` | A continuous braille line over buffered live data, with a one-row statistics header |
+`GaugeChart`, `Heatmap`, `ScatterChart`, `StackedAreaChart`, and `StreamingChart` are now public in `emir/charts` (and root `emir`). They remain re-exported from `emir/experimental` for backward compatibility.
 
 ## Composite
+
+`SplitPane` is now public in `emir/tui` and `DraggableList` in `emir/widgets`.
 
 | Component | Highlights |
 | --- | --- |
 | `TabbedWindow` | A window with tabs of content |
 | `DashboardGrid` | A grid of widgets for dashboards |
-| `DraggableList` | Reorder items with the keyboard or mouse |
 
 ## Theming, accessibility and i18n
 

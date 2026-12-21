@@ -2,7 +2,7 @@ import { BaseComponent } from '../../base-component';
 import { InputEvent, Position, Size } from '../../types';
 import { ThemeManager } from '../../theme';
 import { AnsiUtils } from '../../ansi-utils';
-import { fitFrame } from '../../render-utils';
+import { fitFrame, resolveComponentArgs } from '../../render-utils';
 import {
     compactAnsi, type RGB, colorize, formatTick, labelStyle, luminance, paint, placeLabels, rampColor, resolveColor, toRGB
 } from './chart-utils';
@@ -32,6 +32,8 @@ export interface HeatmapConfig {
     showCoordinates?: boolean;
     colorScale?: ColorScale;
 }
+
+export type HeatmapOptions = HeatmapConfig;
 
 interface HeatmapLayout {
     xs: number[];
@@ -73,12 +75,20 @@ export class Heatmap extends BaseComponent {
     private autoCellHeight: boolean;
     private lookup = new Map<string, HeatmapDataPoint>();
 
+    constructor(id: string, options?: HeatmapOptions, position?: Position, size?: Size);
+    constructor(id: string, position: Position, size: Size, config?: HeatmapConfig);
     constructor(
         id: string,
-        position: Position,
-        size: Size,
-        config: HeatmapConfig = {}
+        optionsOrPosition?: HeatmapOptions | Position,
+        positionOrSize?: Position | Size,
+        sizeOrConfig?: Size | HeatmapConfig
     ) {
+        const { position, size, options: config } = resolveComponentArgs<HeatmapOptions>(
+            optionsOrPosition,
+            positionOrSize,
+            sizeOrConfig,
+            { width: 50, height: 14 }
+        );
         super(id, position, size);
         this.config = {
             showGrid: config.showGrid ?? true,

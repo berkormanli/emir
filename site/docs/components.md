@@ -167,6 +167,32 @@ new Sparkline('cpu', [3, 5, 2, 8, 6], { showMin: true, showMax: true }, 30);
 - **LineChart** draws one or more series with axes, interpolation and point markers.
 - **Sparkline** fits a trend into one line, with `showMin`, `showMax`, `showFirst`, `showLast`, a `baseline`, a `prefix` and `suffix`, and `formatValue`.
 
+## Core primitives and input controls
+
+Added for day-to-day layout, feedback, scrolling, multi-line editing, multi-selection and shortcut bars.
+
+```ts
+import { Text, Button, Spinner, TaskList, ScrollView, TextArea, MultiSelect, KeyHints } from 'emir';
+
+const heading = new Text('h1', { text: 'Deployment', bold: true, color: 'primary' });
+const deploy = new Button('go', { label: 'Deploy', variant: 'primary', onPress: () => {} });
+const spin = new Spinner('sp', { label: 'Bundling...', style: 'dots' });
+const tasks = new TaskList('tasks', { title: 'Pipeline', tasks: [{ id: 'build', title: 'Build' }] });
+const view = new ScrollView('log', { content: 'Line 1\nLine 2', showBorder: true, stickyBottom: true });
+const notes = new TextArea('notes', { placeholder: 'Release notes...', showLineNumbers: true });
+const picks = new MultiSelect('targets', { items: ['web', 'api', 'worker'], searchable: true });
+const hints = new KeyHints('hints', { hints: [{ key: 'Enter', label: 'Submit' }, { key: 'Esc', label: 'Quit' }] });
+```
+
+- **Text**: styled, word-wrapped, ANSI-safe static text with alignment, padding and truncation (non-focusable).
+- **Button**: standalone focusable button with variants, icon/shortcut labels, inline or bordered styles, keyboard and mouse activation.
+- **Spinner**: compact animated indicator with six styles (ASCII fallback), status states (`succeed`, `fail`, `warn`, `reset`) and elapsed time (call `destroy()` to stop its timer).
+- **TaskList**: multi-step checklist with nested subtasks, status glyphs, elapsed times, summary count and optional scrolling.
+- **ScrollView**: scrollable viewport for text or a child component with scrollbar, keyboard/mouse wheel scrolling and `stickyBottom`.
+- **TextArea**: lightweight multi-line text input with cursor navigation, line numbers, bracketed paste, `maxLength`, `readOnly` and Ctrl+Enter submit.
+- **MultiSelect**: multi-selection list with Space toggle, Ctrl+A select/clear all, `minSelected`/`maxSelected` and `/` search with bracketed paste.
+- **KeyHints**: responsive footer shortcut bar with `bold`, `pill` or `reverse` styles, priority-based dropping or wrapping (non-focusable).
+
 ## Navigation, layout and productivity
 
 Promoted from `emir/experimental` in 0.1.0 with unified `(id, options?, position?, size?)` constructors (the legacy `(id, position, size, config)` order still works).
@@ -194,7 +220,7 @@ const toast = new Toast('toasts', { manager: new ToastManager(), position: 'bott
 
 ## More components
 
-Accordions, breadcrumbs, sidebars, date and color pickers, extra chart types and composite layouts are exported from `emir/experimental`. See [Experimental components](https://emir.pulsarsoftwares.com/docs/extended.html). To write your own, see [Custom components](https://emir.pulsarsoftwares.com/docs/custom-components.html).
+In 0.2.0, `GaugeChart`, `Heatmap`, `ScatterChart`, `StackedAreaChart` and `StreamingChart` moved to `emir/charts`; `DatePicker` and `ColorPicker` moved to `emir/forms`; and `Accordion`, `Breadcrumb`, `Sidebar` and `DraggableList` moved to `emir/widgets` — all with unified `(id, options?, position?, size?)` constructors and root `emir` re-exports. Remaining experimental widgets (`EnhancedForm`, `RichTextEditor`, `TabbedWindow`, `DashboardGrid`) live in `emir/experimental`. See [Experimental components](https://emir.pulsarsoftwares.com/docs/extended.html). To write your own, see [Custom components](https://emir.pulsarsoftwares.com/docs/custom-components.html).
 
 ---
 Source: https://emir.pulsarsoftwares.com/docs/components.html

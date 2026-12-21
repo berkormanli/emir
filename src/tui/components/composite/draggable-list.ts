@@ -2,7 +2,7 @@ import { BaseComponent } from '../../base-component';
 import { InputEvent, Position, Size } from '../../types';
 import { ThemeManager } from '../../theme';
 import { AnsiUtils } from '../../ansi-utils';
-import { fitFrame } from '../../render-utils';
+import { fitFrame, resolveComponentArgs } from '../../render-utils';
 
 export interface ListItem {
     id: string;
@@ -24,7 +24,10 @@ export interface DraggableListConfig {
     itemHeight?: number;
     maxItems?: number;
     placeholderText?: string;
+    items?: ListItem[];
 }
+
+export type DraggableListOptions = DraggableListConfig;
 
 /**
  * A reorderable list.
@@ -41,19 +44,27 @@ export class DraggableList extends BaseComponent {
     /** The cursor row. */
     private selectedIndex = 0;
     private selectedIds: Set<string> = new Set();
-    private config: Required<DraggableListConfig>;
+    private config: Required<Omit<DraggableListConfig, 'items'>>;
     private theme: ThemeManager;
     private draggedItem: ListItem | null = null;
     private dragStartIndex = -1;
     private dropIndex = -1;
     private scrollOffset = 0;
 
+    constructor(id: string, options?: DraggableListOptions, position?: Position, size?: Size);
+    constructor(id: string, position: Position, size: Size, config?: DraggableListConfig);
     constructor(
         id: string,
-        position: Position,
-        size: Size,
-        config: DraggableListConfig = {}
+        optionsOrPosition?: DraggableListOptions | Position,
+        positionOrSize?: Position | Size,
+        sizeOrConfig?: Size | DraggableListConfig
     ) {
+        const { position, size, options: config } = resolveComponentArgs<DraggableListOptions>(
+            optionsOrPosition,
+            positionOrSize,
+            sizeOrConfig,
+            { width: 44, height: 14 }
+        );
         super(id, position, size);
         this.config = {
             multiSelect: config.multiSelect ?? false,
@@ -68,6 +79,9 @@ export class DraggableList extends BaseComponent {
             placeholderText: config.placeholderText ?? 'Drag items here'
         };
         this.theme = ThemeManager.getInstance();
+        if (config.items) {
+            for (const item of config.items) this.addItem(item);
+        }
     }
 
     addItem(item: ListItem, index?: number): void {

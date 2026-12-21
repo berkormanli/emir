@@ -2,7 +2,7 @@ import { BaseComponent } from '../../base-component';
 import { InputEvent, Position, Size } from '../../types';
 import { ThemeManager } from '../../theme';
 import { AnsiUtils } from '../../ansi-utils';
-import { fitFrame } from '../../render-utils';
+import { fitFrame, resolveComponentArgs } from '../../render-utils';
 import {
     compactAnsi, BrailleCanvas, SERIES_PALETTE, axisStyle, colorize, formatTick, labelStyle, niceTicks, paint, placeLabels, resolveColor,
     type ColorSpec, type Ticks
@@ -34,6 +34,8 @@ export interface StackedAreaChartConfig {
     height?: number;
     padding?: number;
 }
+
+export type StackedAreaChartOptions = StackedAreaChartConfig;
 
 interface AreaLayout {
     top: number;
@@ -69,12 +71,20 @@ export class StackedAreaChart extends BaseComponent {
     private hoveredPoint: { series: string; point: DataPoint } | null = null;
     private hoveredColumn: number | null = null;
 
+    constructor(id: string, options?: StackedAreaChartOptions, position?: Position, size?: Size);
+    constructor(id: string, position: Position, size: Size, config?: StackedAreaChartConfig);
     constructor(
         id: string,
-        position: Position,
-        size: Size,
-        config: StackedAreaChartConfig = {}
+        optionsOrPosition?: StackedAreaChartOptions | Position,
+        positionOrSize?: Position | Size,
+        sizeOrConfig?: Size | StackedAreaChartConfig
     ) {
+        const { position, size, options: config } = resolveComponentArgs<StackedAreaChartOptions>(
+            optionsOrPosition,
+            positionOrSize,
+            sizeOrConfig,
+            { width: 56, height: 16 }
+        );
         super(id, position, size);
         this.config = {
             stacked: config.stacked ?? true,

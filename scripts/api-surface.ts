@@ -28,7 +28,43 @@ export const ENTRY_POINTS: Array<{ specifier: string; source: string; stability:
         specifier: 'emir',
         source: 'src/index.ts',
         stability: 'public',
-        description: 'Supported API. Before 1.0, breaking changes are possible in minor releases and are listed in the release notes.'
+        description: 'Supported API barrel re-exporting all grouped public subpaths. Before 1.0, breaking changes are possible in minor releases and are listed in the release notes.'
+    },
+    {
+        specifier: 'emir/cli',
+        source: 'src/cli.ts',
+        stability: 'public',
+        description: 'CLI parser (`CLI`, `Command`, `Option`, `CommandAction`) with minimal startup overhead.'
+    },
+    {
+        specifier: 'emir/tui',
+        source: 'src/tui.ts',
+        stability: 'public',
+        description: 'Core TUI runtime, terminal controller, input/focus/themes, layout containers, and foundational primitives.'
+    },
+    {
+        specifier: 'emir/forms',
+        source: 'src/forms.ts',
+        stability: 'public',
+        description: 'Forms, input fields, `TextArea`, `MultiSelect`, `DatePicker` and `ColorPicker`.'
+    },
+    {
+        specifier: 'emir/widgets',
+        source: 'src/widgets.ts',
+        stability: 'public',
+        description: 'Menus, tables, virtualized views, windows, dialogs, navigation bars, trees, command palette, log viewer and toasts.'
+    },
+    {
+        specifier: 'emir/charts',
+        source: 'src/charts.ts',
+        stability: 'public',
+        description: 'Bar, line, sparkline, gauge, heatmap, scatter, stacked area and streaming charts.'
+    },
+    {
+        specifier: 'emir/hybrid',
+        source: 'src/hybrid.ts',
+        stability: 'public',
+        description: '`HybridCLI` and ready-made interactive TUI commands sharing state with CLI commands.'
     },
     {
         specifier: 'emir/experimental',
@@ -112,7 +148,7 @@ export function buildApiSurface() {
         name: pkg.name,
         version: pkg.version,
         stabilityLevels: {
-            public: 'Import from "emir". Supported and documented.',
+            public: 'Import from "emir" or a grouped subpath ("emir/cli", "emir/tui", "emir/forms", "emir/widgets", "emir/charts", "emir/hybrid"). Supported and documented.',
             experimental: 'Import from "emir/experimental". Works, but may change in any release.',
             internal: 'Not importable: the package exports map blocks deep imports such as "emir/dist/...". Do not depend on these modules.'
         },

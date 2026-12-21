@@ -2,7 +2,7 @@ import { BaseComponent } from '../../base-component';
 import { InputEvent, Position, Size } from '../../types';
 import { ThemeManager } from '../../theme';
 import { AnsiUtils } from '../../ansi-utils';
-import { fitFrame } from '../../render-utils';
+import { fitFrame, resolveComponentArgs } from '../../render-utils';
 import {
     compactAnsi, BrailleCanvas, SERIES_PALETTE, axisStyle, colorize, formatTick, labelStyle, niceTicks, paint, placeLabels, resolveColor,
     type ColorSpec, type Ticks
@@ -43,6 +43,8 @@ export interface ScatterChartConfig {
     padding?: number;
 }
 
+export type ScatterChartOptions = ScatterChartConfig;
+
 interface ScatterLayout {
     top: number;          // rows above the plot (caption / legend)
     plotX: number;        // first plot column
@@ -76,12 +78,20 @@ export class ScatterChart extends BaseComponent {
     private panX = 0;
     private panY = 0;
 
+    constructor(id: string, options?: ScatterChartOptions, position?: Position, size?: Size);
+    constructor(id: string, position: Position, size: Size, config?: ScatterChartConfig);
     constructor(
         id: string,
-        position: Position,
-        size: Size,
-        config: ScatterChartConfig = {}
+        optionsOrPosition?: ScatterChartOptions | Position,
+        positionOrSize?: Position | Size,
+        sizeOrConfig?: Size | ScatterChartConfig
     ) {
+        const { position, size, options: config } = resolveComponentArgs<ScatterChartOptions>(
+            optionsOrPosition,
+            positionOrSize,
+            sizeOrConfig,
+            { width: 56, height: 16 }
+        );
         super(id, position, size);
         this.config = {
             showGrid: config.showGrid ?? true,

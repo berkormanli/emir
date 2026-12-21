@@ -3,7 +3,7 @@ import { InputEvent, Position, Size } from '../../types';
 import { ColorScheme, ThemeManager } from '../../theme';
 import { AnsiUtils } from '../../ansi-utils';
 import { getMouseEvent } from '../../input-manager';
-import { fitFrame, wrapText } from '../../render-utils';
+import { fitFrame, resolveComponentArgs, wrapText } from '../../render-utils';
 
 export interface AccordionItem {
     id: string;
@@ -24,7 +24,10 @@ export interface AccordionConfig {
     collapsible?: boolean;
     wrapContent?: boolean;
     showBorders?: boolean;
+    items?: AccordionItem[];
 }
+
+export type AccordionOptions = AccordionConfig;
 
 interface FlatItem {
     item: AccordionItem;
@@ -52,16 +55,24 @@ export class Accordion extends BaseComponent {
     private scrollTop = 0;
     /** False after a wheel scroll, so render() doesn't scroll back to the selection; any key turns it on again. */
     private followSelection = true;
-    private config: Required<AccordionConfig>;
+    private config: Required<Omit<AccordionConfig, 'items'>>;
     private theme: ThemeManager;
     private lastLines: DisplayLine[] = [];
 
+    constructor(id: string, options?: AccordionOptions, position?: Position, size?: Size);
+    constructor(id: string, position: Position, size: Size, config?: AccordionConfig);
     constructor(
         id: string,
-        position: Position,
-        size: Size,
-        config: AccordionConfig = {}
+        optionsOrPosition?: AccordionOptions | Position,
+        positionOrSize?: Position | Size,
+        sizeOrConfig?: Size | AccordionConfig
     ) {
+        const { position, size, options: config } = resolveComponentArgs<AccordionOptions>(
+            optionsOrPosition,
+            positionOrSize,
+            sizeOrConfig,
+            { width: 50, height: 14 }
+        );
         super(id, position, size);
         this.config = {
             multiple: config.multiple ?? false,
@@ -74,6 +85,9 @@ export class Accordion extends BaseComponent {
             showBorders: config.showBorders ?? true
         };
         this.theme = ThemeManager.getInstance();
+        if (config.items) {
+            for (const item of config.items) this.addItem(item);
+        }
     }
 
     addItem(item: AccordionItem, parentId?: string): void {

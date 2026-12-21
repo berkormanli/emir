@@ -3,7 +3,7 @@ import { InputEvent, Position, Size } from '../../types';
 import { ColorScheme, ThemeManager } from '../../theme';
 import { AnsiUtils } from '../../ansi-utils';
 import { getMouseEvent } from '../../input-manager';
-import { fitFrame } from '../../render-utils';
+import { fitFrame, resolveComponentArgs } from '../../render-utils';
 
 export interface BreadcrumbItem {
     id: string;
@@ -23,7 +23,10 @@ export interface BreadcrumbConfig {
     collapseFrom?: 'start' | 'end' | 'middle';
     showDropdownArrow?: boolean;
     wrapOnOverflow?: boolean;
+    items?: BreadcrumbItem[];
 }
+
+export type BreadcrumbOptions = BreadcrumbConfig;
 
 interface Style {
     fg?: keyof ColorScheme | number;
@@ -47,19 +50,27 @@ const COLLAPSED_ID = 'collapsed-placeholder';
 export class Breadcrumb extends BaseComponent {
     private items: BreadcrumbItem[] = [];
     private selectedIndex = 0;
-    private config: Required<BreadcrumbConfig>;
+    private config: Required<Omit<BreadcrumbConfig, 'items'>>;
     private theme: ThemeManager;
     private isDropdownOpen = false;
     private dropdownSelectedIndex = 0;
     private dropdownParentId: string | null = null;
     private lastTrail: TrailEntry[] = [];
 
+    constructor(id: string, options?: BreadcrumbOptions, position?: Position, size?: Size);
+    constructor(id: string, position: Position, size: Size, config?: BreadcrumbConfig);
     constructor(
         id: string,
-        position: Position,
-        size: Size,
-        config: BreadcrumbConfig = {}
+        optionsOrPosition?: BreadcrumbOptions | Position,
+        positionOrSize?: Position | Size,
+        sizeOrConfig?: Size | BreadcrumbConfig
     ) {
+        const { position, size, options: config } = resolveComponentArgs<BreadcrumbOptions>(
+            optionsOrPosition,
+            positionOrSize,
+            sizeOrConfig,
+            { width: 60, height: 1 }
+        );
         super(id, position, size);
         this.config = {
             separator: config.separator ?? '›',
@@ -70,6 +81,7 @@ export class Breadcrumb extends BaseComponent {
             wrapOnOverflow: config.wrapOnOverflow ?? false
         };
         this.theme = ThemeManager.getInstance();
+        if (config.items) this.setItems(config.items);
     }
 
     addItem(item: BreadcrumbItem, index?: number): void {

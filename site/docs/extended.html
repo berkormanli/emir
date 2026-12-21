@@ -18,7 +18,7 @@
 <header class="topbar topbar--docs">
     <div class="topbar__inner">
         <a class="brand" href="../index.html" aria-label="emir home"><span class="brand__prompt">$</span>emir<span class="brand__cursor" aria-hidden="true"></span></a>
-        <a class="topbar__version" href="../docs/status.html" title="Early development: see Project status">v0.1.0 <span>early</span></a>
+        <a class="topbar__version" href="../docs/status.html" title="Early development: see Project status">v0.2.0 <span>early</span></a>
         <nav class="topnav" aria-label="Site">
             <a href="../docs/index.html" aria-current="page">Docs</a>
             <a href="../playground.html">Playground</a>
@@ -43,33 +43,25 @@
         <p class="lede">A wider set of widgets, exported from emir/experimental. They work today, but their names and options may change in any release.</p>
 <div class="callout callout--warn"><p><span class="badge badge--experimental">experimental</span> Pin an exact version of emir if you depend on these, and check the release notes when you upgrade. Everything on this page builds on the public API: each component extends <code>BaseComponent</code> and works with <code>TUI</code> and the layout containers. See <a href="status.html#three-levels-of-api">Project status</a> for what the stability levels promise.</p></div>
 
-<div class="callout"><p><strong>Promoted in 0.1.0:</strong> <code>TabBar</code>, <code>StatusBar</code>, <code>SplitPane</code>, <code>Tree</code>, <code>CommandPalette</code>, <code>LogViewer</code>, and <code>Toast</code>/<code>ToastManager</code> moved to the public <code>emir</code> entry point with unified <code>(id, options?, position?, size?)</code> constructors. See <a href="components.html#navigation-layout-and-productivity">Components</a>. They remain re-exported from <code>emir/experimental</code> for backward compatibility.</p></div>
+<div class="callout"><p><strong>Promoted in 0.1.0 &amp; 0.2.0:</strong> Navigation, productivity, extra chart, and picker components (<code>TabBar</code>, <code>StatusBar</code>, <code>SplitPane</code>, <code>Tree</code>, <code>CommandPalette</code>, <code>LogViewer</code>, <code>Toast</code>/<code>ToastManager</code>, <code>Accordion</code>, <code>Breadcrumb</code>, <code>Sidebar</code>, <code>DraggableList</code>, <code>DatePicker</code>, <code>ColorPicker</code>, <code>GaugeChart</code>, <code>Heatmap</code>, <code>ScatterChart</code>, <code>StackedAreaChart</code>, <code>StreamingChart</code>) are now public in grouped subpaths (<code>emir/tui</code>, <code>emir/forms</code>, <code>emir/widgets</code>, <code>emir/charts</code>) and root <code>emir</code> with unified <code>(id, options?, position?, size?)</code> constructors. They remain re-exported from <code>emir/experimental</code> for backward compatibility.</p></div>
 
-<div class="codeblock"><pre><code class="language-ts"><span class="tok-k">import</span> { <span class="tok-t">Accordion</span>, <span class="tok-t">DatePicker</span>, <span class="tok-t">GaugeChart</span> } <span class="tok-k">from</span> <span class="tok-s">'emir/experimental'</span>;
+<div class="codeblock"><pre><code class="language-ts"><span class="tok-k">import</span> { <span class="tok-t">EnhancedForm</span>, <span class="tok-t">RichTextEditor</span>, <span class="tok-t">DashboardGrid</span> } <span class="tok-k">from</span> <span class="tok-s">'emir/experimental'</span>;
 
-<span class="tok-k">const</span> accordion = <span class="tok-k">new</span> <span class="tok-f">Accordion</span>(<span class="tok-s">'faq'</span>, { x: <span class="tok-n">0</span>, y: <span class="tok-n">0</span> }, { width: <span class="tok-n">50</span>, height: <span class="tok-n">12</span> });
-<span class="tok-k">const</span> date = <span class="tok-k">new</span> <span class="tok-f">DatePicker</span>(<span class="tok-s">'due'</span>, { x: <span class="tok-n">0</span>, y: <span class="tok-n">0</span> }, { width: <span class="tok-n">32</span>, height: <span class="tok-n">10</span> });
-<span class="tok-k">const</span> gauge = <span class="tok-k">new</span> <span class="tok-f">GaugeChart</span>(<span class="tok-s">'cpu'</span>, { x: <span class="tok-n">0</span>, y: <span class="tok-n">0</span> }, { width: <span class="tok-n">24</span>, height: <span class="tok-n">8</span> });</code></pre><button class="copy" type="button" data-copy>Copy</button></div>
+<span class="tok-k">const</span> form = <span class="tok-k">new</span> <span class="tok-f">EnhancedForm</span>(<span class="tok-s">'form'</span>, { x: <span class="tok-n">0</span>, y: <span class="tok-n">0</span> }, { width: <span class="tok-n">50</span>, height: <span class="tok-n">14</span> }, { fields: [] });
+<span class="tok-k">const</span> editor = <span class="tok-k">new</span> <span class="tok-f">RichTextEditor</span>(<span class="tok-s">'ed'</span>, { x: <span class="tok-n">0</span>, y: <span class="tok-n">0</span> }, { width: <span class="tok-n">60</span>, height: <span class="tok-n">16</span> });
+<span class="tok-k">const</span> grid = <span class="tok-k">new</span> <span class="tok-f">DashboardGrid</span>(<span class="tok-s">'dash'</span>, { x: <span class="tok-n">0</span>, y: <span class="tok-n">0</span> }, { width: <span class="tok-n">80</span>, height: <span class="tok-n">24</span> });</code></pre><button class="copy" type="button" data-copy>Copy</button></div>
 <p>Remaining experimental components take <code>(id, position, size, options)</code>, unlike the core components. To see them all running, clone the repository and run <code>bun examples/component-library-demo.ts</code>.</p>
 <p>Some type names are aliased so they don't clash with root exports: <code>PaletteCommand</code> (the command palette's <code>Command</code>), <code>LogViewerEntry</code>, <code>EnhancedFormData</code>, <code>SchemaValidationRule</code>, <code>StackedAreaDataPoint</code>, <code>TabbedWindowTab</code>, <code>DashboardGridConfig</code>, <code>DraggableListItem</code> and <code>StatusBarProgressConfig</code>.</p>
 
 <h2 id="navigation">Navigation<a class="anchor" href="#navigation" aria-label="Link to this section">#</a></h2>
-<div class="table-wrap"><table>
-    <thead><tr><th>Component</th><th>Highlights</th></tr></thead>
-    <tbody>
-        <tr><td><code>Accordion</code></td><td>Collapsible and nested sections, one or many open at once</td></tr>
-        <tr><td><code>Breadcrumb</code></td><td>Collapsing overflow, dropdowns and custom separators</td></tr>
-        <tr><td><code>Sidebar</code></td><td>Resizable and collapsible panels with nested items and badges</td></tr>
-    </tbody>
-</table></div>
+<p><code>TabBar</code>, <code>StatusBar</code>, <code>Accordion</code>, <code>Breadcrumb</code>, and <code>Sidebar</code> are now public in <code>emir/widgets</code> (and root <code>emir</code>). They remain re-exported from <code>emir/experimental</code> for backward compatibility.</p>
 
 <h2 id="forms">Forms<a class="anchor" href="#forms" aria-label="Link to this section">#</a></h2>
+<p><code>DatePicker</code> and <code>ColorPicker</code> are now public in <code>emir/forms</code> (and root <code>emir</code>).</p>
 <div class="table-wrap"><table>
     <thead><tr><th>Component</th><th>Highlights</th></tr></thead>
     <tbody>
         <tr><td><code>EnhancedForm</code>, <code>SchemaValidator</code></td><td>Schema-driven forms with conditional fields and real-time validation</td></tr>
-        <tr><td><code>DatePicker</code></td><td>Calendar view, formats, week numbers and disabled dates</td></tr>
-        <tr><td><code>ColorPicker</code></td><td>Hex, RGB and HSL, with palettes and a preview</td></tr>
         <tr><td><code>RichTextEditor</code></td><td>Word wrap or horizontal scrolling, line numbers, selection, copy and paste, undo and redo</td></tr>
     </tbody>
 </table></div>
@@ -87,24 +79,15 @@
 <p>Try the <a href="../playground.html#dashboard">live dashboard</a>, <a href="../playground.html#logs">LogViewer</a>, <a href="../playground.html#datepicker">DatePicker</a>, <a href="../playground.html#colorpicker">ColorPicker</a> and <a href="../playground.html#accordion">Accordion</a> in the playground.</p>
 
 <h2 id="charts">Charts<a class="anchor" href="#charts" aria-label="Link to this section">#</a></h2>
-<div class="table-wrap"><table>
-    <thead><tr><th>Component</th><th>Highlights</th></tr></thead>
-    <tbody>
-        <tr><td><code>GaugeChart</code></td><td>Horizontal, vertical or a circular braille ring, with thresholds and colored zones</td></tr>
-        <tr><td><code>Heatmap</code></td><td>Background-colored cells on a sequential scale (viridis by default), a gradient legend, and shade characters without color</td></tr>
-        <tr><td><code>ScatterChart</code></td><td>Several series with a legend, regression lines with R², zoom and pan</td></tr>
-        <tr><td><code>StackedAreaChart</code></td><td>Stacked or overlaid areas with smooth boundaries, category x values, live updates</td></tr>
-        <tr><td><code>StreamingChart</code></td><td>A continuous braille line over buffered live data, with a one-row statistics header</td></tr>
-    </tbody>
-</table></div>
+<p><code>GaugeChart</code>, <code>Heatmap</code>, <code>ScatterChart</code>, <code>StackedAreaChart</code>, and <code>StreamingChart</code> are now public in <code>emir/charts</code> (and root <code>emir</code>). They remain re-exported from <code>emir/experimental</code> for backward compatibility.</p>
 
 <h2 id="composite">Composite<a class="anchor" href="#composite" aria-label="Link to this section">#</a></h2>
+<p><code>SplitPane</code> is now public in <code>emir/tui</code> and <code>DraggableList</code> in <code>emir/widgets</code>.</p>
 <div class="table-wrap"><table>
     <thead><tr><th>Component</th><th>Highlights</th></tr></thead>
     <tbody>
         <tr><td><code>TabbedWindow</code></td><td>A window with tabs of content</td></tr>
         <tr><td><code>DashboardGrid</code></td><td>A grid of widgets for dashboards</td></tr>
-        <tr><td><code>DraggableList</code></td><td>Reorder items with the keyboard or mouse</td></tr>
     </tbody>
 </table></div>
 <h2 id="theming-accessibility-and-i18n">Theming, accessibility and i18n<a class="anchor" href="#theming-accessibility-and-i18n" aria-label="Link to this section">#</a></h2>

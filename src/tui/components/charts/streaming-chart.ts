@@ -2,7 +2,7 @@ import { BaseComponent } from '../../base-component';
 import { InputEvent, Position, Size } from '../../types';
 import { ThemeManager } from '../../theme';
 import { AnsiUtils } from '../../ansi-utils';
-import { fitFrame } from '../../render-utils';
+import { fitFrame, resolveComponentArgs } from '../../render-utils';
 import {
     compactAnsi, BrailleCanvas, SERIES_PALETTE, axisStyle, colorize, formatTick, labelStyle, niceTicks, paint, resolveColor
 } from './chart-utils';
@@ -27,7 +27,10 @@ export interface StreamConfig {
     fillArea?: boolean;
     showStats?: boolean;
     smooth?: boolean;
+    onData?: (point: StreamDataPoint) => void;
 }
+
+export type StreamOptions = StreamConfig;
 
 export interface StreamStats {
     current: number;
@@ -44,20 +47,28 @@ export interface StreamStats {
  */
 export class StreamingChart extends BaseComponent {
     private buffer: StreamDataPoint[] = [];
-    private config: Required<Omit<StreamConfig, 'minValue' | 'maxValue'>> & { minValue?: number; maxValue?: number };
+    private config: Required<Omit<StreamConfig, 'minValue' | 'maxValue' | 'onData'>> & { minValue?: number; maxValue?: number };
     private theme: ThemeManager;
     private lastUpdate = 0;
     private updateTimer: ReturnType<typeof setInterval> | null = null;
     private stats: StreamStats = { current: 0, average: 0, min: 0, max: 0, count: 0 };
     private onDataCallback?: (point: StreamDataPoint) => void;
 
+    constructor(id: string, options?: StreamOptions, position?: Position, size?: Size);
+    constructor(id: string, position: Position, size: Size, config?: StreamConfig, onData?: (point: StreamDataPoint) => void);
     constructor(
         id: string,
-        position: Position,
-        size: Size,
-        config: StreamConfig = {},
+        optionsOrPosition?: StreamOptions | Position,
+        positionOrSize?: Position | Size,
+        sizeOrConfig?: Size | StreamConfig,
         onData?: (point: StreamDataPoint) => void
     ) {
+        const { position, size, options: config } = resolveComponentArgs<StreamOptions>(
+            optionsOrPosition,
+            positionOrSize,
+            sizeOrConfig,
+            { width: 56, height: 14 }
+        );
         super(id, position, size);
         this.config = {
             bufferSize: config.bufferSize ?? 100,
@@ -75,7 +86,7 @@ export class StreamingChart extends BaseComponent {
             smooth: config.smooth ?? false
         };
         this.theme = ThemeManager.getInstance();
-        this.onDataCallback = onData;
+        this.onDataCallback = onData ?? config.onData;
         this.startStreaming();
     }
 
