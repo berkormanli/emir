@@ -218,6 +218,27 @@ const toast = new Toast('toasts', { manager: new ToastManager(), position: 'bott
 - **LogViewer**: level filtering, search with highlighting and bracketed paste, stack traces and live tailing (default size 80×20).
 - **Toast** & **ToastManager**: queued notifications with progress and action buttons; supports custom managers via `manager` and `configure()` (non-focusable, default size 40×10).
 
+## Developer viewers and pickers
+
+Zero-dependency components for developer and AI CLIs: `Autocomplete` (`emir/forms`) plus `MarkdownView`, `DiffView`, `JsonViewer` and `FilePicker` (`emir/widgets`). All are also re-exported from root `emir`.
+
+```ts
+import { Autocomplete } from 'emir/forms';
+import { MarkdownView, DiffView, JsonViewer, FilePicker } from 'emir/widgets';
+
+const branch = new Autocomplete('branch', { items: ['main', 'dev', 'release/0.3'], fuzzy: true });
+const docs = new MarkdownView('docs', { markdown: '# Release notes\n\n- Added **viewers**' });
+const diff = new DiffView('diff', { before: 'const a = 1;\n', after: 'const a = 2;\n', mode: 'split' });
+const json = new JsonViewer('json', { data: { ok: true, count: 3 } });
+const files = new FilePicker('files', { directory: '.', extensions: ['.ts'] });
+```
+
+- **Autocomplete**: inline fuzzy or substring filterable combobox with descriptions, keywords, custom values and bracketed paste.
+- **MarkdownView**: headings, bold/italic/strikethrough/inline code, links, fenced code blocks, blockquotes, lists, task lists, pipe tables and horizontal rules with scrolling.
+- **DiffView**: `computeLineDiff()` and unified patch parsing, unified and side-by-side split modes (toggle with m), stats and n/p hunk navigation.
+- **JsonViewer**: collapsible tree with circular-reference protection, inline JSON parse error reporting, e/c expand/collapse all and `/` search.
+- **FilePicker**: embeddable file and directory browser with hidden toggle (.), extension/regex filters, `directoriesOnly` mode, custom loaders and browser-safe lazy filesystem loading.
+
 ## More components
 
 In 0.2.0, `GaugeChart`, `Heatmap`, `ScatterChart`, `StackedAreaChart` and `StreamingChart` moved to `emir/charts`; `DatePicker` and `ColorPicker` moved to `emir/forms`; and `Accordion`, `Breadcrumb`, `Sidebar` and `DraggableList` moved to `emir/widgets` — all with unified `(id, options?, position?, size?)` constructors and root `emir` re-exports. Remaining experimental widgets (`EnhancedForm`, `RichTextEditor`, `TabbedWindow`, `DashboardGrid`) live in `emir/experimental`. See [Experimental components](https://emir.pulsarsoftwares.com/docs/extended.html). To write your own, see [Custom components](https://emir.pulsarsoftwares.com/docs/custom-components.html).

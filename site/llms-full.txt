@@ -1,11 +1,11 @@
 # emir
 
-> Build command-line tools and full-screen terminal apps in TypeScript. One program can be both: run it with arguments for CLI output, or with -i for an interactive TUI that shares the same state. TypeScript, ES modules only, no runtime dependencies. Runs on Bun >=1.0 and Node >=18. Version 0.2.0, early development.
+> Build command-line tools and full-screen terminal apps in TypeScript. One program can be both: run it with arguments for CLI output, or with -i for an interactive TUI that shares the same state. TypeScript, ES modules only, no runtime dependencies. Runs on Bun >=1.0 and Node >=18. Version 0.3.0, early development.
 
 Key facts:
 
 - Install with `bun add emir` or `npm install emir`. ES modules only: `require('emir')` fails.
-- Public API: `import { ... } from 'emir'` (253 exports), or grouped subpaths for smaller chunks: `emir/cli`, `emir/tui`, `emir/forms`, `emir/widgets`, `emir/charts`, `emir/hybrid`. Pre-1.0, so minor releases may break them.
+- Public API: `import { ... } from 'emir'` (269 exports), or grouped subpaths for smaller chunks: `emir/cli`, `emir/tui`, `emir/forms`, `emir/widgets`, `emir/charts`, `emir/hybrid`. Pre-1.0, so minor releases may break them.
 - Experimental API: `import { ... } from 'emir/experimental'` (164 exports: EnhancedForm, SchemaValidator, RichTextEditor, TabbedWindow, DashboardGrid, ThemeManagerV2, AccessibilityManager, I18nSystem, RuntimeCore, RenderEngine, AdvancedContainer, EnhancedWindowManager; plus backward-compatible re-exports of components promoted in 0.1.0 and 0.2.0). May change in any release.
 - Internal: everything else. Deep imports such as `emir/dist/...` are blocked by the package exports map. A class that exists in the GitHub source but is missing from api.json is internal; do not import it.
 - Check whether a name is exported in api.json (https://emir.pulsarsoftwares.com/api.json, also `node_modules/emir/api.json`).
@@ -80,7 +80,7 @@ emir suits internal tools, developer utilities and anything that starts life as 
 
 ### Status
 
-emir is at version 0.2.0 and in early development. Exports from `emir` are public and documented, but before 1.0 a minor release can break them. Exports from `emir/experimental` can change in any release. [Project status](https://emir.pulsarsoftwares.com/docs/status.html) has the details, and [`api.json`](https://emir.pulsarsoftwares.com/api.json) lists every export with its stability.
+emir is at version 0.3.0 and in early development. Exports from `emir` are public and documented, but before 1.0 a minor release can break them. Exports from `emir/experimental` can change in any release. [Project status](https://emir.pulsarsoftwares.com/docs/status.html) has the details, and [`api.json`](https://emir.pulsarsoftwares.com/api.json) lists every export with its stability.
 
 Coding agents can start from [`llms.txt`](https://emir.pulsarsoftwares.com/llms.txt). See [For AI agents](https://emir.pulsarsoftwares.com/docs/agents.html).
 
@@ -212,7 +212,7 @@ emir is in early development. This page says what that means before you depend o
 
 |   |   |
 | --- | --- |
-| Version | `0.2.0` |
+| Version | `0.3.0` |
 | Development stage | Early development. The API is still settling. |
 | API stability | `emir` is public and documented. `emir/experimental` may change in any release. See [below](#three-levels-of-api). |
 | Runtimes | Bun 1.0 or later, Node.js 18 or later |
@@ -696,6 +696,27 @@ const toast = new Toast('toasts', { manager: new ToastManager(), position: 'bott
 - **CommandPalette**: fuzzy search, shortcuts, categories, history and bracketed paste (default size 60×15).
 - **LogViewer**: level filtering, search with highlighting and bracketed paste, stack traces and live tailing (default size 80×20).
 - **Toast** & **ToastManager**: queued notifications with progress and action buttons; supports custom managers via `manager` and `configure()` (non-focusable, default size 40×10).
+
+### Developer viewers and pickers
+
+Zero-dependency components for developer and AI CLIs: `Autocomplete` (`emir/forms`) plus `MarkdownView`, `DiffView`, `JsonViewer` and `FilePicker` (`emir/widgets`). All are also re-exported from root `emir`.
+
+```ts
+import { Autocomplete } from 'emir/forms';
+import { MarkdownView, DiffView, JsonViewer, FilePicker } from 'emir/widgets';
+
+const branch = new Autocomplete('branch', { items: ['main', 'dev', 'release/0.3'], fuzzy: true });
+const docs = new MarkdownView('docs', { markdown: '# Release notes\n\n- Added **viewers**' });
+const diff = new DiffView('diff', { before: 'const a = 1;\n', after: 'const a = 2;\n', mode: 'split' });
+const json = new JsonViewer('json', { data: { ok: true, count: 3 } });
+const files = new FilePicker('files', { directory: '.', extensions: ['.ts'] });
+```
+
+- **Autocomplete**: inline fuzzy or substring filterable combobox with descriptions, keywords, custom values and bracketed paste.
+- **MarkdownView**: headings, bold/italic/strikethrough/inline code, links, fenced code blocks, blockquotes, lists, task lists, pipe tables and horizontal rules with scrolling.
+- **DiffView**: `computeLineDiff()` and unified patch parsing, unified and side-by-side split modes (toggle with m), stats and n/p hunk navigation.
+- **JsonViewer**: collapsible tree with circular-reference protection, inline JSON parse error reporting, e/c expand/collapse all and `/` search.
+- **FilePicker**: embeddable file and directory browser with hidden toggle (.), extension/regex filters, `directoriesOnly` mode, custom loaders and browser-safe lazy filesystem loading.
 
 ### More components
 
@@ -1780,8 +1801,8 @@ Import any of these from `'emir'` or from its grouped subpath (`'emir/cli'`, `'e
 | `Text`, `Button`, `KeyHints` | Static styled text, buttons and shortcut bars (`emir/tui`) |
 | `Spinner`, `TaskList` | Animated spinners and multi-step checklists (`emir/tui`) |
 | `ScrollView`, `SplitPane` | Scrollable viewports and resizable split panes (`emir/tui`) |
-| `TextArea`, `MultiSelect`, `DatePicker`, `ColorPicker` | Multi-line editing, multi-select, date and color pickers (`emir/forms`) |
-| `TabBar`, `StatusBar`, `Accordion`, `Breadcrumb`, `Sidebar`, `DraggableList`, `Tree`, `CommandPalette`, `LogViewer`, `Toast`, `ToastManager` | Navigation, lists, tree, palette, log viewer and toasts (`emir/widgets`) |
+| `TextArea`, `MultiSelect`, `Autocomplete`, `DatePicker`, `ColorPicker` | Multi-line editing, multi-select, fuzzy combobox, date and color pickers (`emir/forms`) |
+| `TabBar`, `StatusBar`, `Accordion`, `Breadcrumb`, `Sidebar`, `DraggableList`, `Tree`, `FilePicker`, `CommandPalette`, `LogViewer`, `MarkdownView`, `DiffView`, `JsonViewer`, `Toast`, `ToastManager` | Navigation, lists, tree, file picker, palette, viewers and toasts (`emir/widgets`) |
 
 #### Hybrid
 
@@ -1810,7 +1831,7 @@ Generated from `api.json`. Hover a name to see its kind.
 
 #### `emir` public
 
-253 exports. Supported API barrel re-exporting all grouped public subpaths. Before 1.0, breaking changes are possible in minor releases and are listed in the release notes.
+269 exports. Supported API barrel re-exporting all grouped public subpaths. Before 1.0, breaking changes are possible in minor releases and are listed in the release notes.
 
 | Module | Classes, functions, enums and constants | Types |
 | --- | --- | --- |
@@ -1818,6 +1839,7 @@ Generated from `api.json`. Hover a name to see its kind.
 | [`cli-tui/tui-commands.ts`](https://github.com/berkormanli/emir/blob/main/src/cli-tui/tui-commands.ts) | `ConfirmCommand` `FileSelectorCommand` `FormCommand` `MenuCommand` `ProgressCommand` `TableCommand` `WizardCommand` | `WizardStep` |
 | [`cli.ts`](https://github.com/berkormanli/emir/blob/main/src/cli.ts) | `CLI` `Command` | `CommandAction` `Option` |
 | [`tui/ansi-utils.ts`](https://github.com/berkormanli/emir/blob/main/src/tui/ansi-utils.ts) | `AnsiUtils` | – |
+| [`tui/autocomplete.ts`](https://github.com/berkormanli/emir/blob/main/src/tui/autocomplete.ts) | `Autocomplete` | `AutocompleteItem` `AutocompleteOptions` |
 | [`tui/bar-chart.ts`](https://github.com/berkormanli/emir/blob/main/src/tui/bar-chart.ts) | `BarChart` | `BarChartOptions` `BarOrientation` `BarStyle` |
 | [`tui/base-component.ts`](https://github.com/berkormanli/emir/blob/main/src/tui/base-component.ts) | `BaseComponent` | – |
 | [`tui/box.ts`](https://github.com/berkormanli/emir/blob/main/src/tui/box.ts) | `Box` | `BoxOptions` |
@@ -1842,14 +1864,18 @@ Generated from `api.json`. Hover a name to see its kind.
 | [`tui/components/productivity/toast.ts`](https://github.com/berkormanli/emir/blob/main/src/tui/components/productivity/toast.ts) | `Toast` `ToastManager` `ToastType` | `ToastConfig` `ToastMessage` `ToastOptions` |
 | [`tui/components/productivity/tree.ts`](https://github.com/berkormanli/emir/blob/main/src/tui/components/productivity/tree.ts) | `Tree` | `TreeConfig` `TreeNode` `TreeOptions` |
 | [`tui/dialog.ts`](https://github.com/berkormanli/emir/blob/main/src/tui/dialog.ts) | `Dialog` | `DialogButton` `DialogButtons` `DialogOptions` `DialogResult` `DialogType` |
+| [`tui/diff-view.ts`](https://github.com/berkormanli/emir/blob/main/src/tui/diff-view.ts) | `computeLineDiff` `DiffView` | `DiffHunk` `DiffLine` `DiffViewMode` `DiffViewOptions` |
+| [`tui/file-picker.ts`](https://github.com/berkormanli/emir/blob/main/src/tui/file-picker.ts) | `FilePicker` | `FileEntry` `FilePickerOptions` |
 | [`tui/flex.ts`](https://github.com/berkormanli/emir/blob/main/src/tui/flex.ts) | `Flex` | `FlexItem` `FlexOptions` |
 | [`tui/focus-manager.ts`](https://github.com/berkormanli/emir/blob/main/src/tui/focus-manager.ts) | `FocusManager` `isFocusable` | – |
 | [`tui/form.ts`](https://github.com/berkormanli/emir/blob/main/src/tui/form.ts) | `BaseFormField` `CheckboxField` `Form` `NumberInput` `PasswordInput` `SelectField` `TextInput` | `CheckboxFieldOptions` `FieldType` `FormData` `FormField` `FormOptions` `SelectFieldOptions` `SelectOption` `ValidationRule` |
 | [`tui/grid.ts`](https://github.com/berkormanli/emir/blob/main/src/tui/grid.ts) | `Grid` | `GridCell` `GridItem` `GridOptions` `GridTemplate` |
 | [`tui/input-manager.ts`](https://github.com/berkormanli/emir/blob/main/src/tui/input-manager.ts) | `eventToKeyCombo` `getMouseEvent` `InputManager` `normalizeKeyCombo` `parseInputSequence` | `InputListener` `InputTarget` `ParseResult` |
+| [`tui/json-viewer.ts`](https://github.com/berkormanli/emir/blob/main/src/tui/json-viewer.ts) | `JsonViewer` | `JsonViewerOptions` |
 | [`tui/key-hints.ts`](https://github.com/berkormanli/emir/blob/main/src/tui/key-hints.ts) | `KeyHints` | `KeyHint` `KeyHintsOptions` |
 | [`tui/layout-utils.ts`](https://github.com/berkormanli/emir/blob/main/src/tui/layout-utils.ts) | `LayoutUtils` | `AlignItems` `Alignment` `FlexDirection` `FlexWrap` `JustifyContent` `LayoutConstraints` `Spacing` |
 | [`tui/line-chart.ts`](https://github.com/berkormanli/emir/blob/main/src/tui/line-chart.ts) | `LineChart` | `LineChartOptions` `LineInterpolation` `LineStyle` `PointMarker` |
+| [`tui/markdown-view.ts`](https://github.com/berkormanli/emir/blob/main/src/tui/markdown-view.ts) | `MarkdownView` | `MarkdownViewOptions` |
 | [`tui/menu.ts`](https://github.com/berkormanli/emir/blob/main/src/tui/menu.ts) | `Menu` | `MenuItem` `MenuOptions` |
 | [`tui/modal.ts`](https://github.com/berkormanli/emir/blob/main/src/tui/modal.ts) | `Modal` | `ModalContainer` `ModalOptions` |
 | [`tui/multi-select.ts`](https://github.com/berkormanli/emir/blob/main/src/tui/multi-select.ts) | `MultiSelect` | `MultiSelectItem` `MultiSelectOptions` |
@@ -1908,10 +1934,11 @@ Generated from `api.json`. Hover a name to see its kind.
 
 #### `emir/forms` public
 
-27 exports. Forms, input fields, `TextArea`, `MultiSelect`, `DatePicker` and `ColorPicker`.
+30 exports. Forms, input fields, `TextArea`, `MultiSelect`, `DatePicker` and `ColorPicker`.
 
 | Module | Classes, functions, enums and constants | Types |
 | --- | --- | --- |
+| [`tui/autocomplete.ts`](https://github.com/berkormanli/emir/blob/main/src/tui/autocomplete.ts) | `Autocomplete` | `AutocompleteItem` `AutocompleteOptions` |
 | [`tui/components/forms/color-picker.ts`](https://github.com/berkormanli/emir/blob/main/src/tui/components/forms/color-picker.ts) | `ColorPicker` | `ColorPickerConfig` `ColorPickerOptions` `ColorValue` |
 | [`tui/components/forms/date-picker.ts`](https://github.com/berkormanli/emir/blob/main/src/tui/components/forms/date-picker.ts) | `DatePicker` | `DatePickerConfig` `DatePickerOptions` |
 | [`tui/form.ts`](https://github.com/berkormanli/emir/blob/main/src/tui/form.ts) | `BaseFormField` `CheckboxField` `Form` `NumberInput` `PasswordInput` `SelectField` `TextInput` | `CheckboxFieldOptions` `FieldType` `FormData` `FormField` `FormOptions` `SelectFieldOptions` `SelectOption` `ValidationRule` |
@@ -1920,7 +1947,7 @@ Generated from `api.json`. Hover a name to see its kind.
 
 #### `emir/widgets` public
 
-76 exports. Menus, tables, virtualized views, windows, dialogs, navigation bars, trees, command palette, log viewer and toasts.
+89 exports. Menus, tables, virtualized views, windows, dialogs, navigation bars, trees, command palette, log viewer and toasts.
 
 | Module | Classes, functions, enums and constants | Types |
 | --- | --- | --- |
@@ -1935,6 +1962,10 @@ Generated from `api.json`. Hover a name to see its kind.
 | [`tui/components/productivity/toast.ts`](https://github.com/berkormanli/emir/blob/main/src/tui/components/productivity/toast.ts) | `Toast` `ToastManager` `ToastType` | `ToastConfig` `ToastMessage` `ToastOptions` |
 | [`tui/components/productivity/tree.ts`](https://github.com/berkormanli/emir/blob/main/src/tui/components/productivity/tree.ts) | `Tree` | `TreeConfig` `TreeNode` `TreeOptions` |
 | [`tui/dialog.ts`](https://github.com/berkormanli/emir/blob/main/src/tui/dialog.ts) | `Dialog` | `DialogButton` `DialogButtons` `DialogOptions` `DialogResult` `DialogType` |
+| [`tui/diff-view.ts`](https://github.com/berkormanli/emir/blob/main/src/tui/diff-view.ts) | `computeLineDiff` `DiffView` | `DiffHunk` `DiffLine` `DiffViewMode` `DiffViewOptions` |
+| [`tui/file-picker.ts`](https://github.com/berkormanli/emir/blob/main/src/tui/file-picker.ts) | `FilePicker` | `FileEntry` `FilePickerOptions` |
+| [`tui/json-viewer.ts`](https://github.com/berkormanli/emir/blob/main/src/tui/json-viewer.ts) | `JsonViewer` | `JsonViewerOptions` |
+| [`tui/markdown-view.ts`](https://github.com/berkormanli/emir/blob/main/src/tui/markdown-view.ts) | `MarkdownView` | `MarkdownViewOptions` |
 | [`tui/menu.ts`](https://github.com/berkormanli/emir/blob/main/src/tui/menu.ts) | `Menu` | `MenuItem` `MenuOptions` |
 | [`tui/modal.ts`](https://github.com/berkormanli/emir/blob/main/src/tui/modal.ts) | `Modal` | `ModalContainer` `ModalOptions` |
 | [`tui/table.ts`](https://github.com/berkormanli/emir/blob/main/src/tui/table.ts) | `Table` | `SortDirection` `TableBorderStyle` `TableColumn` `TableOptions` |

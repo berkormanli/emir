@@ -91,3 +91,16 @@ export {
     type ToastOptions,
     type ToastConfig
 } from './tui/components/productivity/toast.js';
+
+// Viewers and browsers
+export { MarkdownView, type MarkdownViewOptions } from './tui/markdown-view.js';
+export {
+    DiffView,
+    computeLineDiff,
+    type DiffViewOptions,
+    type DiffViewMode,
+    type DiffLine,
+    type DiffHunk
+} from './tui/diff-view.js';
+export { JsonViewer, type JsonViewerOptions } from './tui/json-viewer.js';
+export { FilePicker, type FilePickerOptions, type FileEntry } from './tui/file-picker.js';

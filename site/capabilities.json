@@ -1,7 +1,7 @@
 {
   "$comment": "Compact, machine-readable summary of what emir can do. Every export named here is checked against api.json by tests/api-surface.test.ts. For the full export list see api.json.",
   "name": "emir",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Build command-line tools and full-screen terminal apps in TypeScript. One program can be both: run it with arguments for CLI output, or with -i for an interactive TUI that shares the same state.",
   "license": "MIT",
   "homepage": "https://emir.pulsarsoftwares.com",
@@ -58,8 +58,8 @@
       "public": ["Menu", "CommandPalette"]
     },
     "forms": {
-      "summary": "Text, multi-line text area, password, number, select, multi-select, checkbox, date picker and color picker controls with validation.",
-      "public": ["Form", "TextInput", "TextArea", "PasswordInput", "NumberInput", "SelectField", "MultiSelect", "CheckboxField", "DatePicker", "ColorPicker", "BaseFormField"],
+      "summary": "Text, multi-line text area, password, number, select, multi-select, checkbox, autocomplete, date picker and color picker controls with validation.",
+      "public": ["Form", "TextInput", "TextArea", "PasswordInput", "NumberInput", "SelectField", "MultiSelect", "CheckboxField", "Autocomplete", "DatePicker", "ColorPicker", "BaseFormField"],
       "experimental": ["EnhancedForm", "SchemaValidator", "RichTextEditor"]
     },
     "tables": {
@@ -89,8 +89,12 @@
       "experimental": ["EnhancedWindowManager", "TabbedWindow"]
     },
     "navigation": {
-      "summary": "Tab bars, status bars, trees, accordions, breadcrumbs, sidebars and draggable lists.",
-      "public": ["TabBar", "StatusBar", "Tree", "Accordion", "Breadcrumb", "Sidebar", "DraggableList"]
+      "summary": "Tab bars, status bars, trees, file pickers, accordions, breadcrumbs, sidebars and draggable lists.",
+      "public": ["TabBar", "StatusBar", "Tree", "FilePicker", "Accordion", "Breadcrumb", "Sidebar", "DraggableList"]
+    },
+    "viewers": {
+      "summary": "Zero-dependency Markdown, unified/side-by-side diff, and collapsible JSON viewers.",
+      "public": ["MarkdownView", "DiffView", "JsonViewer"]
     },
     "logs": {
       "summary": "Virtualized log views and a filterable log viewer.",

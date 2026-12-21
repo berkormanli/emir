@@ -5,6 +5,13 @@ This project follows Semantic Versioning; while on `0.x`, breaking changes may o
 
 ## [Unreleased]
 
+## [0.3.0]
+
+### Added
+- Added Tier 3 developer-tool components:
+  - `emir/forms`: `Autocomplete` (inline fuzzy/substring combobox with custom value option and bracketed paste).
+  - `emir/widgets`: `MarkdownView` (zero-dep terminal Markdown viewer), `DiffView` + `computeLineDiff` (unified and side-by-side diff viewer with hunk navigation), `JsonViewer` (collapsible JSON tree with circular-ref guard and search), and `FilePicker` (browser-safe standalone file/directory browser).
+
 ## [0.2.0]
 
 ### Added

@@ -1,11 +1,11 @@
 # emir
 
-> Build command-line tools and full-screen terminal apps in TypeScript. One program can be both: run it with arguments for CLI output, or with -i for an interactive TUI that shares the same state. TypeScript, ES modules only, no runtime dependencies. Runs on Bun >=1.0 and Node >=18. Version 0.2.0, early development.
+> Build command-line tools and full-screen terminal apps in TypeScript. One program can be both: run it with arguments for CLI output, or with -i for an interactive TUI that shares the same state. TypeScript, ES modules only, no runtime dependencies. Runs on Bun >=1.0 and Node >=18. Version 0.3.0, early development.
 
 Key facts:
 
 - Install with `bun add emir` or `npm install emir`. ES modules only: `require('emir')` fails.
-- Public API: `import { ... } from 'emir'` (253 exports), or grouped subpaths for smaller chunks: `emir/cli`, `emir/tui`, `emir/forms`, `emir/widgets`, `emir/charts`, `emir/hybrid`. Pre-1.0, so minor releases may break them.
+- Public API: `import { ... } from 'emir'` (269 exports), or grouped subpaths for smaller chunks: `emir/cli`, `emir/tui`, `emir/forms`, `emir/widgets`, `emir/charts`, `emir/hybrid`. Pre-1.0, so minor releases may break them.
 - Experimental API: `import { ... } from 'emir/experimental'` (164 exports: EnhancedForm, SchemaValidator, RichTextEditor, TabbedWindow, DashboardGrid, ThemeManagerV2, AccessibilityManager, I18nSystem, RuntimeCore, RenderEngine, AdvancedContainer, EnhancedWindowManager; plus backward-compatible re-exports of components promoted in 0.1.0 and 0.2.0). May change in any release.
 - Internal: everything else. Deep imports such as `emir/dist/...` are blocked by the package exports map. A class that exists in the GitHub source but is missing from api.json is internal; do not import it.
 - Check whether a name is exported in api.json (https://emir.pulsarsoftwares.com/api.json, also `node_modules/emir/api.json`).

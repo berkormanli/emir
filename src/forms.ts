@@ -35,3 +35,8 @@ export {
     type ColorPickerConfig,
     type ColorValue
 } from './tui/components/forms/color-picker.js';
+export {
+    Autocomplete,
+    type AutocompleteOptions,
+    type AutocompleteItem
+} from './tui/autocomplete.js';

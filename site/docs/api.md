@@ -53,8 +53,8 @@ Import any of these from `'emir'` or from its grouped subpath (`'emir/cli'`, `'e
 | `Text`, `Button`, `KeyHints` | Static styled text, buttons and shortcut bars (`emir/tui`) |
 | `Spinner`, `TaskList` | Animated spinners and multi-step checklists (`emir/tui`) |
 | `ScrollView`, `SplitPane` | Scrollable viewports and resizable split panes (`emir/tui`) |
-| `TextArea`, `MultiSelect`, `DatePicker`, `ColorPicker` | Multi-line editing, multi-select, date and color pickers (`emir/forms`) |
-| `TabBar`, `StatusBar`, `Accordion`, `Breadcrumb`, `Sidebar`, `DraggableList`, `Tree`, `CommandPalette`, `LogViewer`, `Toast`, `ToastManager` | Navigation, lists, tree, palette, log viewer and toasts (`emir/widgets`) |
+| `TextArea`, `MultiSelect`, `Autocomplete`, `DatePicker`, `ColorPicker` | Multi-line editing, multi-select, fuzzy combobox, date and color pickers (`emir/forms`) |
+| `TabBar`, `StatusBar`, `Accordion`, `Breadcrumb`, `Sidebar`, `DraggableList`, `Tree`, `FilePicker`, `CommandPalette`, `LogViewer`, `MarkdownView`, `DiffView`, `JsonViewer`, `Toast`, `ToastManager` | Navigation, lists, tree, file picker, palette, viewers and toasts (`emir/widgets`) |
 
 ### Hybrid
 
@@ -83,7 +83,7 @@ Generated from `api.json`. Hover a name to see its kind.
 
 ### `emir` public
 
-253 exports. Supported API barrel re-exporting all grouped public subpaths. Before 1.0, breaking changes are possible in minor releases and are listed in the release notes.
+269 exports. Supported API barrel re-exporting all grouped public subpaths. Before 1.0, breaking changes are possible in minor releases and are listed in the release notes.
 
 | Module | Classes, functions, enums and constants | Types |
 | --- | --- | --- |
@@ -91,6 +91,7 @@ Generated from `api.json`. Hover a name to see its kind.
 | [`cli-tui/tui-commands.ts`](https://github.com/berkormanli/emir/blob/main/src/cli-tui/tui-commands.ts) | `ConfirmCommand` `FileSelectorCommand` `FormCommand` `MenuCommand` `ProgressCommand` `TableCommand` `WizardCommand` | `WizardStep` |
 | [`cli.ts`](https://github.com/berkormanli/emir/blob/main/src/cli.ts) | `CLI` `Command` | `CommandAction` `Option` |
 | [`tui/ansi-utils.ts`](https://github.com/berkormanli/emir/blob/main/src/tui/ansi-utils.ts) | `AnsiUtils` | – |
+| [`tui/autocomplete.ts`](https://github.com/berkormanli/emir/blob/main/src/tui/autocomplete.ts) | `Autocomplete` | `AutocompleteItem` `AutocompleteOptions` |
 | [`tui/bar-chart.ts`](https://github.com/berkormanli/emir/blob/main/src/tui/bar-chart.ts) | `BarChart` | `BarChartOptions` `BarOrientation` `BarStyle` |
 | [`tui/base-component.ts`](https://github.com/berkormanli/emir/blob/main/src/tui/base-component.ts) | `BaseComponent` | – |
 | [`tui/box.ts`](https://github.com/berkormanli/emir/blob/main/src/tui/box.ts) | `Box` | `BoxOptions` |
@@ -115,14 +116,18 @@ Generated from `api.json`. Hover a name to see its kind.
 | [`tui/components/productivity/toast.ts`](https://github.com/berkormanli/emir/blob/main/src/tui/components/productivity/toast.ts) | `Toast` `ToastManager` `ToastType` | `ToastConfig` `ToastMessage` `ToastOptions` |
 | [`tui/components/productivity/tree.ts`](https://github.com/berkormanli/emir/blob/main/src/tui/components/productivity/tree.ts) | `Tree` | `TreeConfig` `TreeNode` `TreeOptions` |
 | [`tui/dialog.ts`](https://github.com/berkormanli/emir/blob/main/src/tui/dialog.ts) | `Dialog` | `DialogButton` `DialogButtons` `DialogOptions` `DialogResult` `DialogType` |
+| [`tui/diff-view.ts`](https://github.com/berkormanli/emir/blob/main/src/tui/diff-view.ts) | `computeLineDiff` `DiffView` | `DiffHunk` `DiffLine` `DiffViewMode` `DiffViewOptions` |
+| [`tui/file-picker.ts`](https://github.com/berkormanli/emir/blob/main/src/tui/file-picker.ts) | `FilePicker` | `FileEntry` `FilePickerOptions` |
 | [`tui/flex.ts`](https://github.com/berkormanli/emir/blob/main/src/tui/flex.ts) | `Flex` | `FlexItem` `FlexOptions` |
 | [`tui/focus-manager.ts`](https://github.com/berkormanli/emir/blob/main/src/tui/focus-manager.ts) | `FocusManager` `isFocusable` | – |
 | [`tui/form.ts`](https://github.com/berkormanli/emir/blob/main/src/tui/form.ts) | `BaseFormField` `CheckboxField` `Form` `NumberInput` `PasswordInput` `SelectField` `TextInput` | `CheckboxFieldOptions` `FieldType` `FormData` `FormField` `FormOptions` `SelectFieldOptions` `SelectOption` `ValidationRule` |
 | [`tui/grid.ts`](https://github.com/berkormanli/emir/blob/main/src/tui/grid.ts) | `Grid` | `GridCell` `GridItem` `GridOptions` `GridTemplate` |
 | [`tui/input-manager.ts`](https://github.com/berkormanli/emir/blob/main/src/tui/input-manager.ts) | `eventToKeyCombo` `getMouseEvent` `InputManager` `normalizeKeyCombo` `parseInputSequence` | `InputListener` `InputTarget` `ParseResult` |
+| [`tui/json-viewer.ts`](https://github.com/berkormanli/emir/blob/main/src/tui/json-viewer.ts) | `JsonViewer` | `JsonViewerOptions` |
 | [`tui/key-hints.ts`](https://github.com/berkormanli/emir/blob/main/src/tui/key-hints.ts) | `KeyHints` | `KeyHint` `KeyHintsOptions` |
 | [`tui/layout-utils.ts`](https://github.com/berkormanli/emir/blob/main/src/tui/layout-utils.ts) | `LayoutUtils` | `AlignItems` `Alignment` `FlexDirection` `FlexWrap` `JustifyContent` `LayoutConstraints` `Spacing` |
 | [`tui/line-chart.ts`](https://github.com/berkormanli/emir/blob/main/src/tui/line-chart.ts) | `LineChart` | `LineChartOptions` `LineInterpolation` `LineStyle` `PointMarker` |
+| [`tui/markdown-view.ts`](https://github.com/berkormanli/emir/blob/main/src/tui/markdown-view.ts) | `MarkdownView` | `MarkdownViewOptions` |
 | [`tui/menu.ts`](https://github.com/berkormanli/emir/blob/main/src/tui/menu.ts) | `Menu` | `MenuItem` `MenuOptions` |
 | [`tui/modal.ts`](https://github.com/berkormanli/emir/blob/main/src/tui/modal.ts) | `Modal` | `ModalContainer` `ModalOptions` |
 | [`tui/multi-select.ts`](https://github.com/berkormanli/emir/blob/main/src/tui/multi-select.ts) | `MultiSelect` | `MultiSelectItem` `MultiSelectOptions` |
@@ -181,10 +186,11 @@ Generated from `api.json`. Hover a name to see its kind.
 
 ### `emir/forms` public
 
-27 exports. Forms, input fields, `TextArea`, `MultiSelect`, `DatePicker` and `ColorPicker`.
+30 exports. Forms, input fields, `TextArea`, `MultiSelect`, `DatePicker` and `ColorPicker`.
 
 | Module | Classes, functions, enums and constants | Types |
 | --- | --- | --- |
+| [`tui/autocomplete.ts`](https://github.com/berkormanli/emir/blob/main/src/tui/autocomplete.ts) | `Autocomplete` | `AutocompleteItem` `AutocompleteOptions` |
 | [`tui/components/forms/color-picker.ts`](https://github.com/berkormanli/emir/blob/main/src/tui/components/forms/color-picker.ts) | `ColorPicker` | `ColorPickerConfig` `ColorPickerOptions` `ColorValue` |
 | [`tui/components/forms/date-picker.ts`](https://github.com/berkormanli/emir/blob/main/src/tui/components/forms/date-picker.ts) | `DatePicker` | `DatePickerConfig` `DatePickerOptions` |
 | [`tui/form.ts`](https://github.com/berkormanli/emir/blob/main/src/tui/form.ts) | `BaseFormField` `CheckboxField` `Form` `NumberInput` `PasswordInput` `SelectField` `TextInput` | `CheckboxFieldOptions` `FieldType` `FormData` `FormField` `FormOptions` `SelectFieldOptions` `SelectOption` `ValidationRule` |
@@ -193,7 +199,7 @@ Generated from `api.json`. Hover a name to see its kind.
 
 ### `emir/widgets` public
 
-76 exports. Menus, tables, virtualized views, windows, dialogs, navigation bars, trees, command palette, log viewer and toasts.
+89 exports. Menus, tables, virtualized views, windows, dialogs, navigation bars, trees, command palette, log viewer and toasts.
 
 | Module | Classes, functions, enums and constants | Types |
 | --- | --- | --- |
@@ -208,6 +214,10 @@ Generated from `api.json`. Hover a name to see its kind.
 | [`tui/components/productivity/toast.ts`](https://github.com/berkormanli/emir/blob/main/src/tui/components/productivity/toast.ts) | `Toast` `ToastManager` `ToastType` | `ToastConfig` `ToastMessage` `ToastOptions` |
 | [`tui/components/productivity/tree.ts`](https://github.com/berkormanli/emir/blob/main/src/tui/components/productivity/tree.ts) | `Tree` | `TreeConfig` `TreeNode` `TreeOptions` |
 | [`tui/dialog.ts`](https://github.com/berkormanli/emir/blob/main/src/tui/dialog.ts) | `Dialog` | `DialogButton` `DialogButtons` `DialogOptions` `DialogResult` `DialogType` |
+| [`tui/diff-view.ts`](https://github.com/berkormanli/emir/blob/main/src/tui/diff-view.ts) | `computeLineDiff` `DiffView` | `DiffHunk` `DiffLine` `DiffViewMode` `DiffViewOptions` |
+| [`tui/file-picker.ts`](https://github.com/berkormanli/emir/blob/main/src/tui/file-picker.ts) | `FilePicker` | `FileEntry` `FilePickerOptions` |
+| [`tui/json-viewer.ts`](https://github.com/berkormanli/emir/blob/main/src/tui/json-viewer.ts) | `JsonViewer` | `JsonViewerOptions` |
+| [`tui/markdown-view.ts`](https://github.com/berkormanli/emir/blob/main/src/tui/markdown-view.ts) | `MarkdownView` | `MarkdownViewOptions` |
 | [`tui/menu.ts`](https://github.com/berkormanli/emir/blob/main/src/tui/menu.ts) | `Menu` | `MenuItem` `MenuOptions` |
 | [`tui/modal.ts`](https://github.com/berkormanli/emir/blob/main/src/tui/modal.ts) | `Modal` | `ModalContainer` `ModalOptions` |
 | [`tui/table.ts`](https://github.com/berkormanli/emir/blob/main/src/tui/table.ts) | `Table` | `SortDirection` `TableBorderStyle` `TableColumn` `TableOptions` |

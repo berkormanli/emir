@@ -197,5 +197,25 @@ const toast = new Toast('toasts', { manager: new ToastManager(), position: 'bott
     <li><strong>Toast</strong> &amp; <strong>ToastManager</strong>: queued notifications with progress and action buttons; supports custom managers via <code>manager</code> and <code>configure()</code> (non-focusable, default size 40×10).</li>
 </ul>
 
+<h2>Developer viewers and pickers</h2>
+<p>Zero-dependency components for developer and AI CLIs: <code>Autocomplete</code> (<code>emir/forms</code>) plus <code>MarkdownView</code>, <code>DiffView</code>, <code>JsonViewer</code> and <code>FilePicker</code> (<code>emir/widgets</code>). All are also re-exported from root <code>emir</code>.</p>
+<pre data-lang="ts">
+import { Autocomplete } from 'emir/forms';
+import { MarkdownView, DiffView, JsonViewer, FilePicker } from 'emir/widgets';
+
+const branch = new Autocomplete('branch', { items: ['main', 'dev', 'release/0.3'], fuzzy: true });
+const docs = new MarkdownView('docs', { markdown: '# Release notes\n\n- Added **viewers**' });
+const diff = new DiffView('diff', { before: 'const a = 1;\n', after: 'const a = 2;\n', mode: 'split' });
+const json = new JsonViewer('json', { data: { ok: true, count: 3 } });
+const files = new FilePicker('files', { directory: '.', extensions: ['.ts'] });
+</pre>
+<ul>
+    <li><strong>Autocomplete</strong>: inline fuzzy or substring filterable combobox with descriptions, keywords, custom values and bracketed paste.</li>
+    <li><strong>MarkdownView</strong>: headings, bold/italic/strikethrough/inline code, links, fenced code blocks, blockquotes, lists, task lists, pipe tables and horizontal rules with scrolling.</li>
+    <li><strong>DiffView</strong>: <code>computeLineDiff()</code> and unified patch parsing, unified and side-by-side split modes (toggle with <kbd>m</kbd>), stats and <kbd>n</kbd>/<kbd>p</kbd> hunk navigation.</li>
+    <li><strong>JsonViewer</strong>: collapsible tree with circular-reference protection, inline JSON parse error reporting, <kbd>e</kbd>/<kbd>c</kbd> expand/collapse all and <code>/</code> search.</li>
+    <li><strong>FilePicker</strong>: embeddable file and directory browser with hidden toggle (<kbd>.</kbd>), extension/regex filters, <code>directoriesOnly</code> mode, custom loaders and browser-safe lazy filesystem loading.</li>
+</ul>
+
 <h2>More components</h2>
 <p>In 0.2.0, <code>GaugeChart</code>, <code>Heatmap</code>, <code>ScatterChart</code>, <code>StackedAreaChart</code> and <code>StreamingChart</code> moved to <code>emir/charts</code>; <code>DatePicker</code> and <code>ColorPicker</code> moved to <code>emir/forms</code>; and <code>Accordion</code>, <code>Breadcrumb</code>, <code>Sidebar</code> and <code>DraggableList</code> moved to <code>emir/widgets</code> — all with unified <code>(id, options?, position?, size?)</code> constructors and root <code>emir</code> re-exports. Remaining experimental widgets (<code>EnhancedForm</code>, <code>RichTextEditor</code>, <code>TabbedWindow</code>, <code>DashboardGrid</code>) live in <code>emir/experimental</code>. See <a href="extended.html">Experimental components</a>. To write your own, see <a href="custom-components.html">Custom components</a>.</p>

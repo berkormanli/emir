@@ -18,7 +18,7 @@
 <header class="topbar topbar--docs">
     <div class="topbar__inner">
         <a class="brand" href="../index.html" aria-label="emir home"><span class="brand__prompt">$</span>emir<span class="brand__cursor" aria-hidden="true"></span></a>
-        <a class="topbar__version" href="../docs/status.html" title="Early development: see Project status">v0.2.0 <span>early</span></a>
+        <a class="topbar__version" href="../docs/status.html" title="Early development: see Project status">v0.3.0 <span>early</span></a>
         <nav class="topnav" aria-label="Site">
             <a href="../docs/index.html">Docs</a>
             <a href="../playground.html">Playground</a>
@@ -220,6 +220,24 @@ logs.<span class="tok-f">addLogMessage</span>(<span class="tok-t">LogLevel</span
     <li><strong>Toast</strong> &amp; <strong>ToastManager</strong>: queued notifications with progress and action buttons; supports custom managers via <code>manager</code> and <code>configure()</code> (non-focusable, default size 40×10).</li>
 </ul>
 
+<h2 id="developer-viewers-and-pickers">Developer viewers and pickers<a class="anchor" href="#developer-viewers-and-pickers" aria-label="Link to this section">#</a></h2>
+<p>Zero-dependency components for developer and AI CLIs: <code>Autocomplete</code> (<code>emir/forms</code>) plus <code>MarkdownView</code>, <code>DiffView</code>, <code>JsonViewer</code> and <code>FilePicker</code> (<code>emir/widgets</code>). All are also re-exported from root <code>emir</code>.</p>
+<div class="codeblock"><pre><code class="language-ts"><span class="tok-k">import</span> { <span class="tok-t">Autocomplete</span> } <span class="tok-k">from</span> <span class="tok-s">'emir/forms'</span>;
+<span class="tok-k">import</span> { <span class="tok-t">MarkdownView</span>, <span class="tok-t">DiffView</span>, <span class="tok-t">JsonViewer</span>, <span class="tok-t">FilePicker</span> } <span class="tok-k">from</span> <span class="tok-s">'emir/widgets'</span>;
+
+<span class="tok-k">const</span> branch = <span class="tok-k">new</span> <span class="tok-f">Autocomplete</span>(<span class="tok-s">'branch'</span>, { items: [<span class="tok-s">'main'</span>, <span class="tok-s">'dev'</span>, <span class="tok-s">'release/0.3'</span>], fuzzy: <span class="tok-k">true</span> });
+<span class="tok-k">const</span> docs = <span class="tok-k">new</span> <span class="tok-f">MarkdownView</span>(<span class="tok-s">'docs'</span>, { markdown: <span class="tok-s">'# Release notes\n\n- Added **viewers**'</span> });
+<span class="tok-k">const</span> diff = <span class="tok-k">new</span> <span class="tok-f">DiffView</span>(<span class="tok-s">'diff'</span>, { before: <span class="tok-s">'const a = 1;\n'</span>, after: <span class="tok-s">'const a = 2;\n'</span>, mode: <span class="tok-s">'split'</span> });
+<span class="tok-k">const</span> json = <span class="tok-k">new</span> <span class="tok-f">JsonViewer</span>(<span class="tok-s">'json'</span>, { data: { ok: <span class="tok-k">true</span>, count: <span class="tok-n">3</span> } });
+<span class="tok-k">const</span> files = <span class="tok-k">new</span> <span class="tok-f">FilePicker</span>(<span class="tok-s">'files'</span>, { directory: <span class="tok-s">'.'</span>, extensions: [<span class="tok-s">'.ts'</span>] });</code></pre><button class="copy" type="button" data-copy>Copy</button></div>
+<ul>
+    <li><strong>Autocomplete</strong>: inline fuzzy or substring filterable combobox with descriptions, keywords, custom values and bracketed paste.</li>
+    <li><strong>MarkdownView</strong>: headings, bold/italic/strikethrough/inline code, links, fenced code blocks, blockquotes, lists, task lists, pipe tables and horizontal rules with scrolling.</li>
+    <li><strong>DiffView</strong>: <code>computeLineDiff()</code> and unified patch parsing, unified and side-by-side split modes (toggle with <kbd>m</kbd>), stats and <kbd>n</kbd>/<kbd>p</kbd> hunk navigation.</li>
+    <li><strong>JsonViewer</strong>: collapsible tree with circular-reference protection, inline JSON parse error reporting, <kbd>e</kbd>/<kbd>c</kbd> expand/collapse all and <code>/</code> search.</li>
+    <li><strong>FilePicker</strong>: embeddable file and directory browser with hidden toggle (<kbd>.</kbd>), extension/regex filters, <code>directoriesOnly</code> mode, custom loaders and browser-safe lazy filesystem loading.</li>
+</ul>
+
 <h2 id="more-components">More components<a class="anchor" href="#more-components" aria-label="Link to this section">#</a></h2>
 <p>In 0.2.0, <code>GaugeChart</code>, <code>Heatmap</code>, <code>ScatterChart</code>, <code>StackedAreaChart</code> and <code>StreamingChart</code> moved to <code>emir/charts</code>; <code>DatePicker</code> and <code>ColorPicker</code> moved to <code>emir/forms</code>; and <code>Accordion</code>, <code>Breadcrumb</code>, <code>Sidebar</code> and <code>DraggableList</code> moved to <code>emir/widgets</code> — all with unified <code>(id, options?, position?, size?)</code> constructors and root <code>emir</code> re-exports. Remaining experimental widgets (<code>EnhancedForm</code>, <code>RichTextEditor</code>, <code>TabbedWindow</code>, <code>DashboardGrid</code>) live in <code>emir/experimental</code>. See <a href="extended.html">Experimental components</a>. To write your own, see <a href="custom-components.html">Custom components</a>.</p>
         <nav class="pager" aria-label="Previous and next page">
@@ -230,7 +248,7 @@ logs.<span class="tok-f">addLogMessage</span>(<span class="tok-t">LogLevel</span
     </main>
     <aside class="toc" aria-label="On this page">
         <h2>On this page</h2>
-        <ul><li><a href="#menu">Menu</a></li><li><a href="#form-and-fields">Form and fields</a></li><li><a href="#table">Table</a></li><li><a href="#progressbar">ProgressBar</a></li><li><a href="#box-flex-and-grid">Box, Flex and Grid</a></li><li><a href="#windows-modals-and-dialogs">Windows, modals and dialogs</a></li><li><a href="#charts">Charts</a></li><li><a href="#core-primitives-and-input-controls">Core primitives and input controls</a></li><li><a href="#navigation-layout-and-productivity">Navigation, layout and productivity</a></li><li><a href="#more-components">More components</a></li></ul>
+        <ul><li><a href="#menu">Menu</a></li><li><a href="#form-and-fields">Form and fields</a></li><li><a href="#table">Table</a></li><li><a href="#progressbar">ProgressBar</a></li><li><a href="#box-flex-and-grid">Box, Flex and Grid</a></li><li><a href="#windows-modals-and-dialogs">Windows, modals and dialogs</a></li><li><a href="#charts">Charts</a></li><li><a href="#core-primitives-and-input-controls">Core primitives and input controls</a></li><li><a href="#navigation-layout-and-productivity">Navigation, layout and productivity</a></li><li><a href="#developer-viewers-and-pickers">Developer viewers and pickers</a></li><li><a href="#more-components">More components</a></li></ul>
     </aside>
 </div>
 <footer class="footer">

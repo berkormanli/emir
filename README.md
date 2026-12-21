@@ -12,7 +12,7 @@ No runtime dependencies. Website and docs: <https://emir.pulsarsoftwares.com>.
 
 | | |
 |---|---|
-| Development stage | Early development (`0.2.0`) |
+| Development stage | Early development (`0.3.0`) |
 | API stability | `emir` & subpaths (`cli`, `tui`, `forms`, `widgets`, `charts`, `hybrid`): public, pre-1.0 (minor releases may break them). `emir/experimental`: may change in any release. |
 | Runtimes | Bun 1.0+ and Node.js 18+, ES modules only |
 | CI | Builds on Linux, macOS and Windows |
@@ -356,8 +356,8 @@ The root `emir` entry point re-exports every grouped subpath:
 |---|---|
 | `emir/cli` | `CLI`, `Command`, `Option`, `CommandAction` (minimal cold-start chunk) |
 | `emir/tui` | `TUI`, `TerminalController`, `AnsiUtils`, `ScreenBuffer`, `InputManager`, `FocusManager`, `ThemeManager`, `BaseComponent`, `Box`, `Flex`, `Grid`, `SplitPane`, `ScrollView`, `Text`, `Button`, `Spinner`, `TaskList`, `ProgressBar`, `KeyHints` |
-| `emir/forms` | `Form`, `TextInput`, `PasswordInput`, `NumberInput`, `SelectField`, `CheckboxField`, `BaseFormField`, `TextArea`, `MultiSelect`, `DatePicker`, `ColorPicker` |
-| `emir/widgets` | `Menu`, `Table`, `VirtualizedList`/`Table`/`Log`, `Window`, `Modal`, `Dialog`, `WindowManager`, `TabBar`, `StatusBar`, `Accordion`, `Breadcrumb`, `Sidebar`, `DraggableList`, `Tree`, `CommandPalette`, `LogViewer`, `Toast`/`ToastManager` |
+| `emir/forms` | `Form`, `TextInput`, `PasswordInput`, `NumberInput`, `SelectField`, `CheckboxField`, `BaseFormField`, `TextArea`, `MultiSelect`, `Autocomplete`, `DatePicker`, `ColorPicker` |
+| `emir/widgets` | `Menu`, `Table`, `VirtualizedList`/`Table`/`Log`, `Window`, `Modal`, `Dialog`, `WindowManager`, `TabBar`, `StatusBar`, `Accordion`, `Breadcrumb`, `Sidebar`, `DraggableList`, `Tree`, `FilePicker`, `CommandPalette`, `LogViewer`, `MarkdownView`, `DiffView`, `JsonViewer`, `Toast`/`ToastManager` |
 | `emir/charts` | `Chart`, `BarChart`, `LineChart`, `Sparkline`, `GaugeChart`, `Heatmap`, `ScatterChart`, `StackedAreaChart`, `StreamingChart` |
 | `emir/hybrid` | `HybridCLI`, `TUICommand`, `MenuCommand`, `FormCommand`, `TableCommand`, `ProgressCommand`, `WizardCommand`, `ConfirmCommand`, `FileSelectorCommand` |
 
