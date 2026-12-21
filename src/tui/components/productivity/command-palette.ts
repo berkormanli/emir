@@ -3,7 +3,7 @@ import { InputEvent, Position, Size } from '../../types';
 import { ThemeManager } from '../../theme';
 import { AnsiUtils } from '../../ansi-utils';
 import { BORDER_CHARS } from '../../theme';
-import { fitFrame } from '../../render-utils';
+import { fitFrame, resolveComponentArgs } from '../../render-utils';
 
 export interface Command {
     id: string;
@@ -28,7 +28,10 @@ export interface CommandPaletteConfig {
     showRecent?: boolean;
     /** Optional error handler for rejected async command actions (avoids writing to stderr during rendering). */
     onCommandError?: (command: Command, error: unknown) => void;
+    commands?: Command[];
 }
+
+export type CommandPaletteOptions = CommandPaletteConfig;
 
 interface CommandWithScore extends Command {
     score: number;
@@ -75,17 +78,25 @@ export class CommandPalette extends BaseComponent {
     private selectedIndex = 0;
     private searchQuery = '';
     private isShowing = false;
-    private config: Required<CommandPaletteConfig>;
+    private config: Required<Omit<CommandPaletteConfig, 'commands'>>;
     private theme: ThemeManager;
     private history: string[] = [];
     private scrollOffset = 0;
 
+    constructor(id: string, options?: CommandPaletteOptions, position?: Position, size?: Size);
+    constructor(id: string, position: Position, size: Size, config?: CommandPaletteConfig);
     constructor(
         id: string,
-        position: Position,
-        size: Size,
-        config: CommandPaletteConfig = {}
+        optionsOrPosition?: CommandPaletteOptions | Position,
+        positionOrSize?: Position | Size,
+        sizeOrConfig?: Size | CommandPaletteConfig
     ) {
+        const { position, size, options: config } = resolveComponentArgs<CommandPaletteOptions>(
+            optionsOrPosition,
+            positionOrSize,
+            sizeOrConfig,
+            { width: 60, height: 15 }
+        );
         super(id, position, size);
         this.config = {
             placeholder: config.placeholder ?? 'Type a command or search...',
@@ -99,6 +110,7 @@ export class CommandPalette extends BaseComponent {
             onCommandError: config.onCommandError ?? (() => {})
         };
         this.theme = ThemeManager.getInstance();
+        if (config.commands) this.registerCommands(config.commands);
     }
 
     registerCommand(command: Command): void {
@@ -181,7 +193,17 @@ export class CommandPalette extends BaseComponent {
     }
 
     handleInput(input: InputEvent): boolean {
-        if (!this.isShowing || input.type !== 'key') return false;
+        if (!this.isShowing) return false;
+        if (input.type === 'paste') {
+            const clean = (input.text ?? '').replace(/^[\r\n]+|[\r\n]+$/g, '').replace(/[\r\n]+/g, ' ');
+            if (clean) {
+                this.searchQuery += clean;
+                this.performSearch();
+                this.markDirty();
+            }
+            return true;
+        }
+        if (input.type !== 'key') return false;
 
         switch (input.key) {
             case 'up':

@@ -18,13 +18,13 @@ emir is **ESM only**. With Node, the project needs `"type": "module"` or `.mjs`/
 
 | Import from | Stability | Use it for |
 |---|---|---|
-| `emir` | public | Everything documented: `CLI`, `Command`, `TUI`, `HybridCLI`, `Menu`, `Form`, `Table`, `VirtualizedList`/`Table`/`Log`, `Dialog`, layouts, charts |
-| `emir/experimental` | experimental | `TabBar`, `Tree`, `CommandPalette`, `DatePicker`, `LogViewer`, `Toast`, `SplitPane`, extra charts, `ThemeManagerV2`, `AccessibilityManager`, `I18nSystem`, `RuntimeCore`, `RenderEngine`, `EnhancedInputManager`, `RuntimeFocusManager`, `AdvancedContainer`, `EnhancedWindowManager`. May change in any release. |
+| `emir` | public | Everything documented: `CLI`, `Command`, `TUI`, `HybridCLI`, `Menu`, `Form`, `Table`, `VirtualizedList`/`Table`/`Log`, `Dialog`, `TabBar`, `StatusBar`, `SplitPane`, `Tree`, `CommandPalette`, `LogViewer`, `Toast`/`ToastManager`, layouts, charts |
+| `emir/experimental` | experimental | `Accordion`, `Breadcrumb`, `Sidebar`, `DatePicker`, `ColorPicker`, `RichTextEditor`, `EnhancedForm`, `TabbedWindow`, `DashboardGrid`, `DraggableList`, extra charts, `ThemeManagerV2`, `AccessibilityManager`, `I18nSystem`, `RuntimeCore`, `RenderEngine`, `EnhancedInputManager`, `RuntimeFocusManager`, `AdvancedContainer`, `EnhancedWindowManager`. May change in any release. Promoted components (`TabBar`, `StatusBar`, `SplitPane`, `Tree`, `CommandPalette`, `LogViewer`, `Toast`) remain re-exported here for backward compatibility. |
 | anything else | internal | Never. `emir/dist/...` and `emir/src/...` are blocked by the package `exports` map. |
 
 **Before importing a name, check that it is exported.** Look it up in `node_modules/emir/api.json`: each entry point lists its exports with `name`, `kind` and `module`. If a class exists in the GitHub source but not in `api.json`, it is internal. Do not copy it into the project or reach for it with a deep import; use an exported alternative, or ask the user.
 
-Some experimental names are aliased so they don't collide with root exports: `PaletteCommand` (not `Command`), `LogViewerEntry` (not `LogEntry`), `EnhancedFormData`, `SchemaValidationRule`, `StackedAreaDataPoint`, `TabbedWindowTab`, `DashboardGridConfig`, `DraggableListItem`.
+Some names are aliased so they don't collide with root exports: `PaletteCommand` (not `Command`), `LogViewerEntry` (not `LogEntry`), `StatusBarProgressConfig` (not `ProgressBarConfig`), `EnhancedFormData`, `SchemaValidationRule`, `StackedAreaDataPoint`, `TabbedWindowTab`, `DashboardGridConfig`, `DraggableListItem`.
 
 ### Pick the right shape of program
 
@@ -89,7 +89,9 @@ new Dialog(id, options)                       // then dialog.show()
 new BarChart(id, data, options, size)
 new Sparkline(id, values, options, width)
 new Box(id, options) / new Flex(id, options) / new Grid(id, options)
-new TabBar(id, position, size, config)        // most emir/experimental components
+new TabBar(id, options) / new StatusBar(id, options) / new SplitPane(id, options)
+new Tree(id, options) / new CommandPalette(id, options) / new LogViewer(id, options) / new Toast(id, options)
+new Accordion(id, position, size, config)     // remaining emir/experimental components
 ```
 
 ### Keyboard input and focus

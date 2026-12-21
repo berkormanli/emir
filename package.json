@@ -1,6 +1,6 @@
 {
   "name": "emir",
-  "version": "0.0.1",
+  "version": "0.1.0",
   "description": "Build command-line tools and full-screen terminal apps in TypeScript, for Bun and Node 18+. A CLI parser and a TUI component library that share one programming model.",
   "main": "dist/index.js",
   "types": "dist/index.d.ts",

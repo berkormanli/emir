@@ -5,12 +5,15 @@ This project follows Semantic Versioning; while on `0.x`, breaking changes may o
 
 ## [Unreleased]
 
+## [0.1.0]
+
 ### Breaking Changes
 - Moved disconnected v2 runtime and rendering subsystems (`RuntimeCore`, `Scheduler`, `EventBus`, `StateStore`, `RuntimeDiagnostics`, `EnhancedInputManager`, `RuntimeFocusManager`, `RenderEngine`, `RenderBuffer`, `FrameThrottler`, `AdvancedContainer`, `EnhancedWindowManager`, and their types/enums) from `emir` to `emir/experimental`. This reduces `dist/index.js` from ~416 KB to ~229 KB.
 - `CLI.parse()` and `CLI.showCommandHelp()` now write unknown command errors to `stderr` (`console.error`) and set `process.exitCode = 1`.
 - `parseInputSequence()` now emits `{ type: 'paste', text }` events for bracketed paste sequences (`\x1b[200~` … `\x1b[201~`) instead of individual key events.
 
 ### Added
+- Promoted `TabBar`, `StatusBar`, `SplitPane`, `Tree`, `CommandPalette`, `LogViewer`, and `Toast`/`ToastManager` from `emir/experimental` to `emir` (kept re-exported from `emir/experimental` for backward compatibility). Unified constructors to `(id, options?, position?, size?)` with sensible default sizes and initial-data options (`tabs`, `items`, `firstPane`/`secondPane`, `nodes`, `commands`, `manager`) while preserving legacy `(id, position, size, config)` overloads; added bracketed paste handling in `CommandPalette`, `Tree`, `LogViewer`, and `SplitPane`; added `SplitPane` root auto-fill and Tab focus switching; made `StatusBar` and `Toast` non-focusable; and added `ToastManager.configure()`.
 - `CLI` global option parsing (`addGlobalOption()` values work both before and after command names), `getGlobalOptionValues()`, combined short flags (`-af`, `-wo dist`), `--no-<flag>` boolean negation, `multiple: true`, `required: true`, and opt-in `strictOptions: true`.
 - End-to-end bracketed paste support across `TerminalController`, `TUI` (`bracketedPaste` option, enabled by default), `InputManager`, `TextInput`, `NumberInput`, and `Dialog` prompt inputs.
 - Recursive focus traversal across nested layout containers (`Box`, `Flex`, `Grid`) in `FocusManager` (including Tab/Shift+Tab, `focusById()`, and click-to-focus).

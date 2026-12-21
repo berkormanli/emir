@@ -3,6 +3,42 @@
 // `size.height` lines, each exactly `size.width` cells wide).
 
 import { AnsiUtils } from './ansi-utils';
+import type { Position, Size } from './types';
+
+function isPosition(value: unknown): value is Position {
+    return typeof value === 'object' && value !== null &&
+        typeof (value as Position).x === 'number' &&
+        typeof (value as Position).y === 'number';
+}
+
+/**
+ * Normalizes overloaded component constructor arguments so components can
+ * accept both `(id, options?, position?, size?)` and the legacy
+ * `(id, position, size, config?)` order.
+ */
+export function resolveComponentArgs<T extends object>(
+    optionsOrPosition: T | Position | undefined,
+    positionOrSize: Position | Size | undefined,
+    sizeOrOptions: Size | T | undefined,
+    defaultSize: Size | ((options: T) => Size)
+): { position: Position; size: Size; options: T } {
+    const resolveDefault = (opts: T) =>
+        typeof defaultSize === 'function' ? defaultSize(opts) : { ...defaultSize };
+    if (isPosition(optionsOrPosition)) {
+        const options = ((sizeOrOptions as T | undefined) ?? {}) as T;
+        return {
+            position: optionsOrPosition,
+            size: (positionOrSize as Size | undefined) ?? resolveDefault(options),
+            options
+        };
+    }
+    const options = ((optionsOrPosition as T | undefined) ?? {}) as T;
+    return {
+        position: (positionOrSize as Position | undefined) ?? { x: 0, y: 0 },
+        size: (sizeOrOptions as Size | undefined) ?? resolveDefault(options),
+        options
+    };
+}
 
 /**
  * Make a frame exactly `width` x `height` cells: each line is truncated or

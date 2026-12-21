@@ -2,7 +2,7 @@ import { BaseComponent } from '../../base-component';
 import { InputEvent, Position, Size } from '../../types';
 import { ThemeManager, type ColorScheme } from '../../theme';
 import { AnsiUtils } from '../../ansi-utils';
-import { fitFrame } from '../../render-utils';
+import { fitFrame, resolveComponentArgs } from '../../render-utils';
 
 /** A node as laid out for display: its depth and the tree-guide flags. */
 type VisibleNode = TreeNode & {
@@ -42,13 +42,16 @@ export interface TreeConfig {
     keyboardNavigation?: boolean;
     /** Optional error handler for failed lazy loads (avoids writing to stderr during rendering). */
     onLoadError?: (node: TreeNode, error: unknown) => void;
+    nodes?: TreeNode[];
 }
+
+export type TreeOptions = TreeConfig;
 
 export class Tree extends BaseComponent {
     private nodes: TreeNode[] = [];
     private expandedIds: Set<string> = new Set();
     private selectedIds: Set<string> = new Set();
-    private config: Required<TreeConfig>;
+    private config: Required<Omit<TreeConfig, 'nodes'>>;
     private theme: ThemeManager;
     private selectedIndex = 0;
     private searchTerm = '';
@@ -59,12 +62,20 @@ export class Tree extends BaseComponent {
     private visibleNodes: VisibleNode[] = [];
     private nodePaths: Map<string, TreeNode[]> = new Map();
 
+    constructor(id: string, options?: TreeOptions, position?: Position, size?: Size);
+    constructor(id: string, position: Position, size: Size, config?: TreeConfig);
     constructor(
         id: string,
-        position: Position,
-        size: Size,
-        config: TreeConfig = {}
+        optionsOrPosition?: TreeOptions | Position,
+        positionOrSize?: Position | Size,
+        sizeOrConfig?: Size | TreeConfig
     ) {
+        const { position, size, options: config } = resolveComponentArgs<TreeOptions>(
+            optionsOrPosition,
+            positionOrSize,
+            sizeOrConfig,
+            { width: 40, height: 15 }
+        );
         super(id, position, size);
         this.config = {
             multiSelect: config.multiSelect ?? false,
@@ -82,6 +93,7 @@ export class Tree extends BaseComponent {
             onLoadError: config.onLoadError ?? (() => {})
         };
         this.theme = ThemeManager.getInstance();
+        if (config.nodes) this.setNodes(config.nodes);
     }
 
     setNodes(nodes: TreeNode[]): void {
@@ -287,6 +299,12 @@ export class Tree extends BaseComponent {
 
     handleInput(input: InputEvent): boolean {
         if (!this.config.keyboardNavigation) return false;
+
+        if (input.type === 'paste' && this.isSearching && input.text) {
+            const clean = input.text.replace(/^[\r\n]+|[\r\n]+$/g, '').replace(/[\r\n]+/g, ' ');
+            if (clean) this.search(this.searchTerm + clean);
+            return true;
+        }
 
         if (input.type === 'key') {
             // While the search line is open, printable keys go to the query

@@ -50,7 +50,7 @@ emir suits internal tools, developer utilities and anything that starts life as 
 
 ## Status
 
-emir is at version 0.0.1 and in early development. Exports from `emir` are public and documented, but before 1.0 a minor release can break them. Exports from `emir/experimental` can change in any release. [Project status](https://emir.pulsarsoftwares.com/docs/status.html) has the details, and [`api.json`](https://emir.pulsarsoftwares.com/api.json) lists every export with its stability.
+emir is at version 0.1.0 and in early development. Exports from `emir` are public and documented, but before 1.0 a minor release can break them. Exports from `emir/experimental` can change in any release. [Project status](https://emir.pulsarsoftwares.com/docs/status.html) has the details, and [`api.json`](https://emir.pulsarsoftwares.com/api.json) lists every export with its stability.
 
 Coding agents can start from [`llms.txt`](https://emir.pulsarsoftwares.com/llms.txt). See [For AI agents](https://emir.pulsarsoftwares.com/docs/agents.html).
 

@@ -2,7 +2,8 @@ import { BaseComponent } from '../../base-component';
 import { InputEvent, Position, Size, Component } from '../../types';
 import { ThemeManager } from '../../theme';
 import { AnsiUtils } from '../../ansi-utils';
-import { fitFrame } from '../../render-utils';
+import { fitFrame, resolveComponentArgs } from '../../render-utils';
+import { isFocusable } from '../../focus-manager';
 
 /** Position a child component; uses BaseComponent's setter (which marks it dirty) when available. */
 function setChildPosition(component: Component, position: Position): void {
@@ -40,7 +41,11 @@ export interface SplitPaneConfig {
     /** Draw a grip in the middle of the divider. The divider line itself is always drawn. */
     showHandles?: boolean;
     animationDuration?: number;
+    firstPane?: Component;
+    secondPane?: Component;
 }
+
+export type SplitPaneOptions = SplitPaneConfig;
 
 interface PaneLayout {
     /** Cells along the split axis given to each pane, and the divider position (-1 when hidden). */
@@ -61,7 +66,7 @@ interface PaneLayout {
 export class SplitPane extends BaseComponent {
     private firstPane: Component | null = null;
     private secondPane: Component | null = null;
-    private config: Required<SplitPaneConfig>;
+    private config: Required<Omit<SplitPaneConfig, 'firstPane' | 'secondPane'>>;
     private theme: ThemeManager;
     private splitRatio = 0.5;
     private isResizing = false;
@@ -70,12 +75,20 @@ export class SplitPane extends BaseComponent {
     private firstPaneCollapsed = false;
     private secondPaneCollapsed = false;
 
+    constructor(id: string, options?: SplitPaneOptions, position?: Position, size?: Size);
+    constructor(id: string, position: Position, size: Size, config?: SplitPaneConfig);
     constructor(
         id: string,
-        position: Position,
-        size: Size,
-        config: SplitPaneConfig = {}
+        optionsOrPosition?: SplitPaneOptions | Position,
+        positionOrSize?: Position | Size,
+        sizeOrConfig?: Size | SplitPaneConfig
     ) {
+        const { position, size, options: config } = resolveComponentArgs<SplitPaneOptions>(
+            optionsOrPosition,
+            positionOrSize,
+            sizeOrConfig,
+            { width: 80, height: 24 }
+        );
         super(id, position, size);
         this.config = {
             orientation: config.orientation ?? 'vertical',
@@ -89,6 +102,29 @@ export class SplitPane extends BaseComponent {
         };
         this.theme = ThemeManager.getInstance();
         this.splitRatio = this.clampRatio(this.config.splitRatio);
+        if (config.firstPane) this.setFirstPane(config.firstPane);
+        if (config.secondPane) this.setSecondPane(config.secondPane);
+    }
+
+    getFirstPane(): Component | null {
+        return this.firstPane;
+    }
+
+    getSecondPane(): Component | null {
+        return this.secondPane;
+    }
+
+    protected override onFocus(): void {
+        const panes = this.visiblePanes();
+        if (!panes.some((p) => p.state?.focused)) {
+            const first = panes.find((p) => isFocusable(p));
+            if (first) first.focus();
+        }
+    }
+
+    protected override onBlur(): void {
+        if (this.firstPane) this.firstPane.blur();
+        if (this.secondPane) this.secondPane.blur();
     }
 
     setFirstPane(pane: Component): void {
@@ -224,6 +260,12 @@ export class SplitPane extends BaseComponent {
             return this.handleMouseInput(input);
         }
 
+        if (input.type === 'paste') {
+            const panes = this.visiblePanes();
+            const target = panes.find((p) => p.state?.focused) ?? panes[0];
+            return target ? target.handleInput(input) : false;
+        }
+
         if (input.type === 'key') {
             // Keys go to the focused pane first; when neither pane tracks
             // focus, offer the key to the visible panes in order. The split
@@ -235,6 +277,17 @@ export class SplitPane extends BaseComponent {
             } else {
                 for (const pane of panes) {
                     if (pane.handleInput(input)) return true;
+                }
+            }
+            if (input.key === 'tab' && !input.ctrl && !input.alt) {
+                const focusable = panes.filter((p) => isFocusable(p));
+                if (focusable.length === 2) {
+                    const current = focusable.find((p) => p.state?.focused);
+                    const next = current === focusable[0] ? focusable[1] : focusable[0];
+                    if (current) current.blur();
+                    next.focus();
+                    this.markDirty();
+                    return true;
                 }
             }
             return this.handleSplitPaneKey(input);
@@ -319,10 +372,18 @@ export class SplitPane extends BaseComponent {
         }
 
         // Forward other mouse events to the pane under the pointer.
-        for (const pane of this.visiblePanes()) {
+        const panes = this.visiblePanes();
+        for (const pane of panes) {
             const p = pane.position;
             const s = pane.size;
             if (mouse.x >= p.x && mouse.x < p.x + s.width && mouse.y >= p.y && mouse.y < p.y + s.height) {
+                if (mouse.action === 'press' && isFocusable(pane)) {
+                    for (const other of panes) {
+                        if (other !== pane) other.blur();
+                    }
+                    pane.focus();
+                    this.markDirty();
+                }
                 return pane.handleInput(input);
             }
         }

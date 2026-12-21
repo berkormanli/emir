@@ -18,7 +18,7 @@
 <header class="topbar topbar--docs">
     <div class="topbar__inner">
         <a class="brand" href="../index.html" aria-label="emir home"><span class="brand__prompt">$</span>emir<span class="brand__cursor" aria-hidden="true"></span></a>
-        <a class="topbar__version" href="../docs/status.html" title="Early development: see Project status">v0.0.1 <span>early</span></a>
+        <a class="topbar__version" href="../docs/status.html" title="Early development: see Project status">v0.1.0 <span>early</span></a>
         <nav class="topnav" aria-label="Site">
             <a href="../docs/index.html" aria-current="page">Docs</a>
             <a href="../playground.html">Playground</a>
@@ -93,6 +93,7 @@
         <tr><td><code>Box</code>, <code>Flex</code>, <code>Grid</code>, <code>LayoutUtils</code></td><td>Layout</td></tr>
         <tr><td><code>Window</code>, <code>Modal</code>, <code>Dialog</code>, <code>WindowManager</code>, <code>overlayLines</code></td><td>Windows and dialogs</td></tr>
         <tr><td><code>Chart</code>, <code>BarChart</code>, <code>LineChart</code>, <code>Sparkline</code></td><td>Charts</td></tr>
+        <tr><td><code>TabBar</code>, <code>StatusBar</code>, <code>SplitPane</code>, <code>Tree</code>, <code>CommandPalette</code>, <code>LogViewer</code>, <code>Toast</code>, <code>ToastManager</code></td><td>Navigation, split layout, tree, palette, log viewer and toasts</td></tr>
     </tbody>
 </table></div>
 
@@ -108,15 +109,14 @@
 </table></div>
 
 <h2 id="experimental-api-by-purpose">Experimental API by purpose<a class="anchor" href="#experimental-api-by-purpose" aria-label="Link to this section">#</a></h2>
-<p>Import these from <code>'emir/experimental'</code>. See <a href="extended.html">Experimental components</a> and <a href="runtime.html">Runtime core</a>.</p>
+<p>Import these from <code>'emir/experimental'</code>. See <a href="extended.html">Experimental components</a> and <a href="runtime.html">Runtime core</a>. Components promoted to <code>emir</code> in 0.1.0 remain re-exported from <code>emir/experimental</code> for backward compatibility.</p>
 <div class="table-wrap"><table>
     <thead><tr><th>Group</th><th>Exports</th></tr></thead>
     <tbody>
-        <tr><td>Navigation</td><td><code>TabBar</code>, <code>Accordion</code>, <code>Breadcrumb</code>, <code>StatusBar</code>, <code>Sidebar</code></td></tr>
+        <tr><td>Navigation</td><td><code>Accordion</code>, <code>Breadcrumb</code>, <code>Sidebar</code></td></tr>
         <tr><td>Forms</td><td><code>EnhancedForm</code>, <code>SchemaValidator</code>, <code>DatePicker</code>, <code>ColorPicker</code>, <code>RichTextEditor</code></td></tr>
-        <tr><td>Productivity</td><td><code>Tree</code>, <code>CommandPalette</code>, <code>LogViewer</code>, <code>LogLevel</code>, <code>Toast</code>, <code>ToastManager</code>, <code>ToastType</code></td></tr>
         <tr><td>Charts</td><td><code>GaugeChart</code>, <code>Heatmap</code>, <code>ScatterChart</code>, <code>StackedAreaChart</code>, <code>StreamingChart</code></td></tr>
-        <tr><td>Composite</td><td><code>SplitPane</code>, <code>TabbedWindow</code>, <code>DashboardGrid</code>, <code>DraggableList</code></td></tr>
+        <tr><td>Composite</td><td><code>TabbedWindow</code>, <code>DashboardGrid</code>, <code>DraggableList</code></td></tr>
         <tr><td>Runtime core</td><td><code>RuntimeCore</code>, <code>Scheduler</code>, <code>TaskPriority</code>, <code>EasingFunction</code>, <code>EventBus</code>, <code>EventType</code>, <code>EventPriority</code>, <code>StateStore</code>, <code>MutationType</code>, <code>RuntimeDiagnostics</code>, <code>DiagnosticSeverity</code>, <code>DiagnosticCategory</code>, <code>EnhancedInputManager</code>, <code>RuntimeFocusManager</code>, <code>FocusDirection</code>, <code>FocusEventType</code>, <code>FocusPolicy</code></td></tr>
         <tr><td>Rendering &amp; advanced layout</td><td><code>RenderEngine</code>, <code>RenderBuffer</code>, <code>FrameThrottler</code>, <code>AdvancedContainer</code>, <code>EnhancedWindowManager</code></td></tr>
         <tr><td>Theming and accessibility</td><td><code>ThemeManagerV2</code>, <code>AccessibilityManager</code>, <code>I18nSystem</code>, <code>AnimationSystem</code>, <code>AudioSystem</code>, <code>ThemingUtils</code></td></tr>
@@ -126,7 +126,7 @@
 <h2 id="export-index">Export index<a class="anchor" href="#export-index" aria-label="Link to this section">#</a></h2>
 <p>Generated from <code>api.json</code>. Hover a name to see its kind.</p>
 <h3 id="index-emir"><code>emir</code> <span class="badge badge--public">public</span><a class="anchor" href="#index-emir" aria-label="Link to this section">#</a></h3>
-<p>149 exports. Supported API. Before 1.0, breaking changes are possible in minor releases and are listed in the release notes.</p>
+<p>180 exports. Supported API. Before 1.0, breaking changes are possible in minor releases and are listed in the release notes.</p>
 <div class="table-wrap"><table class="api-index">
     <thead><tr><th>Module</th><th>Classes, functions, enums and constants</th><th>Types</th></tr></thead>
     <tbody>
@@ -138,6 +138,13 @@
         <tr><td><a href="https://github.com/berkormanli/emir/blob/main/src/tui/base-component.ts"><code>tui/base-component.ts</code></a></td><td><code title="class">BaseComponent</code></td><td>&ndash;</td></tr>
         <tr><td><a href="https://github.com/berkormanli/emir/blob/main/src/tui/box.ts"><code>tui/box.ts</code></a></td><td><code title="class">Box</code></td><td><code title="interface">BoxOptions</code></td></tr>
         <tr><td><a href="https://github.com/berkormanli/emir/blob/main/src/tui/chart.ts"><code>tui/chart.ts</code></a></td><td><code title="class">Chart</code></td><td><code title="interface">AxisConfig</code> <code title="interface">ChartOptions</code> <code title="interface">DataPoint</code></td></tr>
+        <tr><td><a href="https://github.com/berkormanli/emir/blob/main/src/tui/components/composite/split-pane.ts"><code>tui/components/composite/split-pane.ts</code></a></td><td><code title="class">SplitPane</code></td><td><code title="interface">SplitPaneConfig</code> <code title="type">SplitPaneOptions</code></td></tr>
+        <tr><td><a href="https://github.com/berkormanli/emir/blob/main/src/tui/components/navigation/status-bar.ts"><code>tui/components/navigation/status-bar.ts</code></a></td><td><code title="class">StatusBar</code></td><td><code title="interface">StatusBarConfig</code> <code title="type">StatusBarOptions</code> <code title="interface, alias of ProgressBarConfig">StatusBarProgressConfig</code> <code title="interface">StatusItem</code></td></tr>
+        <tr><td><a href="https://github.com/berkormanli/emir/blob/main/src/tui/components/navigation/tab-bar.ts"><code>tui/components/navigation/tab-bar.ts</code></a></td><td><code title="class">TabBar</code></td><td><code title="interface">Tab</code> <code title="interface">TabBarConfig</code> <code title="type">TabBarOptions</code></td></tr>
+        <tr><td><a href="https://github.com/berkormanli/emir/blob/main/src/tui/components/productivity/command-palette.ts"><code>tui/components/productivity/command-palette.ts</code></a></td><td><code title="class">CommandPalette</code></td><td><code title="interface">CommandPaletteConfig</code> <code title="type">CommandPaletteOptions</code> <code title="interface, alias of Command">PaletteCommand</code></td></tr>
+        <tr><td><a href="https://github.com/berkormanli/emir/blob/main/src/tui/components/productivity/log-viewer.ts"><code>tui/components/productivity/log-viewer.ts</code></a></td><td><code title="enum">LogLevel</code> <code title="class">LogViewer</code></td><td><code title="interface">LogViewerConfig</code> <code title="interface, alias of LogEntry">LogViewerEntry</code> <code title="type">LogViewerOptions</code></td></tr>
+        <tr><td><a href="https://github.com/berkormanli/emir/blob/main/src/tui/components/productivity/toast.ts"><code>tui/components/productivity/toast.ts</code></a></td><td><code title="class">Toast</code> <code title="class">ToastManager</code> <code title="enum">ToastType</code></td><td><code title="interface">ToastConfig</code> <code title="interface">ToastMessage</code> <code title="type">ToastOptions</code></td></tr>
+        <tr><td><a href="https://github.com/berkormanli/emir/blob/main/src/tui/components/productivity/tree.ts"><code>tui/components/productivity/tree.ts</code></a></td><td><code title="class">Tree</code></td><td><code title="interface">TreeConfig</code> <code title="interface">TreeNode</code> <code title="type">TreeOptions</code></td></tr>
         <tr><td><a href="https://github.com/berkormanli/emir/blob/main/src/tui/dialog.ts"><code>tui/dialog.ts</code></a></td><td><code title="class">Dialog</code></td><td><code title="interface">DialogButton</code> <code title="type">DialogButtons</code> <code title="interface">DialogOptions</code> <code title="interface">DialogResult</code> <code title="type">DialogType</code></td></tr>
         <tr><td><a href="https://github.com/berkormanli/emir/blob/main/src/tui/flex.ts"><code>tui/flex.ts</code></a></td><td><code title="class">Flex</code></td><td><code title="interface">FlexItem</code> <code title="interface">FlexOptions</code></td></tr>
         <tr><td><a href="https://github.com/berkormanli/emir/blob/main/src/tui/focus-manager.ts"><code>tui/focus-manager.ts</code></a></td><td><code title="class">FocusManager</code> <code title="function">isFocusable</code></td><td>&ndash;</td></tr>

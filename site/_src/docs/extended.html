@@ -2,27 +2,24 @@
 
 <div class="callout callout--warn"><p><span class="badge badge--experimental">experimental</span> Pin an exact version of emir if you depend on these, and check the release notes when you upgrade. Everything on this page builds on the public API: each component extends <code>BaseComponent</code> and works with <code>TUI</code> and the layout containers. See <a href="status.html#three-levels-of-api">Project status</a> for what the stability levels promise.</p></div>
 
+<div class="callout"><p><strong>Promoted in 0.1.0:</strong> <code>TabBar</code>, <code>StatusBar</code>, <code>SplitPane</code>, <code>Tree</code>, <code>CommandPalette</code>, <code>LogViewer</code>, and <code>Toast</code>/<code>ToastManager</code> moved to the public <code>emir</code> entry point with unified <code>(id, options?, position?, size?)</code> constructors. See <a href="components.html#navigation-layout-and-productivity">Components</a>. They remain re-exported from <code>emir/experimental</code> for backward compatibility.</p></div>
+
 <pre data-lang="ts">
-import { TabBar, StatusBar } from 'emir/experimental';
+import { Accordion, DatePicker, GaugeChart } from 'emir/experimental';
 
-const tabs = new TabBar('main-tabs', { x: 0, y: 0 }, { width: 80, height: 1 });
-tabs.addTab({ id: 'home', label: 'Home' });
-tabs.addTab({ id: 'logs', label: 'Logs' });
-
-const status = new StatusBar('status', { x: 0, y: 23 }, { width: 80, height: 1 });
-status.addItem({ id: 'state', text: 'Ready', position: 'left' });
+const accordion = new Accordion('faq', { x: 0, y: 0 }, { width: 50, height: 12 });
+const date = new DatePicker('due', { x: 0, y: 0 }, { width: 32, height: 10 });
+const gauge = new GaugeChart('cpu', { x: 0, y: 0 }, { width: 24, height: 8 });
 </pre>
-<p>Most of these components take <code>(id, position, size, options)</code>, unlike the core components. To see them all running, clone the repository and run <code>bun examples/component-library-demo.ts</code>.</p>
+<p>Remaining experimental components take <code>(id, position, size, options)</code>, unlike the core components. To see them all running, clone the repository and run <code>bun examples/component-library-demo.ts</code>.</p>
 <p>Some type names are aliased so they don't clash with root exports: <code>PaletteCommand</code> (the command palette's <code>Command</code>), <code>LogViewerEntry</code>, <code>EnhancedFormData</code>, <code>SchemaValidationRule</code>, <code>StackedAreaDataPoint</code>, <code>TabbedWindowTab</code>, <code>DashboardGridConfig</code>, <code>DraggableListItem</code> and <code>StatusBarProgressConfig</code>.</p>
 
 <h2>Navigation</h2>
 <div class="table-wrap"><table>
     <thead><tr><th>Component</th><th>Highlights</th></tr></thead>
     <tbody>
-        <tr><td><code>TabBar</code></td><td>Horizontal or vertical, drag to reorder, icons, badges, close buttons (on by default; set <code>closable: false</code> per tab or <code>showCloseButtons: false</code>), scrolling</td></tr>
         <tr><td><code>Accordion</code></td><td>Collapsible and nested sections, one or many open at once</td></tr>
         <tr><td><code>Breadcrumb</code></td><td>Collapsing overflow, dropdowns and custom separators</td></tr>
-        <tr><td><code>StatusBar</code></td><td>Left, center and right sections, progress and clickable items</td></tr>
         <tr><td><code>Sidebar</code></td><td>Resizable and collapsible panels with nested items and badges</td></tr>
     </tbody>
 </table></div>
@@ -47,15 +44,7 @@ const form = new EnhancedForm('form', position, size, {
 </pre>
 
 <h2>Productivity</h2>
-<div class="table-wrap"><table>
-    <thead><tr><th>Component</th><th>Highlights</th></tr></thead>
-    <tbody>
-        <tr><td><code>Tree</code></td><td>Virtual scrolling, multi-select, lazy loading and drag and drop</td></tr>
-        <tr><td><code>CommandPalette</code></td><td>Fuzzy search, shortcuts, history and recent commands</td></tr>
-        <tr><td><code>LogViewer</code></td><td>Level filtering, search with highlighting, export and live updates</td></tr>
-        <tr><td><code>Toast</code>, <code>ToastManager</code></td><td>Queued notifications of several types that dismiss themselves</td></tr>
-    </tbody>
-</table></div>
+<p><code>Tree</code>, <code>CommandPalette</code>, <code>LogViewer</code>, and <code>Toast</code>/<code>ToastManager</code> were promoted to <code>emir</code> in 0.1.0 (see <a href="components.html#navigation-layout-and-productivity">Components</a>). They remain re-exported from <code>emir/experimental</code> for backward compatibility.</p>
 
 <div class="callout"><p>Experimental components return <code>false</code> for keys they don't use, Escape included, so it reaches the TUI. An Escape nothing handles stops the app (<code>exitOnEscape</code>), so set that option to <code>false</code>, or bind Escape with <code>tui.onKey()</code>, if it should do something else.</p></div>
 <p>Try the <a href="../playground.html#dashboard">live dashboard</a>, <a href="../playground.html#logs">LogViewer</a>, <a href="../playground.html#datepicker">DatePicker</a>, <a href="../playground.html#colorpicker">ColorPicker</a> and <a href="../playground.html#accordion">Accordion</a> in the playground.</p>
@@ -76,7 +65,6 @@ const form = new EnhancedForm('form', position, size, {
 <div class="table-wrap"><table>
     <thead><tr><th>Component</th><th>Highlights</th></tr></thead>
     <tbody>
-        <tr><td><code>SplitPane</code></td><td>Resizable horizontal or vertical split</td></tr>
         <tr><td><code>TabbedWindow</code></td><td>A window with tabs of content</td></tr>
         <tr><td><code>DashboardGrid</code></td><td>A grid of widgets for dashboards</td></tr>
         <tr><td><code>DraggableList</code></td><td>Reorder items with the keyboard or mouse</td></tr>

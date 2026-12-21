@@ -1,12 +1,12 @@
 # emir
 
-> Build command-line tools and full-screen terminal apps in TypeScript. One program can be both: run it with arguments for CLI output, or with -i for an interactive TUI that shares the same state. TypeScript, ES modules only, no runtime dependencies. Runs on Bun >=1.0 and Node >=18. Version 0.0.1, early development.
+> Build command-line tools and full-screen terminal apps in TypeScript. One program can be both: run it with arguments for CLI output, or with -i for an interactive TUI that shares the same state. TypeScript, ES modules only, no runtime dependencies. Runs on Bun >=1.0 and Node >=18. Version 0.1.0, early development.
 
 Key facts:
 
 - Install with `bun add emir` or `npm install emir`. ES modules only: `require('emir')` fails.
-- Public API: `import { ... } from 'emir'` (149 exports). Pre-1.0, so minor releases may break it.
-- Experimental API: `import { ... } from 'emir/experimental'` (164 exports: TabBar, Tree, CommandPalette, DatePicker, LogViewer, Toast, SplitPane, extra charts, ThemeManagerV2, AccessibilityManager, I18nSystem, RuntimeCore, RenderEngine, AdvancedContainer, EnhancedWindowManager). May change in any release.
+- Public API: `import { ... } from 'emir'` (180 exports). Pre-1.0, so minor releases may break it.
+- Experimental API: `import { ... } from 'emir/experimental'` (164 exports: Accordion, Breadcrumb, Sidebar, DatePicker, ColorPicker, RichTextEditor, EnhancedForm, TabbedWindow, DashboardGrid, DraggableList, extra charts, ThemeManagerV2, AccessibilityManager, I18nSystem, RuntimeCore, RenderEngine, AdvancedContainer, EnhancedWindowManager; plus backward-compatible re-exports of components promoted to `emir` in 0.1.0). May change in any release.
 - Internal: everything else. Deep imports such as `emir/dist/...` are blocked by the package exports map. A class that exists in the GitHub source but is missing from api.json is internal; do not import it.
 - Check whether a name is exported in api.json (https://emir.pulsarsoftwares.com/api.json, also `node_modules/emir/api.json`).
 - The TUI needs a TTY on stdin and stdout. `tui.start()` rejects in CI, pipes and most sandboxes; `HybridCLI` falls back to CLI output there.

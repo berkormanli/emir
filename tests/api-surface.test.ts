@@ -42,10 +42,20 @@ describe('api.json', () => {
 
     it('keeps experimental names from shadowing public ones', () => {
         const [publicEntry, experimentalEntry] = api.entryPoints;
-        const publicNames = new Set(publicEntry.exports.map((e: { name: string }) => e.name));
+        const publicByName = new Map<string, { name: string; kind: string; module: string }>(
+            publicEntry.exports.map((e: { name: string; kind: string; module: string }) => [e.name, e])
+        );
         const clashes = experimentalEntry.exports
-            .map((e: { name: string }) => e.name)
-            .filter((name: string) => publicNames.has(name));
+            .filter((e: { name: string; kind: string; module: string }) => {
+                const pub = publicByName.get(e.name);
+                if (!pub) return false;
+                if (pub.module !== e.module || pub.kind !== e.kind) return true;
+                if (!['interface', 'type'].includes(e.kind)) {
+                    return (root as Record<string, unknown>)[e.name] !== (experimental as Record<string, unknown>)[e.name];
+                }
+                return false;
+            })
+            .map((e: { name: string }) => e.name);
         expect(clashes).toEqual([]);
     });
 });

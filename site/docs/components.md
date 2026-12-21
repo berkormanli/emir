@@ -167,9 +167,34 @@ new Sparkline('cpu', [3, 5, 2, 8, 6], { showMin: true, showMax: true }, 30);
 - **LineChart** draws one or more series with axes, interpolation and point markers.
 - **Sparkline** fits a trend into one line, with `showMin`, `showMax`, `showFirst`, `showLast`, a `baseline`, a `prefix` and `suffix`, and `formatValue`.
 
+## Navigation, layout and productivity
+
+Promoted from `emir/experimental` in 0.1.0 with unified `(id, options?, position?, size?)` constructors (the legacy `(id, position, size, config)` order still works).
+
+```ts
+import { TabBar, StatusBar, SplitPane, Tree, CommandPalette, LogViewer, LogLevel, Toast, ToastManager } from 'emir';
+
+const tabs = new TabBar('tabs', { tabs: [{ id: 'home', label: 'Home' }, { id: 'logs', label: 'Logs' }] });
+const status = new StatusBar('status', { items: [{ id: 'state', text: 'Ready', position: 'left' }] });
+const tree = new Tree('files', { searchable: true, nodes: [{ id: 'src', label: 'src', children: [{ id: 'index', label: 'index.ts' }] }] });
+const logs = new LogViewer('logs', { showSource: true });
+logs.addLogMessage(LogLevel.INFO, 'Server ready');
+const split = new SplitPane('main', { orientation: 'vertical', firstPane: tree, secondPane: logs });
+const palette = new CommandPalette('palette', { commands: [{ id: 'quit', title: 'Quit', action: () => {} }] });
+const toast = new Toast('toasts', { manager: new ToastManager(), position: 'bottom-right' });
+```
+
+- **TabBar**: horizontal or vertical tabs, icons, badges, close buttons, scrolling and overflow modes (default size 80×1 horizontal, 20×10 vertical).
+- **StatusBar**: left, center and right sections, inline progress and clickable items (non-focusable, default size 80×1).
+- **SplitPane**: resizable, collapsible two-pane divider. Fills the terminal as a root component, switches focus between panes on Tab, and forwards paste events (default size 80×24).
+- **Tree**: virtual scrolling, connector lines, multi-select, lazy loading and search with bracketed paste (default size 40×15).
+- **CommandPalette**: fuzzy search, shortcuts, categories, history and bracketed paste (default size 60×15).
+- **LogViewer**: level filtering, search with highlighting and bracketed paste, stack traces and live tailing (default size 80×20).
+- **Toast** & **ToastManager**: queued notifications with progress and action buttons; supports custom managers via `manager` and `configure()` (non-focusable, default size 40×10).
+
 ## More components
 
-Tab bars, trees, a command palette, date and color pickers, extra chart types and composite layouts are exported from `emir/experimental`. See [Experimental components](https://emir.pulsarsoftwares.com/docs/extended.html). To write your own, see [Custom components](https://emir.pulsarsoftwares.com/docs/custom-components.html).
+Accordions, breadcrumbs, sidebars, date and color pickers, extra chart types and composite layouts are exported from `emir/experimental`. See [Experimental components](https://emir.pulsarsoftwares.com/docs/extended.html). To write your own, see [Custom components](https://emir.pulsarsoftwares.com/docs/custom-components.html).
 
 ---
 Source: https://emir.pulsarsoftwares.com/docs/components.html

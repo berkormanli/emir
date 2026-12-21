@@ -4,18 +4,17 @@ A wider set of widgets, exported from emir/experimental. They work today, but th
 
 > **Warning:** experimental Pin an exact version of emir if you depend on these, and check the release notes when you upgrade. Everything on this page builds on the public API: each component extends `BaseComponent` and works with `TUI` and the layout containers. See [Project status](https://emir.pulsarsoftwares.com/docs/status.html#three-levels-of-api) for what the stability levels promise.
 
+> **Note:** **Promoted in 0.1.0:** `TabBar`, `StatusBar`, `SplitPane`, `Tree`, `CommandPalette`, `LogViewer`, and `Toast`/`ToastManager` moved to the public `emir` entry point with unified `(id, options?, position?, size?)` constructors. See [Components](https://emir.pulsarsoftwares.com/docs/components.html#navigation-layout-and-productivity). They remain re-exported from `emir/experimental` for backward compatibility.
+
 ```ts
-import { TabBar, StatusBar } from 'emir/experimental';
+import { Accordion, DatePicker, GaugeChart } from 'emir/experimental';
 
-const tabs = new TabBar('main-tabs', { x: 0, y: 0 }, { width: 80, height: 1 });
-tabs.addTab({ id: 'home', label: 'Home' });
-tabs.addTab({ id: 'logs', label: 'Logs' });
-
-const status = new StatusBar('status', { x: 0, y: 23 }, { width: 80, height: 1 });
-status.addItem({ id: 'state', text: 'Ready', position: 'left' });
+const accordion = new Accordion('faq', { x: 0, y: 0 }, { width: 50, height: 12 });
+const date = new DatePicker('due', { x: 0, y: 0 }, { width: 32, height: 10 });
+const gauge = new GaugeChart('cpu', { x: 0, y: 0 }, { width: 24, height: 8 });
 ```
 
-Most of these components take `(id, position, size, options)`, unlike the core components. To see them all running, clone the repository and run `bun examples/component-library-demo.ts`.
+Remaining experimental components take `(id, position, size, options)`, unlike the core components. To see them all running, clone the repository and run `bun examples/component-library-demo.ts`.
 
 Some type names are aliased so they don't clash with root exports: `PaletteCommand` (the command palette's `Command`), `LogViewerEntry`, `EnhancedFormData`, `SchemaValidationRule`, `StackedAreaDataPoint`, `TabbedWindowTab`, `DashboardGridConfig`, `DraggableListItem` and `StatusBarProgressConfig`.
 
@@ -23,10 +22,8 @@ Some type names are aliased so they don't clash with root exports: `PaletteComma
 
 | Component | Highlights |
 | --- | --- |
-| `TabBar` | Horizontal or vertical, drag to reorder, icons, badges, close buttons (on by default; set `closable: false` per tab or `showCloseButtons: false`), scrolling |
 | `Accordion` | Collapsible and nested sections, one or many open at once |
 | `Breadcrumb` | Collapsing overflow, dropdowns and custom separators |
-| `StatusBar` | Left, center and right sections, progress and clickable items |
 | `Sidebar` | Resizable and collapsible panels with nested items and badges |
 
 ## Forms
@@ -49,12 +46,7 @@ const form = new EnhancedForm('form', position, size, {
 
 ## Productivity
 
-| Component | Highlights |
-| --- | --- |
-| `Tree` | Virtual scrolling, multi-select, lazy loading and drag and drop |
-| `CommandPalette` | Fuzzy search, shortcuts, history and recent commands |
-| `LogViewer` | Level filtering, search with highlighting, export and live updates |
-| `Toast`, `ToastManager` | Queued notifications of several types that dismiss themselves |
+`Tree`, `CommandPalette`, `LogViewer`, and `Toast`/`ToastManager` were promoted to `emir` in 0.1.0 (see [Components](https://emir.pulsarsoftwares.com/docs/components.html#navigation-layout-and-productivity)). They remain re-exported from `emir/experimental` for backward compatibility.
 
 > **Note:** Experimental components return `false` for keys they don't use, Escape included, so it reaches the TUI. An Escape nothing handles stops the app (`exitOnEscape`), so set that option to `false`, or bind Escape with `tui.onKey()`, if it should do something else.
 
@@ -74,7 +66,6 @@ Try the [live dashboard](https://emir.pulsarsoftwares.com/playground.html#dashbo
 
 | Component | Highlights |
 | --- | --- |
-| `SplitPane` | Resizable horizontal or vertical split |
 | `TabbedWindow` | A window with tabs of content |
 | `DashboardGrid` | A grid of widgets for dashboards |
 | `DraggableList` | Reorder items with the keyboard or mouse |

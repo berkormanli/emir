@@ -50,6 +50,7 @@ Import any of these from `'emir'`. Types are exported alongside each class.
 | `Box`, `Flex`, `Grid`, `LayoutUtils` | Layout |
 | `Window`, `Modal`, `Dialog`, `WindowManager`, `overlayLines` | Windows and dialogs |
 | `Chart`, `BarChart`, `LineChart`, `Sparkline` | Charts |
+| `TabBar`, `StatusBar`, `SplitPane`, `Tree`, `CommandPalette`, `LogViewer`, `Toast`, `ToastManager` | Navigation, split layout, tree, palette, log viewer and toasts |
 
 ### Hybrid
 
@@ -62,15 +63,14 @@ Import any of these from `'emir'`. Types are exported alongside each class.
 
 ## Experimental API by purpose
 
-Import these from `'emir/experimental'`. See [Experimental components](https://emir.pulsarsoftwares.com/docs/extended.html) and [Runtime core](https://emir.pulsarsoftwares.com/docs/runtime.html).
+Import these from `'emir/experimental'`. See [Experimental components](https://emir.pulsarsoftwares.com/docs/extended.html) and [Runtime core](https://emir.pulsarsoftwares.com/docs/runtime.html). Components promoted to `emir` in 0.1.0 remain re-exported from `emir/experimental` for backward compatibility.
 
 | Group | Exports |
 | --- | --- |
-| Navigation | `TabBar`, `Accordion`, `Breadcrumb`, `StatusBar`, `Sidebar` |
+| Navigation | `Accordion`, `Breadcrumb`, `Sidebar` |
 | Forms | `EnhancedForm`, `SchemaValidator`, `DatePicker`, `ColorPicker`, `RichTextEditor` |
-| Productivity | `Tree`, `CommandPalette`, `LogViewer`, `LogLevel`, `Toast`, `ToastManager`, `ToastType` |
 | Charts | `GaugeChart`, `Heatmap`, `ScatterChart`, `StackedAreaChart`, `StreamingChart` |
-| Composite | `SplitPane`, `TabbedWindow`, `DashboardGrid`, `DraggableList` |
+| Composite | `TabbedWindow`, `DashboardGrid`, `DraggableList` |
 | Runtime core | `RuntimeCore`, `Scheduler`, `TaskPriority`, `EasingFunction`, `EventBus`, `EventType`, `EventPriority`, `StateStore`, `MutationType`, `RuntimeDiagnostics`, `DiagnosticSeverity`, `DiagnosticCategory`, `EnhancedInputManager`, `RuntimeFocusManager`, `FocusDirection`, `FocusEventType`, `FocusPolicy` |
 | Rendering & advanced layout | `RenderEngine`, `RenderBuffer`, `FrameThrottler`, `AdvancedContainer`, `EnhancedWindowManager` |
 | Theming and accessibility | `ThemeManagerV2`, `AccessibilityManager`, `I18nSystem`, `AnimationSystem`, `AudioSystem`, `ThemingUtils` |
@@ -81,7 +81,7 @@ Generated from `api.json`. Hover a name to see its kind.
 
 ### `emir` public
 
-149 exports. Supported API. Before 1.0, breaking changes are possible in minor releases and are listed in the release notes.
+180 exports. Supported API. Before 1.0, breaking changes are possible in minor releases and are listed in the release notes.
 
 | Module | Classes, functions, enums and constants | Types |
 | --- | --- | --- |
@@ -93,6 +93,13 @@ Generated from `api.json`. Hover a name to see its kind.
 | [`tui/base-component.ts`](https://github.com/berkormanli/emir/blob/main/src/tui/base-component.ts) | `BaseComponent` | – |
 | [`tui/box.ts`](https://github.com/berkormanli/emir/blob/main/src/tui/box.ts) | `Box` | `BoxOptions` |
 | [`tui/chart.ts`](https://github.com/berkormanli/emir/blob/main/src/tui/chart.ts) | `Chart` | `AxisConfig` `ChartOptions` `DataPoint` |
+| [`tui/components/composite/split-pane.ts`](https://github.com/berkormanli/emir/blob/main/src/tui/components/composite/split-pane.ts) | `SplitPane` | `SplitPaneConfig` `SplitPaneOptions` |
+| [`tui/components/navigation/status-bar.ts`](https://github.com/berkormanli/emir/blob/main/src/tui/components/navigation/status-bar.ts) | `StatusBar` | `StatusBarConfig` `StatusBarOptions` `StatusBarProgressConfig` `StatusItem` |
+| [`tui/components/navigation/tab-bar.ts`](https://github.com/berkormanli/emir/blob/main/src/tui/components/navigation/tab-bar.ts) | `TabBar` | `Tab` `TabBarConfig` `TabBarOptions` |
+| [`tui/components/productivity/command-palette.ts`](https://github.com/berkormanli/emir/blob/main/src/tui/components/productivity/command-palette.ts) | `CommandPalette` | `CommandPaletteConfig` `CommandPaletteOptions` `PaletteCommand` |
+| [`tui/components/productivity/log-viewer.ts`](https://github.com/berkormanli/emir/blob/main/src/tui/components/productivity/log-viewer.ts) | `LogLevel` `LogViewer` | `LogViewerConfig` `LogViewerEntry` `LogViewerOptions` |
+| [`tui/components/productivity/toast.ts`](https://github.com/berkormanli/emir/blob/main/src/tui/components/productivity/toast.ts) | `Toast` `ToastManager` `ToastType` | `ToastConfig` `ToastMessage` `ToastOptions` |
+| [`tui/components/productivity/tree.ts`](https://github.com/berkormanli/emir/blob/main/src/tui/components/productivity/tree.ts) | `Tree` | `TreeConfig` `TreeNode` `TreeOptions` |
 | [`tui/dialog.ts`](https://github.com/berkormanli/emir/blob/main/src/tui/dialog.ts) | `Dialog` | `DialogButton` `DialogButtons` `DialogOptions` `DialogResult` `DialogType` |
 | [`tui/flex.ts`](https://github.com/berkormanli/emir/blob/main/src/tui/flex.ts) | `Flex` | `FlexItem` `FlexOptions` |
 | [`tui/focus-manager.ts`](https://github.com/berkormanli/emir/blob/main/src/tui/focus-manager.ts) | `FocusManager` `isFocusable` | – |

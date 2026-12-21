@@ -1,12 +1,12 @@
 # emir
 
-> Build command-line tools and full-screen terminal apps in TypeScript. One program can be both: run it with arguments for CLI output, or with -i for an interactive TUI that shares the same state. TypeScript, ES modules only, no runtime dependencies. Runs on Bun >=1.0 and Node >=18. Version 0.0.1, early development.
+> Build command-line tools and full-screen terminal apps in TypeScript. One program can be both: run it with arguments for CLI output, or with -i for an interactive TUI that shares the same state. TypeScript, ES modules only, no runtime dependencies. Runs on Bun >=1.0 and Node >=18. Version 0.1.0, early development.
 
 Key facts:
 
 - Install with `bun add emir` or `npm install emir`. ES modules only: `require('emir')` fails.
-- Public API: `import { ... } from 'emir'` (149 exports). Pre-1.0, so minor releases may break it.
-- Experimental API: `import { ... } from 'emir/experimental'` (164 exports: TabBar, Tree, CommandPalette, DatePicker, LogViewer, Toast, SplitPane, extra charts, ThemeManagerV2, AccessibilityManager, I18nSystem, RuntimeCore, RenderEngine, AdvancedContainer, EnhancedWindowManager). May change in any release.
+- Public API: `import { ... } from 'emir'` (180 exports). Pre-1.0, so minor releases may break it.
+- Experimental API: `import { ... } from 'emir/experimental'` (164 exports: Accordion, Breadcrumb, Sidebar, DatePicker, ColorPicker, RichTextEditor, EnhancedForm, TabbedWindow, DashboardGrid, DraggableList, extra charts, ThemeManagerV2, AccessibilityManager, I18nSystem, RuntimeCore, RenderEngine, AdvancedContainer, EnhancedWindowManager; plus backward-compatible re-exports of components promoted to `emir` in 0.1.0). May change in any release.
 - Internal: everything else. Deep imports such as `emir/dist/...` are blocked by the package exports map. A class that exists in the GitHub source but is missing from api.json is internal; do not import it.
 - Check whether a name is exported in api.json (https://emir.pulsarsoftwares.com/api.json, also `node_modules/emir/api.json`).
 - The TUI needs a TTY on stdin and stdout. `tui.start()` rejects in CI, pipes and most sandboxes; `HybridCLI` falls back to CLI output there.
@@ -76,7 +76,7 @@ emir suits internal tools, developer utilities and anything that starts life as 
 
 ### Status
 
-emir is at version 0.0.1 and in early development. Exports from `emir` are public and documented, but before 1.0 a minor release can break them. Exports from `emir/experimental` can change in any release. [Project status](https://emir.pulsarsoftwares.com/docs/status.html) has the details, and [`api.json`](https://emir.pulsarsoftwares.com/api.json) lists every export with its stability.
+emir is at version 0.1.0 and in early development. Exports from `emir` are public and documented, but before 1.0 a minor release can break them. Exports from `emir/experimental` can change in any release. [Project status](https://emir.pulsarsoftwares.com/docs/status.html) has the details, and [`api.json`](https://emir.pulsarsoftwares.com/api.json) lists every export with its stability.
 
 Coding agents can start from [`llms.txt`](https://emir.pulsarsoftwares.com/llms.txt). See [For AI agents](https://emir.pulsarsoftwares.com/docs/agents.html).
 
@@ -208,7 +208,7 @@ emir is in early development. This page says what that means before you depend o
 
 |   |   |
 | --- | --- |
-| Version | `0.0.1` |
+| Version | `0.1.0` |
 | Development stage | Early development. The API is still settling. |
 | API stability | `emir` is public and documented. `emir/experimental` may change in any release. See [below](#three-levels-of-api). |
 | Runtimes | Bun 1.0 or later, Node.js 18 or later |
@@ -642,9 +642,34 @@ new Sparkline('cpu', [3, 5, 2, 8, 6], { showMin: true, showMax: true }, 30);
 - **LineChart** draws one or more series with axes, interpolation and point markers.
 - **Sparkline** fits a trend into one line, with `showMin`, `showMax`, `showFirst`, `showLast`, a `baseline`, a `prefix` and `suffix`, and `formatValue`.
 
+### Navigation, layout and productivity
+
+Promoted from `emir/experimental` in 0.1.0 with unified `(id, options?, position?, size?)` constructors (the legacy `(id, position, size, config)` order still works).
+
+```ts
+import { TabBar, StatusBar, SplitPane, Tree, CommandPalette, LogViewer, LogLevel, Toast, ToastManager } from 'emir';
+
+const tabs = new TabBar('tabs', { tabs: [{ id: 'home', label: 'Home' }, { id: 'logs', label: 'Logs' }] });
+const status = new StatusBar('status', { items: [{ id: 'state', text: 'Ready', position: 'left' }] });
+const tree = new Tree('files', { searchable: true, nodes: [{ id: 'src', label: 'src', children: [{ id: 'index', label: 'index.ts' }] }] });
+const logs = new LogViewer('logs', { showSource: true });
+logs.addLogMessage(LogLevel.INFO, 'Server ready');
+const split = new SplitPane('main', { orientation: 'vertical', firstPane: tree, secondPane: logs });
+const palette = new CommandPalette('palette', { commands: [{ id: 'quit', title: 'Quit', action: () => {} }] });
+const toast = new Toast('toasts', { manager: new ToastManager(), position: 'bottom-right' });
+```
+
+- **TabBar**: horizontal or vertical tabs, icons, badges, close buttons, scrolling and overflow modes (default size 80×1 horizontal, 20×10 vertical).
+- **StatusBar**: left, center and right sections, inline progress and clickable items (non-focusable, default size 80×1).
+- **SplitPane**: resizable, collapsible two-pane divider. Fills the terminal as a root component, switches focus between panes on Tab, and forwards paste events (default size 80×24).
+- **Tree**: virtual scrolling, connector lines, multi-select, lazy loading and search with bracketed paste (default size 40×15).
+- **CommandPalette**: fuzzy search, shortcuts, categories, history and bracketed paste (default size 60×15).
+- **LogViewer**: level filtering, search with highlighting and bracketed paste, stack traces and live tailing (default size 80×20).
+- **Toast** & **ToastManager**: queued notifications with progress and action buttons; supports custom managers via `manager` and `configure()` (non-focusable, default size 40×10).
+
 ### More components
 
-Tab bars, trees, a command palette, date and color pickers, extra chart types and composite layouts are exported from `emir/experimental`. See [Experimental components](https://emir.pulsarsoftwares.com/docs/extended.html). To write your own, see [Custom components](https://emir.pulsarsoftwares.com/docs/custom-components.html).
+Accordions, breadcrumbs, sidebars, date and color pickers, extra chart types and composite layouts are exported from `emir/experimental`. See [Experimental components](https://emir.pulsarsoftwares.com/docs/extended.html). To write your own, see [Custom components](https://emir.pulsarsoftwares.com/docs/custom-components.html).
 
 ---
 Source: https://emir.pulsarsoftwares.com/docs/components.html
@@ -1364,18 +1389,17 @@ A wider set of widgets, exported from emir/experimental. They work today, but th
 
 > **Warning:** experimental Pin an exact version of emir if you depend on these, and check the release notes when you upgrade. Everything on this page builds on the public API: each component extends `BaseComponent` and works with `TUI` and the layout containers. See [Project status](https://emir.pulsarsoftwares.com/docs/status.html#three-levels-of-api) for what the stability levels promise.
 
+> **Note:** **Promoted in 0.1.0:** `TabBar`, `StatusBar`, `SplitPane`, `Tree`, `CommandPalette`, `LogViewer`, and `Toast`/`ToastManager` moved to the public `emir` entry point with unified `(id, options?, position?, size?)` constructors. See [Components](https://emir.pulsarsoftwares.com/docs/components.html#navigation-layout-and-productivity). They remain re-exported from `emir/experimental` for backward compatibility.
+
 ```ts
-import { TabBar, StatusBar } from 'emir/experimental';
+import { Accordion, DatePicker, GaugeChart } from 'emir/experimental';
 
-const tabs = new TabBar('main-tabs', { x: 0, y: 0 }, { width: 80, height: 1 });
-tabs.addTab({ id: 'home', label: 'Home' });
-tabs.addTab({ id: 'logs', label: 'Logs' });
-
-const status = new StatusBar('status', { x: 0, y: 23 }, { width: 80, height: 1 });
-status.addItem({ id: 'state', text: 'Ready', position: 'left' });
+const accordion = new Accordion('faq', { x: 0, y: 0 }, { width: 50, height: 12 });
+const date = new DatePicker('due', { x: 0, y: 0 }, { width: 32, height: 10 });
+const gauge = new GaugeChart('cpu', { x: 0, y: 0 }, { width: 24, height: 8 });
 ```
 
-Most of these components take `(id, position, size, options)`, unlike the core components. To see them all running, clone the repository and run `bun examples/component-library-demo.ts`.
+Remaining experimental components take `(id, position, size, options)`, unlike the core components. To see them all running, clone the repository and run `bun examples/component-library-demo.ts`.
 
 Some type names are aliased so they don't clash with root exports: `PaletteCommand` (the command palette's `Command`), `LogViewerEntry`, `EnhancedFormData`, `SchemaValidationRule`, `StackedAreaDataPoint`, `TabbedWindowTab`, `DashboardGridConfig`, `DraggableListItem` and `StatusBarProgressConfig`.
 
@@ -1383,10 +1407,8 @@ Some type names are aliased so they don't clash with root exports: `PaletteComma
 
 | Component | Highlights |
 | --- | --- |
-| `TabBar` | Horizontal or vertical, drag to reorder, icons, badges, close buttons (on by default; set `closable: false` per tab or `showCloseButtons: false`), scrolling |
 | `Accordion` | Collapsible and nested sections, one or many open at once |
 | `Breadcrumb` | Collapsing overflow, dropdowns and custom separators |
-| `StatusBar` | Left, center and right sections, progress and clickable items |
 | `Sidebar` | Resizable and collapsible panels with nested items and badges |
 
 ### Forms
@@ -1409,12 +1431,7 @@ const form = new EnhancedForm('form', position, size, {
 
 ### Productivity
 
-| Component | Highlights |
-| --- | --- |
-| `Tree` | Virtual scrolling, multi-select, lazy loading and drag and drop |
-| `CommandPalette` | Fuzzy search, shortcuts, history and recent commands |
-| `LogViewer` | Level filtering, search with highlighting, export and live updates |
-| `Toast`, `ToastManager` | Queued notifications of several types that dismiss themselves |
+`Tree`, `CommandPalette`, `LogViewer`, and `Toast`/`ToastManager` were promoted to `emir` in 0.1.0 (see [Components](https://emir.pulsarsoftwares.com/docs/components.html#navigation-layout-and-productivity)). They remain re-exported from `emir/experimental` for backward compatibility.
 
 > **Note:** Experimental components return `false` for keys they don't use, Escape included, so it reaches the TUI. An Escape nothing handles stops the app (`exitOnEscape`), so set that option to `false`, or bind Escape with `tui.onKey()`, if it should do something else.
 
@@ -1434,7 +1451,6 @@ Try the [live dashboard](https://emir.pulsarsoftwares.com/playground.html#dashbo
 
 | Component | Highlights |
 | --- | --- |
-| `SplitPane` | Resizable horizontal or vertical split |
 | `TabbedWindow` | A window with tabs of content |
 | `DashboardGrid` | A grid of widgets for dashboards |
 | `DraggableList` | Reorder items with the keyboard or mouse |
@@ -1740,6 +1756,7 @@ Import any of these from `'emir'`. Types are exported alongside each class.
 | `Box`, `Flex`, `Grid`, `LayoutUtils` | Layout |
 | `Window`, `Modal`, `Dialog`, `WindowManager`, `overlayLines` | Windows and dialogs |
 | `Chart`, `BarChart`, `LineChart`, `Sparkline` | Charts |
+| `TabBar`, `StatusBar`, `SplitPane`, `Tree`, `CommandPalette`, `LogViewer`, `Toast`, `ToastManager` | Navigation, split layout, tree, palette, log viewer and toasts |
 
 #### Hybrid
 
@@ -1752,15 +1769,14 @@ Import any of these from `'emir'`. Types are exported alongside each class.
 
 ### Experimental API by purpose
 
-Import these from `'emir/experimental'`. See [Experimental components](https://emir.pulsarsoftwares.com/docs/extended.html) and [Runtime core](https://emir.pulsarsoftwares.com/docs/runtime.html).
+Import these from `'emir/experimental'`. See [Experimental components](https://emir.pulsarsoftwares.com/docs/extended.html) and [Runtime core](https://emir.pulsarsoftwares.com/docs/runtime.html). Components promoted to `emir` in 0.1.0 remain re-exported from `emir/experimental` for backward compatibility.
 
 | Group | Exports |
 | --- | --- |
-| Navigation | `TabBar`, `Accordion`, `Breadcrumb`, `StatusBar`, `Sidebar` |
+| Navigation | `Accordion`, `Breadcrumb`, `Sidebar` |
 | Forms | `EnhancedForm`, `SchemaValidator`, `DatePicker`, `ColorPicker`, `RichTextEditor` |
-| Productivity | `Tree`, `CommandPalette`, `LogViewer`, `LogLevel`, `Toast`, `ToastManager`, `ToastType` |
 | Charts | `GaugeChart`, `Heatmap`, `ScatterChart`, `StackedAreaChart`, `StreamingChart` |
-| Composite | `SplitPane`, `TabbedWindow`, `DashboardGrid`, `DraggableList` |
+| Composite | `TabbedWindow`, `DashboardGrid`, `DraggableList` |
 | Runtime core | `RuntimeCore`, `Scheduler`, `TaskPriority`, `EasingFunction`, `EventBus`, `EventType`, `EventPriority`, `StateStore`, `MutationType`, `RuntimeDiagnostics`, `DiagnosticSeverity`, `DiagnosticCategory`, `EnhancedInputManager`, `RuntimeFocusManager`, `FocusDirection`, `FocusEventType`, `FocusPolicy` |
 | Rendering & advanced layout | `RenderEngine`, `RenderBuffer`, `FrameThrottler`, `AdvancedContainer`, `EnhancedWindowManager` |
 | Theming and accessibility | `ThemeManagerV2`, `AccessibilityManager`, `I18nSystem`, `AnimationSystem`, `AudioSystem`, `ThemingUtils` |
@@ -1771,7 +1787,7 @@ Generated from `api.json`. Hover a name to see its kind.
 
 #### `emir` public
 
-149 exports. Supported API. Before 1.0, breaking changes are possible in minor releases and are listed in the release notes.
+180 exports. Supported API. Before 1.0, breaking changes are possible in minor releases and are listed in the release notes.
 
 | Module | Classes, functions, enums and constants | Types |
 | --- | --- | --- |
@@ -1783,6 +1799,13 @@ Generated from `api.json`. Hover a name to see its kind.
 | [`tui/base-component.ts`](https://github.com/berkormanli/emir/blob/main/src/tui/base-component.ts) | `BaseComponent` | – |
 | [`tui/box.ts`](https://github.com/berkormanli/emir/blob/main/src/tui/box.ts) | `Box` | `BoxOptions` |
 | [`tui/chart.ts`](https://github.com/berkormanli/emir/blob/main/src/tui/chart.ts) | `Chart` | `AxisConfig` `ChartOptions` `DataPoint` |
+| [`tui/components/composite/split-pane.ts`](https://github.com/berkormanli/emir/blob/main/src/tui/components/composite/split-pane.ts) | `SplitPane` | `SplitPaneConfig` `SplitPaneOptions` |
+| [`tui/components/navigation/status-bar.ts`](https://github.com/berkormanli/emir/blob/main/src/tui/components/navigation/status-bar.ts) | `StatusBar` | `StatusBarConfig` `StatusBarOptions` `StatusBarProgressConfig` `StatusItem` |
+| [`tui/components/navigation/tab-bar.ts`](https://github.com/berkormanli/emir/blob/main/src/tui/components/navigation/tab-bar.ts) | `TabBar` | `Tab` `TabBarConfig` `TabBarOptions` |
+| [`tui/components/productivity/command-palette.ts`](https://github.com/berkormanli/emir/blob/main/src/tui/components/productivity/command-palette.ts) | `CommandPalette` | `CommandPaletteConfig` `CommandPaletteOptions` `PaletteCommand` |
+| [`tui/components/productivity/log-viewer.ts`](https://github.com/berkormanli/emir/blob/main/src/tui/components/productivity/log-viewer.ts) | `LogLevel` `LogViewer` | `LogViewerConfig` `LogViewerEntry` `LogViewerOptions` |
+| [`tui/components/productivity/toast.ts`](https://github.com/berkormanli/emir/blob/main/src/tui/components/productivity/toast.ts) | `Toast` `ToastManager` `ToastType` | `ToastConfig` `ToastMessage` `ToastOptions` |
+| [`tui/components/productivity/tree.ts`](https://github.com/berkormanli/emir/blob/main/src/tui/components/productivity/tree.ts) | `Tree` | `TreeConfig` `TreeNode` `TreeOptions` |
 | [`tui/dialog.ts`](https://github.com/berkormanli/emir/blob/main/src/tui/dialog.ts) | `Dialog` | `DialogButton` `DialogButtons` `DialogOptions` `DialogResult` `DialogType` |
 | [`tui/flex.ts`](https://github.com/berkormanli/emir/blob/main/src/tui/flex.ts) | `Flex` | `FlexItem` `FlexOptions` |
 | [`tui/focus-manager.ts`](https://github.com/berkormanli/emir/blob/main/src/tui/focus-manager.ts) | `FocusManager` `isFocusable` | – |
@@ -1890,7 +1913,7 @@ emir publishes its documentation and API in forms a coding agent can read withou
 2. **Prefer `emir` over `emir/experimental`** when both could do the job, and say so to the user when you use an experimental export.
 3. **Assume there is no TTY.** Agent sandboxes and CI rarely have one, so `tui.start()` rejects there. Check `TerminalController.isTUISupported()`, use `HybridCLI` so the tool still works as a CLI, and test components directly instead of launching the TUI.
 4. **Pass `exitProcess: false`** when code must run after `await tui.run()`.
-5. **Match the constructor of each component.** They differ (`new Table(id, columns, rows, options)`, `new Sparkline(id, values, options, width)`, `new TabBar(id, position, size, config)`). Read the [component docs](https://emir.pulsarsoftwares.com/docs/components.html) or the `.d.ts` files rather than guessing.
+5. **Match the constructor of each component.** Public components take `(id, ..., options)` (for example `new Table(id, columns, rows, options)`, `new Sparkline(id, values, options, width)`, `new TabBar(id, options)`); remaining experimental components take `(id, position, size, config)` (for example `new Accordion(id, position, size, config)`). Read the [component docs](https://emir.pulsarsoftwares.com/docs/components.html) or the `.d.ts` files rather than guessing.
 6. **In custom components**, render exactly your size and return `false` from `handleInput()` for keys you don't use. Copy the structure of [the tested example](https://emir.pulsarsoftwares.com/docs/custom-components.html).
 
 ### Checking an export from code

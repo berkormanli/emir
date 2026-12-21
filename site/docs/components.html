@@ -18,7 +18,7 @@
 <header class="topbar topbar--docs">
     <div class="topbar__inner">
         <a class="brand" href="../index.html" aria-label="emir home"><span class="brand__prompt">$</span>emir<span class="brand__cursor" aria-hidden="true"></span></a>
-        <a class="topbar__version" href="../docs/status.html" title="Early development: see Project status">v0.0.1 <span>early</span></a>
+        <a class="topbar__version" href="../docs/status.html" title="Early development: see Project status">v0.1.0 <span>early</span></a>
         <nav class="topnav" aria-label="Site">
             <a href="../docs/index.html">Docs</a>
             <a href="../playground.html">Playground</a>
@@ -175,8 +175,30 @@ dialog.<span class="tok-f">show</span>();</code></pre><button class="copy" type=
     <li><strong>Sparkline</strong> fits a trend into one line, with <code>showMin</code>, <code>showMax</code>, <code>showFirst</code>, <code>showLast</code>, a <code>baseline</code>, a <code>prefix</code> and <code>suffix</code>, and <code>formatValue</code>.</li>
 </ul>
 
+<h2 id="navigation-layout-and-productivity">Navigation, layout and productivity<a class="anchor" href="#navigation-layout-and-productivity" aria-label="Link to this section">#</a></h2>
+<p>Promoted from <code>emir/experimental</code> in 0.1.0 with unified <code>(id, options?, position?, size?)</code> constructors (the legacy <code>(id, position, size, config)</code> order still works).</p>
+<div class="codeblock"><pre><code class="language-ts"><span class="tok-k">import</span> { <span class="tok-t">TabBar</span>, <span class="tok-t">StatusBar</span>, <span class="tok-t">SplitPane</span>, <span class="tok-t">Tree</span>, <span class="tok-t">CommandPalette</span>, <span class="tok-t">LogViewer</span>, <span class="tok-t">LogLevel</span>, <span class="tok-t">Toast</span>, <span class="tok-t">ToastManager</span> } <span class="tok-k">from</span> <span class="tok-s">'emir'</span>;
+
+<span class="tok-k">const</span> tabs = <span class="tok-k">new</span> <span class="tok-f">TabBar</span>(<span class="tok-s">'tabs'</span>, { tabs: [{ id: <span class="tok-s">'home'</span>, label: <span class="tok-s">'Home'</span> }, { id: <span class="tok-s">'logs'</span>, label: <span class="tok-s">'Logs'</span> }] });
+<span class="tok-k">const</span> status = <span class="tok-k">new</span> <span class="tok-f">StatusBar</span>(<span class="tok-s">'status'</span>, { items: [{ id: <span class="tok-s">'state'</span>, text: <span class="tok-s">'Ready'</span>, position: <span class="tok-s">'left'</span> }] });
+<span class="tok-k">const</span> tree = <span class="tok-k">new</span> <span class="tok-f">Tree</span>(<span class="tok-s">'files'</span>, { searchable: <span class="tok-k">true</span>, nodes: [{ id: <span class="tok-s">'src'</span>, label: <span class="tok-s">'src'</span>, children: [{ id: <span class="tok-s">'index'</span>, label: <span class="tok-s">'index.ts'</span> }] }] });
+<span class="tok-k">const</span> logs = <span class="tok-k">new</span> <span class="tok-f">LogViewer</span>(<span class="tok-s">'logs'</span>, { showSource: <span class="tok-k">true</span> });
+logs.<span class="tok-f">addLogMessage</span>(<span class="tok-t">LogLevel</span>.<span class="tok-t">INFO</span>, <span class="tok-s">'Server ready'</span>);
+<span class="tok-k">const</span> split = <span class="tok-k">new</span> <span class="tok-f">SplitPane</span>(<span class="tok-s">'main'</span>, { orientation: <span class="tok-s">'vertical'</span>, firstPane: tree, secondPane: logs });
+<span class="tok-k">const</span> palette = <span class="tok-k">new</span> <span class="tok-f">CommandPalette</span>(<span class="tok-s">'palette'</span>, { commands: [{ id: <span class="tok-s">'quit'</span>, title: <span class="tok-s">'Quit'</span>, action: () =&gt; {} }] });
+<span class="tok-k">const</span> toast = <span class="tok-k">new</span> <span class="tok-f">Toast</span>(<span class="tok-s">'toasts'</span>, { manager: <span class="tok-k">new</span> <span class="tok-f">ToastManager</span>(), position: <span class="tok-s">'bottom-right'</span> });</code></pre><button class="copy" type="button" data-copy>Copy</button></div>
+<ul>
+    <li><strong>TabBar</strong>: horizontal or vertical tabs, icons, badges, close buttons, scrolling and overflow modes (default size 80×1 horizontal, 20×10 vertical).</li>
+    <li><strong>StatusBar</strong>: left, center and right sections, inline progress and clickable items (non-focusable, default size 80×1).</li>
+    <li><strong>SplitPane</strong>: resizable, collapsible two-pane divider. Fills the terminal as a root component, switches focus between panes on <kbd>Tab</kbd>, and forwards paste events (default size 80×24).</li>
+    <li><strong>Tree</strong>: virtual scrolling, connector lines, multi-select, lazy loading and search with bracketed paste (default size 40×15).</li>
+    <li><strong>CommandPalette</strong>: fuzzy search, shortcuts, categories, history and bracketed paste (default size 60×15).</li>
+    <li><strong>LogViewer</strong>: level filtering, search with highlighting and bracketed paste, stack traces and live tailing (default size 80×20).</li>
+    <li><strong>Toast</strong> &amp; <strong>ToastManager</strong>: queued notifications with progress and action buttons; supports custom managers via <code>manager</code> and <code>configure()</code> (non-focusable, default size 40×10).</li>
+</ul>
+
 <h2 id="more-components">More components<a class="anchor" href="#more-components" aria-label="Link to this section">#</a></h2>
-<p>Tab bars, trees, a command palette, date and color pickers, extra chart types and composite layouts are exported from <code>emir/experimental</code>. See <a href="extended.html">Experimental components</a>. To write your own, see <a href="custom-components.html">Custom components</a>.</p>
+<p>Accordions, breadcrumbs, sidebars, date and color pickers, extra chart types and composite layouts are exported from <code>emir/experimental</code>. See <a href="extended.html">Experimental components</a>. To write your own, see <a href="custom-components.html">Custom components</a>.</p>
         <nav class="pager" aria-label="Previous and next page">
             <a href="tui.html"><small>Previous</small>The TUI class</a>
             <a class="pager__next" href="custom-components.html"><small>Next</small>Custom components</a>
@@ -185,7 +207,7 @@ dialog.<span class="tok-f">show</span>();</code></pre><button class="copy" type=
     </main>
     <aside class="toc" aria-label="On this page">
         <h2>On this page</h2>
-        <ul><li><a href="#menu">Menu</a></li><li><a href="#form-and-fields">Form and fields</a></li><li><a href="#table">Table</a></li><li><a href="#progressbar">ProgressBar</a></li><li><a href="#box-flex-and-grid">Box, Flex and Grid</a></li><li><a href="#windows-modals-and-dialogs">Windows, modals and dialogs</a></li><li><a href="#charts">Charts</a></li><li><a href="#more-components">More components</a></li></ul>
+        <ul><li><a href="#menu">Menu</a></li><li><a href="#form-and-fields">Form and fields</a></li><li><a href="#table">Table</a></li><li><a href="#progressbar">ProgressBar</a></li><li><a href="#box-flex-and-grid">Box, Flex and Grid</a></li><li><a href="#windows-modals-and-dialogs">Windows, modals and dialogs</a></li><li><a href="#charts">Charts</a></li><li><a href="#navigation-layout-and-productivity">Navigation, layout and productivity</a></li><li><a href="#more-components">More components</a></li></ul>
     </aside>
 </div>
 <footer class="footer">

@@ -3,7 +3,7 @@ import { InputEvent, Position, Size } from '../../types';
 import { ColorScheme, ThemeManager } from '../../theme';
 import { AnsiUtils } from '../../ansi-utils';
 import { getMouseEvent } from '../../input-manager';
-import { fitFrame } from '../../render-utils';
+import { fitFrame, resolveComponentArgs } from '../../render-utils';
 
 export interface Tab {
     id: string;
@@ -26,7 +26,10 @@ export interface TabBarConfig {
     minTabWidth?: number;
     scrollable?: boolean;
     overflowBehavior?: 'scroll' | 'wrap' | 'dropdown';
+    tabs?: Tab[];
 }
+
+export type TabBarOptions = TabBarConfig;
 
 interface Style {
     fg?: keyof ColorScheme | number;
@@ -59,7 +62,7 @@ export class TabBar extends BaseComponent {
     private tabs: Tab[] = [];
     private activeTabId: string | null = null;
     private selectedIndex = 0;
-    private config: Required<TabBarConfig>;
+    private config: Required<Omit<TabBarConfig, 'tabs'>>;
     private theme: ThemeManager;
     private dragStartIndex = -1;
     private dragOverIndex = -1;
@@ -69,12 +72,20 @@ export class TabBar extends BaseComponent {
     private dropdownSelectedIndex = 0;
     private lastLayout: StripLayout | null = null;
 
+    constructor(id: string, options?: TabBarOptions, position?: Position, size?: Size);
+    constructor(id: string, position: Position, size: Size, config?: TabBarConfig);
     constructor(
         id: string,
-        position: Position,
-        size: Size,
-        config: TabBarConfig = {}
+        optionsOrPosition?: TabBarOptions | Position,
+        positionOrSize?: Position | Size,
+        sizeOrConfig?: Size | TabBarConfig
     ) {
+        const { position, size, options: config } = resolveComponentArgs<TabBarOptions>(
+            optionsOrPosition,
+            positionOrSize,
+            sizeOrConfig,
+            (opts) => (opts.orientation === 'vertical' ? { width: 20, height: 10 } : { width: 80, height: 1 })
+        );
         super(id, position, size);
         this.config = {
             orientation: config.orientation ?? 'horizontal',
@@ -87,6 +98,9 @@ export class TabBar extends BaseComponent {
             overflowBehavior: config.overflowBehavior ?? 'scroll'
         };
         this.theme = ThemeManager.getInstance();
+        if (config.tabs) {
+            for (const tab of config.tabs) this.addTab(tab);
+        }
     }
 
     addTab(tab: Tab): void {

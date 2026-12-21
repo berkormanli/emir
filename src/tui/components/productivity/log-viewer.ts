@@ -2,7 +2,7 @@ import { BaseComponent } from '../../base-component';
 import { InputEvent, Position, Size } from '../../types';
 import { ThemeManager, type ColorScheme } from '../../theme';
 import { AnsiUtils } from '../../ansi-utils';
-import { fitFrame, wrapText } from '../../render-utils';
+import { fitFrame, resolveComponentArgs, wrapText } from '../../render-utils';
 
 export enum LogLevel {
     DEBUG = 0,
@@ -37,6 +37,8 @@ export interface LogViewerConfig {
     autoScroll?: boolean;
 }
 
+export type LogViewerOptions = LogViewerConfig;
+
 export class LogViewer extends BaseComponent {
     private entries: LogEntry[] = [];
     private filteredEntries: LogEntry[] = [];
@@ -47,12 +49,20 @@ export class LogViewer extends BaseComponent {
     private searchTerm = '';
     private isSearching = false;
 
+    constructor(id: string, options?: LogViewerOptions, position?: Position, size?: Size);
+    constructor(id: string, position: Position, size: Size, config?: LogViewerConfig);
     constructor(
         id: string,
-        position: Position,
-        size: Size,
-        config: LogViewerConfig = {}
+        optionsOrPosition?: LogViewerOptions | Position,
+        positionOrSize?: Position | Size,
+        sizeOrConfig?: Size | LogViewerConfig
     ) {
+        const { position, size, options: config } = resolveComponentArgs<LogViewerOptions>(
+            optionsOrPosition,
+            positionOrSize,
+            sizeOrConfig,
+            { width: 80, height: 20 }
+        );
         super(id, position, size);
         this.config = {
             maxLines: config.maxLines ?? 1000,
@@ -215,6 +225,15 @@ export class LogViewer extends BaseComponent {
     }
 
     handleInput(input: InputEvent): boolean {
+        if (input.type === 'paste' && this.isSearching) {
+            const clean = (input.text ?? '').replace(/^[\r\n]+|[\r\n]+$/g, '').replace(/[\r\n]+/g, ' ');
+            if (clean) {
+                this.searchTerm += clean;
+                this.applyFilters();
+                this.markDirty();
+            }
+            return true;
+        }
         if (input.type !== 'key') return false;
         const key = input.key;
 

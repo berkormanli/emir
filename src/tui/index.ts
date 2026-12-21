@@ -103,5 +103,52 @@ export {
     type LogEntry
 } from './virtualized-renderer';
 
+// Navigation, layout & productivity components
+export {
+    TabBar,
+    type Tab,
+    type TabBarOptions,
+    type TabBarConfig
+} from './components/navigation/tab-bar';
+export {
+    StatusBar,
+    type StatusItem,
+    type ProgressBarConfig as StatusBarProgressConfig,
+    type StatusBarOptions,
+    type StatusBarConfig
+} from './components/navigation/status-bar';
+export {
+    SplitPane,
+    type SplitPaneOptions,
+    type SplitPaneConfig
+} from './components/composite/split-pane';
+export {
+    Tree,
+    type TreeNode,
+    type TreeOptions,
+    type TreeConfig
+} from './components/productivity/tree';
+export {
+    CommandPalette,
+    type Command as PaletteCommand,
+    type CommandPaletteOptions,
+    type CommandPaletteConfig
+} from './components/productivity/command-palette';
+export {
+    LogViewer,
+    LogLevel,
+    type LogEntry as LogViewerEntry,
+    type LogViewerOptions,
+    type LogViewerConfig
+} from './components/productivity/log-viewer';
+export {
+    Toast,
+    ToastManager,
+    ToastType,
+    type ToastMessage,
+    type ToastOptions,
+    type ToastConfig
+} from './components/productivity/toast';
+
 // Shared types
 export * from './types';

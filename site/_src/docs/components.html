@@ -148,5 +148,29 @@ new Sparkline('cpu', [3, 5, 2, 8, 6], { showMin: true, showMax: true }, 30);
     <li><strong>Sparkline</strong> fits a trend into one line, with <code>showMin</code>, <code>showMax</code>, <code>showFirst</code>, <code>showLast</code>, a <code>baseline</code>, a <code>prefix</code> and <code>suffix</code>, and <code>formatValue</code>.</li>
 </ul>
 
+<h2>Navigation, layout and productivity</h2>
+<p>Promoted from <code>emir/experimental</code> in 0.1.0 with unified <code>(id, options?, position?, size?)</code> constructors (the legacy <code>(id, position, size, config)</code> order still works).</p>
+<pre data-lang="ts">
+import { TabBar, StatusBar, SplitPane, Tree, CommandPalette, LogViewer, LogLevel, Toast, ToastManager } from 'emir';
+
+const tabs = new TabBar('tabs', { tabs: [{ id: 'home', label: 'Home' }, { id: 'logs', label: 'Logs' }] });
+const status = new StatusBar('status', { items: [{ id: 'state', text: 'Ready', position: 'left' }] });
+const tree = new Tree('files', { searchable: true, nodes: [{ id: 'src', label: 'src', children: [{ id: 'index', label: 'index.ts' }] }] });
+const logs = new LogViewer('logs', { showSource: true });
+logs.addLogMessage(LogLevel.INFO, 'Server ready');
+const split = new SplitPane('main', { orientation: 'vertical', firstPane: tree, secondPane: logs });
+const palette = new CommandPalette('palette', { commands: [{ id: 'quit', title: 'Quit', action: () => {} }] });
+const toast = new Toast('toasts', { manager: new ToastManager(), position: 'bottom-right' });
+</pre>
+<ul>
+    <li><strong>TabBar</strong>: horizontal or vertical tabs, icons, badges, close buttons, scrolling and overflow modes (default size 80×1 horizontal, 20×10 vertical).</li>
+    <li><strong>StatusBar</strong>: left, center and right sections, inline progress and clickable items (non-focusable, default size 80×1).</li>
+    <li><strong>SplitPane</strong>: resizable, collapsible two-pane divider. Fills the terminal as a root component, switches focus between panes on <kbd>Tab</kbd>, and forwards paste events (default size 80×24).</li>
+    <li><strong>Tree</strong>: virtual scrolling, connector lines, multi-select, lazy loading and search with bracketed paste (default size 40×15).</li>
+    <li><strong>CommandPalette</strong>: fuzzy search, shortcuts, categories, history and bracketed paste (default size 60×15).</li>
+    <li><strong>LogViewer</strong>: level filtering, search with highlighting and bracketed paste, stack traces and live tailing (default size 80×20).</li>
+    <li><strong>Toast</strong> &amp; <strong>ToastManager</strong>: queued notifications with progress and action buttons; supports custom managers via <code>manager</code> and <code>configure()</code> (non-focusable, default size 40×10).</li>
+</ul>
+
 <h2>More components</h2>
-<p>Tab bars, trees, a command palette, date and color pickers, extra chart types and composite layouts are exported from <code>emir/experimental</code>. See <a href="extended.html">Experimental components</a>. To write your own, see <a href="custom-components.html">Custom components</a>.</p>
+<p>Accordions, breadcrumbs, sidebars, date and color pickers, extra chart types and composite layouts are exported from <code>emir/experimental</code>. See <a href="extended.html">Experimental components</a>. To write your own, see <a href="custom-components.html">Custom components</a>.</p>

@@ -3,7 +3,7 @@ import { InputEvent, Position, Size } from '../../types';
 import { ColorScheme, ThemeManager } from '../../theme';
 import { AnsiUtils } from '../../ansi-utils';
 import { getMouseEvent } from '../../input-manager';
-import { fitFrame } from '../../render-utils';
+import { fitFrame, resolveComponentArgs } from '../../render-utils';
 
 export interface StatusItem {
     id: string;
@@ -31,7 +31,10 @@ export interface StatusBarConfig {
     clickable?: boolean;
     autoHide?: boolean;
     hideDelay?: number;
+    items?: StatusItem[];
 }
+
+export type StatusBarOptions = StatusBarConfig;
 
 interface Style {
     fg?: keyof ColorScheme | number;
@@ -61,7 +64,7 @@ const INLINE_BAR_MIN = 5;
 
 export class StatusBar extends BaseComponent {
     private sections: StatusItem[][] = [[], [], []];
-    private config: Required<StatusBarConfig>;
+    private config: Required<Omit<StatusBarConfig, 'items'>>;
     private theme: ThemeManager;
     private progress = 0;
     private isHovered = false;
@@ -69,13 +72,22 @@ export class StatusBar extends BaseComponent {
     private lastInteraction = Date.now();
     private lastPlaced: PlacedItem[] = [];
 
+    constructor(id: string, options?: StatusBarOptions, position?: Position, size?: Size);
+    constructor(id: string, position: Position, size: Size, config?: StatusBarConfig);
     constructor(
         id: string,
-        position: Position,
-        size: Size,
-        config: StatusBarConfig = {}
+        optionsOrPosition?: StatusBarOptions | Position,
+        positionOrSize?: Position | Size,
+        sizeOrConfig?: Size | StatusBarConfig
     ) {
+        const { position, size, options: config } = resolveComponentArgs<StatusBarOptions>(
+            optionsOrPosition,
+            positionOrSize,
+            sizeOrConfig,
+            { width: 80, height: 1 }
+        );
         super(id, position, size);
+        this.focusable = false;
         this.config = {
             sections: config.sections ?? [[], [], []],
             showProgressBar: config.showProgressBar ?? false,
@@ -91,6 +103,9 @@ export class StatusBar extends BaseComponent {
         };
         this.theme = ThemeManager.getInstance();
         if (config.sections) this.setSections(config.sections);
+        if (config.items) {
+            for (const item of config.items) this.addItem(item);
+        }
     }
 
     /** Add (or replace, by id) an item. The section defaults to the item's `position`. */

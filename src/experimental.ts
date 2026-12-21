@@ -24,6 +24,8 @@
 
 // ---------------------------------------------------------------------------
 // Navigation
+// (TabBar and StatusBar were promoted to `emir` in 0.1.0; kept here for
+// backward compatibility.)
 // ---------------------------------------------------------------------------
 export {
     TabBar,
@@ -67,6 +69,7 @@ export {
 
 // ---------------------------------------------------------------------------
 // Productivity
+// (Promoted to `emir` in 0.1.0; kept here for backward compatibility.)
 // ---------------------------------------------------------------------------
 export {
     Tree,
@@ -114,6 +117,8 @@ export {
 
 // ---------------------------------------------------------------------------
 // Composite layouts
+// (SplitPane was promoted to `emir` in 0.1.0; kept here for backward
+// compatibility.)
 // ---------------------------------------------------------------------------
 export {
     SplitPane,

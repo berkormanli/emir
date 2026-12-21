@@ -52,6 +52,7 @@
         <tr><td><code>Box</code>, <code>Flex</code>, <code>Grid</code>, <code>LayoutUtils</code></td><td>Layout</td></tr>
         <tr><td><code>Window</code>, <code>Modal</code>, <code>Dialog</code>, <code>WindowManager</code>, <code>overlayLines</code></td><td>Windows and dialogs</td></tr>
         <tr><td><code>Chart</code>, <code>BarChart</code>, <code>LineChart</code>, <code>Sparkline</code></td><td>Charts</td></tr>
+        <tr><td><code>TabBar</code>, <code>StatusBar</code>, <code>SplitPane</code>, <code>Tree</code>, <code>CommandPalette</code>, <code>LogViewer</code>, <code>Toast</code>, <code>ToastManager</code></td><td>Navigation, split layout, tree, palette, log viewer and toasts</td></tr>
     </tbody>
 </table></div>
 
@@ -67,15 +68,14 @@
 </table></div>
 
 <h2>Experimental API by purpose</h2>
-<p>Import these from <code>'emir/experimental'</code>. See <a href="extended.html">Experimental components</a> and <a href="runtime.html">Runtime core</a>.</p>
+<p>Import these from <code>'emir/experimental'</code>. See <a href="extended.html">Experimental components</a> and <a href="runtime.html">Runtime core</a>. Components promoted to <code>emir</code> in 0.1.0 remain re-exported from <code>emir/experimental</code> for backward compatibility.</p>
 <div class="table-wrap"><table>
     <thead><tr><th>Group</th><th>Exports</th></tr></thead>
     <tbody>
-        <tr><td>Navigation</td><td><code>TabBar</code>, <code>Accordion</code>, <code>Breadcrumb</code>, <code>StatusBar</code>, <code>Sidebar</code></td></tr>
+        <tr><td>Navigation</td><td><code>Accordion</code>, <code>Breadcrumb</code>, <code>Sidebar</code></td></tr>
         <tr><td>Forms</td><td><code>EnhancedForm</code>, <code>SchemaValidator</code>, <code>DatePicker</code>, <code>ColorPicker</code>, <code>RichTextEditor</code></td></tr>
-        <tr><td>Productivity</td><td><code>Tree</code>, <code>CommandPalette</code>, <code>LogViewer</code>, <code>LogLevel</code>, <code>Toast</code>, <code>ToastManager</code>, <code>ToastType</code></td></tr>
         <tr><td>Charts</td><td><code>GaugeChart</code>, <code>Heatmap</code>, <code>ScatterChart</code>, <code>StackedAreaChart</code>, <code>StreamingChart</code></td></tr>
-        <tr><td>Composite</td><td><code>SplitPane</code>, <code>TabbedWindow</code>, <code>DashboardGrid</code>, <code>DraggableList</code></td></tr>
+        <tr><td>Composite</td><td><code>TabbedWindow</code>, <code>DashboardGrid</code>, <code>DraggableList</code></td></tr>
         <tr><td>Runtime core</td><td><code>RuntimeCore</code>, <code>Scheduler</code>, <code>TaskPriority</code>, <code>EasingFunction</code>, <code>EventBus</code>, <code>EventType</code>, <code>EventPriority</code>, <code>StateStore</code>, <code>MutationType</code>, <code>RuntimeDiagnostics</code>, <code>DiagnosticSeverity</code>, <code>DiagnosticCategory</code>, <code>EnhancedInputManager</code>, <code>RuntimeFocusManager</code>, <code>FocusDirection</code>, <code>FocusEventType</code>, <code>FocusPolicy</code></td></tr>
         <tr><td>Rendering &amp; advanced layout</td><td><code>RenderEngine</code>, <code>RenderBuffer</code>, <code>FrameThrottler</code>, <code>AdvancedContainer</code>, <code>EnhancedWindowManager</code></td></tr>
         <tr><td>Theming and accessibility</td><td><code>ThemeManagerV2</code>, <code>AccessibilityManager</code>, <code>I18nSystem</code>, <code>AnimationSystem</code>, <code>AudioSystem</code>, <code>ThemingUtils</code></td></tr>

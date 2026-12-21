@@ -2,7 +2,7 @@ import { BaseComponent } from '../../base-component';
 import { InputEvent, Position, Size } from '../../types';
 import { ThemeManager, BORDER_CHARS, type ColorScheme } from '../../theme';
 import { AnsiUtils } from '../../ansi-utils';
-import { fitFrame, wrapText } from '../../render-utils';
+import { fitFrame, resolveComponentArgs, wrapText } from '../../render-utils';
 
 export enum ToastType {
     SUCCESS = 'success',
@@ -38,6 +38,8 @@ export interface ToastConfig {
     animationDuration?: number;
 }
 
+export type ToastOptions = ToastConfig & { manager?: ToastManager };
+
 export class ToastManager {
     private static instance: ToastManager;
     private toasts: ToastMessage[] = [];
@@ -45,7 +47,7 @@ export class ToastManager {
     private toastComponents: Map<string, Toast> = new Map();
     private timers: Map<string, ReturnType<typeof setTimeout>> = new Map();
 
-    private constructor(config: ToastConfig = {}) {
+    public constructor(config: ToastConfig = {}) {
         this.config = {
             maxToasts: config.maxToasts ?? 5,
             position: config.position ?? 'top-right',
@@ -190,6 +192,11 @@ export class ToastManager {
         }
     }
 
+    configure(config: Partial<ToastConfig>): void {
+        this.config = { ...this.config, ...config };
+        this.notifyComponents();
+    }
+
     getConfig(): Required<ToastConfig> {
         return { ...this.config };
     }
@@ -216,14 +223,28 @@ export class Toast extends BaseComponent {
     private currentToasts: readonly ToastMessage[] = [];
     private theme: ThemeManager;
 
+    constructor(id: string, options?: ToastOptions, position?: Position, size?: Size);
+    constructor(id: string, position: Position, size: Size);
     constructor(
         id: string,
-        position: Position,
-        size: Size
+        optionsOrPosition?: ToastOptions | Position,
+        positionOrSize?: Position | Size,
+        size?: Size
     ) {
-        super(id, position, size);
+        const resolved = resolveComponentArgs<ToastOptions>(
+            optionsOrPosition,
+            positionOrSize,
+            size,
+            { width: 40, height: 10 }
+        );
+        super(id, resolved.position, resolved.size);
+        this.focusable = false;
         this.theme = ThemeManager.getInstance();
-        this.manager = ToastManager.getInstance();
+        const { manager: customManager, ...toastConfig } = resolved.options;
+        this.manager = customManager ?? ToastManager.getInstance();
+        if (Object.keys(toastConfig).length > 0) {
+            this.manager.configure(toastConfig);
+        }
         this.manager.registerComponent(this);
         this.update();
     }

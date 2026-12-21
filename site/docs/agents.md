@@ -21,7 +21,7 @@ emir publishes its documentation and API in forms a coding agent can read withou
 2. **Prefer `emir` over `emir/experimental`** when both could do the job, and say so to the user when you use an experimental export.
 3. **Assume there is no TTY.** Agent sandboxes and CI rarely have one, so `tui.start()` rejects there. Check `TerminalController.isTUISupported()`, use `HybridCLI` so the tool still works as a CLI, and test components directly instead of launching the TUI.
 4. **Pass `exitProcess: false`** when code must run after `await tui.run()`.
-5. **Match the constructor of each component.** They differ (`new Table(id, columns, rows, options)`, `new Sparkline(id, values, options, width)`, `new TabBar(id, position, size, config)`). Read the [component docs](https://emir.pulsarsoftwares.com/docs/components.html) or the `.d.ts` files rather than guessing.
+5. **Match the constructor of each component.** Public components take `(id, ..., options)` (for example `new Table(id, columns, rows, options)`, `new Sparkline(id, values, options, width)`, `new TabBar(id, options)`); remaining experimental components take `(id, position, size, config)` (for example `new Accordion(id, position, size, config)`). Read the [component docs](https://emir.pulsarsoftwares.com/docs/components.html) or the `.d.ts` files rather than guessing.
 6. **In custom components**, render exactly your size and return `false` from `handleInput()` for keys you don't use. Copy the structure of [the tested example](https://emir.pulsarsoftwares.com/docs/custom-components.html).
 
 ## Checking an export from code

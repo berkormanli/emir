@@ -208,7 +208,8 @@ export class TUI {
             return;
         }
 
-        const isContainer = typeof (root as any).getChildren === 'function' &&
+        const isContainer = (typeof (root as any).getChildren === 'function' ||
+            typeof (root as any).getFirstPane === 'function') &&
             typeof (root as any).getWindowState !== 'function';
         const fill = this.rootOptions.fill ?? isContainer;
 

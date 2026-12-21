@@ -1,7 +1,7 @@
 {
   "$comment": "Compact, machine-readable summary of what emir can do. Every export named here is checked against api.json by tests/api-surface.test.ts. For the full export list see api.json.",
   "name": "emir",
-  "version": "0.0.1",
+  "version": "0.1.0",
   "description": "Build command-line tools and full-screen terminal apps in TypeScript. One program can be both: run it with arguments for CLI output, or with -i for an interactive TUI that shares the same state.",
   "license": "MIT",
   "homepage": "https://emir.pulsarsoftwares.com",
@@ -48,9 +48,8 @@
       "public": ["HybridCLI", "TUICommand", "MenuCommand", "FormCommand", "TableCommand", "ProgressCommand", "WizardCommand", "ConfirmCommand", "FileSelectorCommand"]
     },
     "menus": {
-      "summary": "Nested submenus, breadcrumbs, shortcuts, scrolling.",
-      "public": ["Menu"],
-      "experimental": ["CommandPalette"]
+      "summary": "Nested submenus, breadcrumbs, shortcuts, scrolling, and a fuzzy-search command palette.",
+      "public": ["Menu", "CommandPalette"]
     },
     "forms": {
       "summary": "Text, password, number, select and checkbox fields with validation.",
@@ -62,9 +61,8 @@
       "public": ["Table", "VirtualizedTable"]
     },
     "dialogs": {
-      "summary": "Alert, confirm and prompt dialogs with button presets; modal overlays.",
-      "public": ["Dialog", "Modal"],
-      "experimental": ["Toast", "ToastManager"]
+      "summary": "Alert, confirm and prompt dialogs with button presets; modal overlays and queued toast notifications.",
+      "public": ["Dialog", "Modal", "Toast", "ToastManager"]
     },
     "progress": {
       "summary": "Determinate and indeterminate progress bars in five styles.",
@@ -76,9 +74,9 @@
       "experimental": ["GaugeChart", "Heatmap", "ScatterChart", "StackedAreaChart", "StreamingChart"]
     },
     "layout": {
-      "summary": "Box, flexbox-style rows and columns, and grid tracks in fr, % and cells.",
-      "public": ["Box", "Flex", "Grid", "LayoutUtils"],
-      "experimental": ["AdvancedContainer", "SplitPane", "DashboardGrid"]
+      "summary": "Box, flexbox-style rows and columns, grid tracks in fr, % and cells, and resizable split panes.",
+      "public": ["Box", "Flex", "Grid", "LayoutUtils", "SplitPane"],
+      "experimental": ["AdvancedContainer", "DashboardGrid"]
     },
     "windowManagement": {
       "summary": "Movable, resizable windows with stacking, Alt+Tab and modals; snapping and tiling.",
@@ -86,13 +84,13 @@
       "experimental": ["EnhancedWindowManager", "TabbedWindow"]
     },
     "navigation": {
-      "summary": "Tab bars, accordions, breadcrumbs, status bars, sidebars and trees.",
-      "experimental": ["TabBar", "Accordion", "Breadcrumb", "StatusBar", "Sidebar", "Tree", "DraggableList"]
+      "summary": "Tab bars, status bars, trees, accordions, breadcrumbs, sidebars and draggable lists.",
+      "public": ["TabBar", "StatusBar", "Tree"],
+      "experimental": ["Accordion", "Breadcrumb", "Sidebar", "DraggableList"]
     },
     "logs": {
       "summary": "Virtualized log views and a filterable log viewer.",
-      "public": ["VirtualizedLog", "VirtualizedList"],
-      "experimental": ["LogViewer"]
+      "public": ["VirtualizedLog", "VirtualizedList", "LogViewer"]
     },
     "input": {
       "summary": "Keys with modifiers, bracketed paste, split escape sequences, SGR mouse, global shortcuts, keymaps and macros.",
