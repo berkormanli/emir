@@ -139,7 +139,7 @@ describe('TUI End-to-End Tests', () => {
                 const exitCode = await pty.getExitCode();
                 const allOutput = AnsiUtils.stripAnsi(pty.getOutput());
                 expect(exitCode).toBe(0);
-                expect(allOutput).toContain('Exited emir v0.3.1 test harness cleanly.');
+                expect(allOutput).toContain('Exited emir v0.4.1 test harness cleanly.');
             } finally {
                 pty.dispose();
             }

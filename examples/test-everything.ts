@@ -1,7 +1,7 @@
 #!/usr/bin/env bun
 
 /**
- * emir v0.3.1 — interactive test harness ("kitchen sink").
+ * emir v0.4.1 — interactive test harness ("kitchen sink").
  *
  * Run interactively (full-screen TUI covering all 14 demo screens):
  *   bun run demo:all
@@ -190,7 +190,7 @@ function makeDemos(): DemoSpec[] {
                     label: 'Fire Toast',
                     variant: 'success',
                     border: true,
-                    onPress: () => notify('Hello from emir v0.3.1!', ToastType.SUCCESS, 'Toast')
+                    onPress: () => notify('Hello from emir v0.4.1!', ToastType.SUCCESS, 'Toast')
                 });
                 const dangerBtn = new Button('p-btn-reset', {
                     label: 'Reset',
@@ -355,7 +355,7 @@ function makeDemos(): DemoSpec[] {
                         { label: 'feature/subpath-modules', value: 'subpaths', keywords: ['chunks', 'split'] },
                         { label: 'feature/markdown-view', value: 'markdown', keywords: ['md', 'docs'] },
                         { label: 'feature/diff-viewer', value: 'diff', keywords: ['patch', 'git'] },
-                        { label: 'release/v0.3.1', value: 'v0.3.1', description: 'latest tag' }
+                        { label: 'release/v0.4.1', value: 'v0.4.1', description: 'latest tag' }
                     ],
                     onSelect: (val) => {
                         notify(`Picked: ${val}`, ToastType.SUCCESS, 'Autocomplete');
@@ -584,7 +584,7 @@ function makeDemos(): DemoSpec[] {
             label: '10. MarkdownView',
             create: () => {
                 const md = [
-                    '# emir v0.3.1',
+                    '# emir v0.4.1',
                     '',
                     'Zero-dependency terminal **Markdown** viewer with *inline* formatting, ~~strikethrough~~, `inline code`, and [links](https://emir.pulsarsoftwares.com).',
                     '',
@@ -650,7 +650,7 @@ function makeDemos(): DemoSpec[] {
                     "import { TUI } from 'emir/tui';",
                     '',
                     'export function start() {',
-                    '  const cli = new CLI("app", "0.3.1", "Modular demo");',
+                    '  const cli = new CLI("app", "0.4.1", "Modular demo");',
                     '  return cli;',
                     '}',
                     '',
@@ -658,7 +658,7 @@ function makeDemos(): DemoSpec[] {
                     '// footer line 2',
                     '// footer line 3',
                     '// footer line 4',
-                    'export const version = "0.3.1";'
+                    'export const version = "0.4.1";'
                 ].join('\n');
 
                 return {
@@ -677,7 +677,7 @@ function makeDemos(): DemoSpec[] {
             create: ({ notify, setStatus }) => {
                 const payload: Record<string, unknown> = {
                     name: 'emir',
-                    version: '0.3.1',
+                    version: '0.4.1',
                     runtimeDependencies: 0,
                     subpaths: ['cli', 'tui', 'forms', 'widgets', 'charts', 'hybrid'],
                     meta: {
@@ -834,7 +834,7 @@ function makeDemos(): DemoSpec[] {
 }
 
 async function runKitchenSink(): Promise<void> {
-    const tui = new TUI('emir-test-all', '0.3.1', 'Interactive test harness', {
+    const tui = new TUI('emir-test-all', '0.4.1', 'Interactive test harness', {
         renderMode: 'diff',
         mouse: true,
         bracketedPaste: true,
@@ -869,7 +869,7 @@ async function runKitchenSink(): Promise<void> {
 
     const status = new StatusBar('top-status', {
         items: [
-            { id: 'demo', text: 'emir v0.3.1 test-all', position: 'left', color: 'primary' },
+            { id: 'demo', text: 'emir v0.4.1 test-all', position: 'left', color: 'primary' },
             { id: 'info', text: 'theme: Dark', position: 'center', color: 'textSecondary' },
             { id: 'help', text: 'Ctrl+P Palette · Ctrl+T Theme', position: 'right', color: 'info' }
         ]
@@ -1030,7 +1030,7 @@ async function runKitchenSink(): Promise<void> {
     });
 
     await tui.run();
-    console.log('Exited emir v0.3.1 test harness cleanly.');
+    console.log('Exited emir v0.4.1 test harness cleanly.');
 }
 
 async function runSmoke(): Promise<void> {
@@ -1071,7 +1071,7 @@ async function main(): Promise<void> {
         return;
     }
 
-    const cli = new HybridCLI('emir-test-all', '0.3.1', 'Test every emir v0.3.1 feature (run with no args for full TUI)');
+    const cli = new HybridCLI('emir-test-all', '0.4.1', 'Test every emir v0.4.1 feature (run with no args for full TUI)');
     cli.addGlobalOption({ short: 'V', long: 'verbose', description: 'Verbose output' });
 
     cli.addCommand(new Command('smoke', 'Render all 14 demo screens off-screen (no TTY needed)', async () => {
@@ -1103,7 +1103,7 @@ async function main(): Promise<void> {
     const confirmCli = new Command('confirm-demo', 'Run ConfirmCommand demo with -i confirm-demo', () => {
         console.log('CLI confirm-demo (pass -i confirm-demo for TUI dialog)');
     });
-    const confirmTui = new ConfirmCommand('confirm-demo', 'Confirm interactively', 'Do you like emir v0.3.1?', (ok) => {
+    const confirmTui = new ConfirmCommand('confirm-demo', 'Confirm interactively', 'Do you like emir v0.4.1?', (ok) => {
         console.log('Confirmed:', ok);
     });
     cli.addHybridCommand(confirmCli, confirmTui);
