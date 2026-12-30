@@ -5,6 +5,11 @@ This project follows Semantic Versioning; while on `0.x`, breaking changes may o
 
 ## [Unreleased]
 
+## [0.4.1]
+
+### Changed
+- Bumped package version to `0.4.1` (ahead of `emir-go` `v0.4.0`), regenerated `api.json` and `site/`, and updated version strings in the interactive test harness and E2E test.
+
 ## [0.3.0]
 
 ### Added
